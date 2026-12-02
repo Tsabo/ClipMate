@@ -6,6 +6,7 @@ using ClipMate.Data;
 using ClipMate.Data.Repositories;
 using ClipMate.Data.Services;
 using FakeItEasy;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -152,6 +153,62 @@ public class DatabaseMaintenanceServiceTests
         await using var context = await _contextFactory.CreateDbContextAsync();
         var canConnect = await context.Database.CanConnectAsync();
         await Assert.That(canConnect).IsTrue();
+    }
+
+    [Test]
+    public async Task RestoreDatabaseAsync_NoFilePath_ThrowsWithoutTouchingAnything()
+    {
+        // Arrange: the Restore menu used to pass a database with no file, which failed with
+        // "Cannot determine database directory" (issue #62)
+        var source = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+        var backupPath = await _service.BackupDatabaseAsync(source, _backupDirectory);
+        var noFile = new DatabaseConfiguration { Name = "Restored Database", FilePath = string.Empty };
+
+        // Act & Assert
+        await Assert.That(async () => await _service.RestoreDatabaseAsync(backupPath, noFile)).Throws<ArgumentException>();
+    }
+
+    [Test]
+    public async Task RestoreDatabaseAsync_NotAClipMateBackup_ThrowsAndKeepsTheCurrentDatabase()
+    {
+        // Arrange: a ClipMate 7 backup holds its own files, not a SQLite database
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+        SqliteConnection.ClearAllPools();
+        var before = await File.ReadAllBytesAsync(config.FilePath);
+        var backupPath = Path.Combine(_backupDirectory, "ClipMate7Backup.zip");
+        await using (var archive = await ZipFile.OpenAsync(backupPath, ZipArchiveMode.Create))
+        {
+            var entry = archive.CreateEntry("CLIP.DAT");
+            await using var stream = await entry.OpenAsync();
+            await stream.WriteAsync("not a SQLite database"u8.ToArray());
+        }
+
+        // Act & Assert
+        await Assert.That(async () => await _service.RestoreDatabaseAsync(backupPath, config)).Throws<InvalidDataException>();
+        await Assert.That(await File.ReadAllBytesAsync(config.FilePath)).IsEquivalentTo(before);
+        await Assert.That(File.Exists(Path.Combine(_testDirectory, "CLIP.DAT"))).IsFalse();
+    }
+
+    [Test]
+    public async Task RestoreDatabaseAsync_BackupOfAnotherDatabase_RestoresUnderThisDatabasesFileName()
+    {
+        // Arrange: a backup of test.db restored into a database whose file is other.db
+        var source = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+        var backupPath = await _service.BackupDatabaseAsync(source, _backupDirectory);
+        var targetDirectory = Path.Combine(_testDirectory, "Other");
+        var target = new DatabaseConfiguration { Name = "other", FilePath = Path.Combine(targetDirectory, "other.db") };
+
+        // Act
+        await _service.RestoreDatabaseAsync(backupPath, target);
+
+        // Assert
+        await Assert.That(File.Exists(target.FilePath)).IsTrue();
+        await Assert.That(File.Exists(Path.Combine(targetDirectory, "test.db"))).IsFalse();
+
+        var options = new DbContextOptionsBuilder<ClipMateDbContext>().UseSqlite($"DataSource={target.FilePath}").Options;
+        await using var context = new ClipMateDbContext(options);
+        await Assert.That(await context.Database.CanConnectAsync()).IsTrue();
+        await Assert.That(await context.Clips.CountAsync()).IsEqualTo(0);
     }
 
     [Test]

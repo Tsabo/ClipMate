@@ -2,6 +2,7 @@ using System.IO;
 using ClipMate.App.ViewModels;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Data.Services;
 using DevExpress.Xpf.Core;
 using DevExpress.Xpf.Dialogs;
 using Microsoft.Extensions.Logging;
@@ -13,16 +14,22 @@ namespace ClipMate.App.Views.Dialogs;
 /// </summary>
 public partial class DatabaseRestoreWizard
 {
+    private readonly IDatabaseManager _databaseManager;
+    private readonly string _databaseKey;
     private readonly ILogger<DatabaseRestoreWizard> _logger;
     private readonly IDatabaseMaintenanceService _maintenanceService;
     private readonly RestoreWizardViewModel _viewModel;
 
-    public DatabaseRestoreWizard(DatabaseConfiguration databaseConfig,
+    public DatabaseRestoreWizard(string databaseKey,
+        DatabaseConfiguration databaseConfig,
         IDatabaseMaintenanceService maintenanceService,
+        IDatabaseManager databaseManager,
         ILogger<DatabaseRestoreWizard> logger)
     {
         InitializeComponent();
 
+        _databaseKey = databaseKey ?? throw new ArgumentNullException(nameof(databaseKey));
+        _databaseManager = databaseManager ?? throw new ArgumentNullException(nameof(databaseManager));
         _maintenanceService = maintenanceService ?? throw new ArgumentNullException(nameof(maintenanceService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _viewModel = new RestoreWizardViewModel(databaseConfig);
@@ -52,6 +59,13 @@ public partial class DatabaseRestoreWizard
 
     private async void FinishButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!ValidateCurrentPage())
+            return;
+
+        // ClipMate keeps the database open while it is loaded, so let it go for the restore and open it again after
+        var wasLoaded = _databaseManager.GetLoadedDatabases()
+            .Any(p => string.Equals(p.FilePath, _viewModel.DatabaseConfig.FilePath, StringComparison.OrdinalIgnoreCase));
+
         try
         {
             // Move to completion page
@@ -61,14 +75,15 @@ public partial class DatabaseRestoreWizard
 
             var progress = new Progress<string>(p => Dispatcher.Invoke(() => _viewModel.ProgressMessage = p));
 
-            // Perform restore
+            if (wasLoaded)
+                _databaseManager.UnloadDatabase(_databaseKey);
+
             await _maintenanceService.RestoreDatabaseAsync(
                 _viewModel.BackupZipPath,
                 _viewModel.DatabaseConfig,
                 progress);
 
             _viewModel.ProgressMessage = "Restore completed successfully!";
-            _viewModel.IsRestoring = false;
             RestoreSuccessful = true;
 
             _logger.LogInformation("Database restore completed: {Database}", _viewModel.DatabaseConfig.Name);
@@ -76,7 +91,6 @@ public partial class DatabaseRestoreWizard
         catch (Exception ex)
         {
             _logger.LogError(ex, "Database restore failed");
-            _viewModel.IsRestoring = false;
             _viewModel.ProgressMessage = $"Restore failed: {ex.Message}";
 
             DXMessageBox.Show(
@@ -87,6 +101,13 @@ public partial class DatabaseRestoreWizard
                 MessageBoxImage.Error);
 
             RestoreSuccessful = false;
+        }
+        finally
+        {
+            if (wasLoaded && !await _databaseManager.LoadDatabaseAsync(_databaseKey))
+                _viewModel.ProgressMessage += "\nThe database could not be opened again. Restart ClipMate.";
+
+            _viewModel.IsRestoring = false;
         }
     }
 

@@ -43,6 +43,10 @@
                         <LineBreak /><LineBreak />
                         <Run Text="Database to restore:" FontWeight="SemiBold" />
                         <Run Text="{Binding DatabaseName, Mode=OneTime}" />
+                        <LineBreak />
+                        <Run Text="{Binding DatabaseFilePath, Mode=OneTime}" Foreground="Gray" />
+                        <LineBreak /><LineBreak />
+                        <Run Text="To restore a different database, cancel, select one of its collections, and choose Restore Database again." />
                         <LineBreak /><LineBreak />
                         <Run Text="⚠️ Warning:" FontWeight="Bold" Foreground="OrangeRed" />
                         <Run
@@ -51,7 +55,7 @@
                         <LineBreak /><LineBreak />
                         <Run Text="Before proceeding:" FontWeight="SemiBold" />
                         <LineBreak />
-                        <Run Text="1. Ensure you have a valid backup ZIP file" />
+                        <Run Text="1. Ensure you have a backup ZIP file made by Backup Database (ClipMate 7 backups can't be restored; use Import ClipMate 7... in Options instead)" />
                         <LineBreak />
                         <Run Text="2. Close any other applications that might be accessing the database" />
                         <LineBreak />

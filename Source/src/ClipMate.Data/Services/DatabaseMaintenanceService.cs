@@ -16,6 +16,9 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
     // SQLITE_CANTOPEN: the file could not be opened at all, as opposed to SQLITE_CORRUPT or SQLITE_NOTADB
     private const int _sqliteCantOpen = 14;
 
+    // Every SQLite database file starts with this 16-byte header
+    private static readonly byte[] _sqliteHeader = "SQLite format 3\0"u8.ToArray();
+
     private readonly ILogger<DatabaseMaintenanceService> _logger;
 
     public DatabaseMaintenanceService(ILogger<DatabaseMaintenanceService> logger)
@@ -130,11 +133,18 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
     {
         progress?.Report($"Starting restore of database '{databaseConfig.Name}'...");
 
+        if (string.IsNullOrWhiteSpace(databaseConfig.FilePath))
+            throw new ArgumentException($"Database '{databaseConfig.Name}' has no file to restore to.", nameof(databaseConfig));
+
         if (!File.Exists(backupZipPath))
             throw new FileNotFoundException($"Backup file not found: {backupZipPath}");
 
-        var dbFile = Environment.ExpandEnvironmentVariables(databaseConfig.FilePath);
-        var dbDirectory = Path.GetDirectoryName(dbFile) ?? throw new InvalidOperationException("Cannot determine database directory");
+        var dbFile = Path.GetFullPath(Environment.ExpandEnvironmentVariables(databaseConfig.FilePath));
+        var dbDirectory = Path.GetDirectoryName(dbFile) ?? throw new InvalidOperationException($"Cannot determine the folder of database file: {dbFile}");
+
+        // Check the backup before touching the current database
+        progress?.Report("Checking backup file...");
+        var backup = await ReadBackupAsync(backupZipPath, cancellationToken);
 
         // Close all connections to the database
         progress?.Report("Closing database connections...");
@@ -161,59 +171,131 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         GC.Collect();
         GC.WaitForPendingFinalizers();
 
-        // Create temporary directory for extraction
-        var tempDir = Path.Join(Path.GetTempPath(), $"ClipMate_Restore_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(tempDir);
+        // Database files
+        var dbShmFile = $"{dbFile}-shm";
+        var dbWalFile = $"{dbFile}-wal";
 
-        try
+        Directory.CreateDirectory(dbDirectory);
+
+        // Backup current database before overwriting
+        if (File.Exists(dbFile))
         {
-            progress?.Report("Extracting backup files...");
-            ZipFile.ExtractToDirectory(backupZipPath, tempDir);
-
-            // Database files
-            var dbShmFile = $"{dbFile}-shm";
-            var dbWalFile = $"{dbFile}-wal";
-
-            // Backup current database before overwriting
             progress?.Report("Creating safety backup of current database...");
             var safetyBackupDir = Path.Join(dbDirectory, "Restore_Backup");
             Directory.CreateDirectory(safetyBackupDir);
             var safetyTimestamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss");
+            File.Copy(dbFile, Path.Join(safetyBackupDir, $"{SanitizeFileName(databaseConfig.Name)}_{safetyTimestamp}.db"), true);
+        }
 
-            if (File.Exists(dbFile))
-                File.Copy(dbFile, Path.Join(safetyBackupDir, $"{databaseConfig.Name}_{safetyTimestamp}.db"), true);
+        // Delete existing database files
+        progress?.Report("Removing current database files...");
+        if (File.Exists(dbFile))
+            File.Delete(dbFile);
 
-            // Delete existing database files
-            progress?.Report("Removing current database files...");
-            if (File.Exists(dbFile))
-                File.Delete(dbFile);
+        if (File.Exists(dbShmFile))
+            File.Delete(dbShmFile);
 
-            if (File.Exists(dbShmFile))
-                File.Delete(dbShmFile);
+        if (File.Exists(dbWalFile))
+            File.Delete(dbWalFile);
 
-            if (File.Exists(dbWalFile))
-                File.Delete(dbWalFile);
+        // Write the backup's files under this database's file name, whatever the backed-up database was called
+        progress?.Report("Restoring database files...");
+        await using (var archive = await ZipFile.OpenReadAsync(backupZipPath, cancellationToken))
+        {
+            await ExtractAsync(archive, backup.DatabaseEntry, dbFile, cancellationToken);
+            progress?.Report($"Restored: {Path.GetFileName(dbFile)}");
 
-            // Copy restored files to database directory
-            progress?.Report("Restoring database files...");
-            foreach (var item in Directory.GetFiles(tempDir))
+            if (backup.WalEntry != null)
             {
-                var fileName = Path.GetFileName(item);
-                var destFile = Path.Join(dbDirectory, fileName);
-                File.Copy(item, destFile, true);
-                progress?.Report($"Restored: {fileName}");
+                await ExtractAsync(archive, backup.WalEntry, dbWalFile, cancellationToken);
+                progress?.Report($"Restored: {Path.GetFileName(dbWalFile)}");
             }
 
-            progress?.Report("Database restore completed successfully.");
-            _logger.LogInformation("Database restored from backup: {BackupPath}", backupZipPath);
+            if (backup.ShmEntry != null)
+            {
+                await ExtractAsync(archive, backup.ShmEntry, dbShmFile, cancellationToken);
+                progress?.Report($"Restored: {Path.GetFileName(dbShmFile)}");
+            }
         }
-        finally
-        {
-            // Clean up temporary directory
-            if (Directory.Exists(tempDir))
-                Directory.Delete(tempDir, true);
-        }
+
+        progress?.Report("Database restore completed successfully.");
+        _logger.LogInformation("Database restored from backup: {BackupPath}", backupZipPath);
     }
+
+    /// <summary>
+    /// Finds the database file of a ClipMate backup, and its WAL and SHM files if it has them. A ClipMate backup holds one
+    /// SQLite database and nothing else; anything else (a ClipMate 7 backup, for one) is refused with a message saying so.
+    /// </summary>
+    internal static async Task<RestoreBackup> ReadBackupAsync(string backupZipPath, CancellationToken cancellationToken)
+    {
+        ZipArchive archive;
+        try
+        {
+            archive = await ZipFile.OpenReadAsync(backupZipPath, cancellationToken);
+        }
+        catch (InvalidDataException ex)
+        {
+            throw new InvalidDataException(NotAClipMateBackup(backupZipPath), ex);
+        }
+
+        await using (archive)
+        {
+            var files = archive.Entries.Where(p => !string.IsNullOrEmpty(p.Name)).ToList();
+
+            string? databaseName = null;
+            ZipArchiveEntry? databaseEntry = null;
+            foreach (var item in files.Where(p => !IsSidecar(p.Name)))
+            {
+                if (databaseEntry != null || !await IsSqliteDatabaseAsync(item, cancellationToken))
+                    throw new InvalidDataException(NotAClipMateBackup(backupZipPath));
+
+                databaseEntry = item;
+                databaseName = item.Name;
+            }
+
+            if (databaseEntry == null || databaseName == null)
+                throw new InvalidDataException(NotAClipMateBackup(backupZipPath));
+
+            var walEntry = files.FirstOrDefault(p => string.Equals(p.Name, $"{databaseName}-wal", StringComparison.OrdinalIgnoreCase));
+            var shmEntry = files.FirstOrDefault(p => string.Equals(p.Name, $"{databaseName}-shm", StringComparison.OrdinalIgnoreCase));
+
+            if (files.Count != 1 + (walEntry == null ? 0 : 1) + (shmEntry == null ? 0 : 1))
+                throw new InvalidDataException(NotAClipMateBackup(backupZipPath));
+
+            return new RestoreBackup(databaseEntry.FullName, walEntry?.FullName, shmEntry?.FullName);
+        }
+
+        static bool IsSidecar(string name) =>
+            name.EndsWith("-wal", StringComparison.OrdinalIgnoreCase) || name.EndsWith("-shm", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NotAClipMateBackup(string backupZipPath) =>
+        $"'{Path.GetFileName(backupZipPath)}' is not a ClipMate backup. Restore only reads backups made by Backup Database in this "
+        + "version of ClipMate. To bring in clips from ClipMate 7, use Import ClipMate 7... on the Databases tab of Options.";
+
+    private static async Task<bool> IsSqliteDatabaseAsync(ZipArchiveEntry entry, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[_sqliteHeader.Length];
+
+        await using var stream = await entry.OpenAsync(cancellationToken);
+        var read = await stream.ReadAtLeastAsync(buffer, buffer.Length, false, cancellationToken);
+
+        return read == buffer.Length && buffer.AsSpan().SequenceEqual(_sqliteHeader);
+    }
+
+    private static async Task ExtractAsync(ZipArchive archive, string entryName, string destinationFile, CancellationToken cancellationToken)
+    {
+        var entry = archive.GetEntry(entryName) ?? throw new InvalidDataException($"Backup entry missing: {entryName}");
+
+        await using var source = await entry.OpenAsync(cancellationToken);
+        await using var destination = new FileStream(destinationFile, FileMode.Create, FileAccess.Write, FileShare.None);
+        await source.CopyToAsync(destination, cancellationToken);
+    }
+
+    /// <summary>
+    /// The entries of a ClipMate backup ZIP: its database file, and its WAL and SHM files when it has them.
+    /// </summary>
+    internal sealed record RestoreBackup(string DatabaseEntry, string? WalEntry, string? ShmEntry);
 
     /// <inheritdoc />
     public async Task<int> EmptyTrashAsync(DatabaseConfiguration databaseConfig,

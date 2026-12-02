@@ -256,7 +256,8 @@ public class DatabaseMaintenanceCoordinator :
     }
 
     /// <summary>
-    /// Handles RestoreDatabaseRequestedEvent from menu.
+    /// Handles RestoreDatabaseRequestedEvent from menu. Restores into the database of the selected collection, or the only
+    /// loaded database when there is just one.
     /// </summary>
     public void Receive(RestoreDatabaseRequestedEvent message)
     {
@@ -264,19 +265,19 @@ public class DatabaseMaintenanceCoordinator :
         {
             try
             {
-                // Create a new database configuration for the restore operation
-                // The wizard will populate the configuration during the restore process
-                var databaseConfig = new DatabaseConfiguration
+                var target = FindRestoreTarget();
+                if (target == null)
                 {
-                    Name = "Restored Database",
-                    FilePath = string.Empty,
-                    AutoLoad = false,
-                };
+                    ThemedMessageBox.Show("Select a collection in the database you want to restore, then choose Restore Database again.",
+                        "Restore Database", MessageBoxButton.OK, MessageBoxImage.Information);
 
-                var maintenanceService = _serviceProvider.GetRequiredService<IDatabaseMaintenanceService>();
+                    return;
+                }
+
+                var (databaseKey, databaseConfig) = target.Value;
                 var logger = _serviceProvider.GetRequiredService<ILogger<DatabaseRestoreWizard>>();
 
-                var wizard = new DatabaseRestoreWizard(databaseConfig, maintenanceService, logger)
+                var wizard = new DatabaseRestoreWizard(databaseKey, databaseConfig, _maintenanceService, _databaseManager, logger)
                 {
                     Owner = Application.Current.GetDialogOwner(),
                 };
@@ -289,6 +290,23 @@ public class DatabaseMaintenanceCoordinator :
                 ThemedMessageBox.Show($"Error opening restore wizard:\n{ex.Message}", "Restore Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         });
+    }
+
+    private (string DatabaseKey, DatabaseConfiguration Config)? FindRestoreTarget()
+    {
+        var databases = _configurationService.Configuration.Databases;
+
+        var activeKey = _serviceProvider.GetService<ICollectionService>()?.GetActiveDatabaseKey();
+        if (!string.IsNullOrEmpty(activeKey) && databases.TryGetValue(activeKey, out var active) && !string.IsNullOrWhiteSpace(active.FilePath))
+            return (activeKey, active);
+
+        var loaded = _databaseManager.GetLoadedDatabases().ToList();
+        if (loaded.Count != 1)
+            return null;
+
+        var only = databases.FirstOrDefault(p => string.Equals(p.Value.FilePath, loaded[0].FilePath, StringComparison.OrdinalIgnoreCase));
+
+        return only.Key == null ? null : (only.Key, only.Value);
     }
 
     /// <summary>
