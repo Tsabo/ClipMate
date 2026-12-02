@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using TextBoxBase = System.Windows.Controls.Primitives.TextBoxBase;
 
 namespace ClipMate.App.Helpers;
 
