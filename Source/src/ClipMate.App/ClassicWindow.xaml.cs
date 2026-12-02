@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Windows.Input;
+using ClipMate.App.Helpers;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
@@ -57,6 +59,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
         Activated += ClassicWindow_Activated;
         Loaded += ClassicWindow_Loaded;
+        KeyDown += (_, e) => ClipDeleteKey.Handle(e, _viewModel.MainMenu.DeleteSelectedCommand);
 
         // Load configuration values
         Topmost = _configurationService.Configuration.Preferences.ClassicStayOnTop;

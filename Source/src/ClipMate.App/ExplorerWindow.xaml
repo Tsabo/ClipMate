@@ -47,7 +47,6 @@
         <KeyBinding Key="I" Modifiers="Ctrl+Alt" Command="{Binding MainMenu.ToggleCaseCommand}" />
         <KeyBinding Key="P" Modifiers="Ctrl+Alt" Command="{Binding MainMenu.SelectPreviousCommand}" />
         <KeyBinding Key="N" Modifiers="Ctrl+Alt" Command="{Binding MainMenu.SelectNextCommand}" />
-        <KeyBinding Key="Delete" Command="{Binding MainMenu.DeleteSelectedCommand}" />
     </dx:ThemedWindow.InputBindings>
     <dx:ThemedWindow.Resources>
         <converters:StatusBarStatisticsConverter x:Key="StatusBarStatisticsConverter" />
