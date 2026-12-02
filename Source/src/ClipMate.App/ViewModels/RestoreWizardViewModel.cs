@@ -38,6 +38,8 @@ public partial class RestoreWizardViewModel : ObservableObject
 
     public string DatabaseName => DatabaseConfig.Name;
 
+    public string DatabaseFilePath => DatabaseConfig.FilePath;
+
     public bool IsWelcomePage => CurrentPage == 0;
     public bool IsConfirmationPage => CurrentPage == 1;
     public bool IsCompletionPage => CurrentPage == 2;

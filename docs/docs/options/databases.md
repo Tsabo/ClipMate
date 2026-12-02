@@ -95,6 +95,10 @@ Back up to a different hard disk if possible. Transfer backup files to CD, USB d
 
 Restore from backup with **File** > **Database Maintenance** > **Restore Database**.
 
+ClipMate restores into the database of the selected collection, or into your only database if you have one. The wizard shows which database it will replace before you start. Before replacing it, ClipMate copies the current database file into a **Restore_Backup** folder next to it.
+
+Restore reads only backups made by **Backup Database**. To bring in clips from ClipMate 7, use [ClipMate 7 Import](#clipmate-7-import) instead.
+
 ### Before Restoring
 
 1. Select a collection in the target database to make it "active"
