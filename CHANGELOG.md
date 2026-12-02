@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Restore Database** - **Restore Database** works again. It restores into the database of the selected collection (or your only database), shows which one before you start, and opens it again when it's done. Before, it always failed with "Cannot determine database directory." It now refuses a file that isn't a ClipMate backup, such as a ClipMate 7 backup, without changing your database, and tells you to use **Import ClipMate 7...** instead. ([#62](https://github.com/Tsabo/ClipMate/issues/62))
+- **Delete Key in the Clip Editor** - Pressing Delete while editing a clip's text now deletes text, as in ClipMate 7. Before, it asked whether to delete the whole clip. Delete in the clip list still deletes the selected clips. ([#65](https://github.com/Tsabo/ClipMate/issues/65))
 - **Decrypting With the Wrong Key** - Decrypting a clip with the wrong key now fails with an error and leaves the clip encrypted. Before, it could mark the clip decrypted while its content stayed encrypted, and viewing it showed a placeholder title instead of an error. Short encrypted titles (under 16 characters) were also never decrypted.
 
 ## [1.2.1-beta] - 2026-11-07

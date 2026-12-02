@@ -75,6 +75,7 @@ public partial class ExplorerWindow : IWindow,
         Loaded += ExplorerWindow_Loaded;
         Closing += ExplorerWindow_Closing;
         PreviewKeyDown += ExplorerWindow_PreviewKeyDown;
+        KeyDown += (_, e) => ClipDeleteKey.Handle(e, _viewModel.MainMenu.DeleteSelectedCommand);
         Activated += ExplorerWindow_Activated;
 
         // Subscribe to events
