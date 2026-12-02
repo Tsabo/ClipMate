@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stronger Clip Encryption** - Encrypted clips now use AES-256-GCM, which detects any change to the encrypted data, and each part of a clip (its title and every format) is encrypted with its own random nonce. Before, every part of a clip shared one IV under AES-256-CBC, with only a CRC32 check. Clips you encrypted earlier still open with your key and use the new format when you encrypt them again. An encrypted clip no longer keeps a hash of its plain text, which could be used to confirm a guess at the content. ([#63](https://github.com/Tsabo/ClipMate/issues/63))
 
 ### Fixed
+- **Delete Key in the Clip Editor** - Pressing Delete while editing a clip's text now deletes text, as in ClipMate 7. Before, it asked whether to delete the whole clip. Delete in the clip list still deletes the selected clips. ([#65](https://github.com/Tsabo/ClipMate/issues/65))
 - **Decrypting With the Wrong Key** - Decrypting a clip with the wrong key now fails with an error and leaves the clip encrypted. Before, it could mark the clip decrypted while its content stayed encrypted, and viewing it showed a placeholder title instead of an error. Short encrypted titles (under 16 characters) were also never decrypted.
 
 ## [1.2.1-beta] - 2026-11-07
