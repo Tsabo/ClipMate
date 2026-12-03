@@ -10,11 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.2.2-beta] - 2026-12-02
 
 ### Security
-- **Stronger Clip Encryption** - Encrypted clips now use AES-256-GCM, which detects any change to the encrypted data, and each part of a clip (its title and every format) is encrypted with its own random nonce. Before, every part of a clip shared one IV under AES-256-CBC, with only a CRC32 check. Clips you encrypted earlier still open with your key and use the new format when you encrypt them again. An encrypted clip no longer keeps a hash of its plain text, which could be used to confirm a guess at the content. ([#63](https://github.com/Tsabo/ClipMate/issues/63))
+- **Stronger Clip Encryption** - Encrypted clips now use AES-256-GCM, which detects any change to the encrypted data, and each part of a clip (its title and every format) is encrypted with its own random nonce. Before, every part of a clip shared one IV under AES-256-CBC, with only a CRC32 check. Clips you encrypted earlier still open with your key and use the new format when you encrypt them again. An encrypted clip no longer keeps a hash of its plain text, which could be used to confirm a guess at the content. ([#63](https://github.com/Tsabo/ClipMate/issues/63)) Thanks @chrsgrhm
 
 ### Fixed
-- **Restore Database** - **Restore Database** works again. It restores into the database of the selected collection (or your only database), shows which one before you start, and opens it again when it's done. Before, it always failed with "Cannot determine database directory." It now refuses a file that isn't a ClipMate backup, such as a ClipMate 7 backup, without changing your database, and tells you to use **Import ClipMate 7...** instead. ([#62](https://github.com/Tsabo/ClipMate/issues/62))
-- **Delete Key in the Clip Editor** - Pressing Delete while editing a clip's text now deletes text, as in ClipMate 7. Before, it asked whether to delete the whole clip. Delete in the clip list still deletes the selected clips. ([#65](https://github.com/Tsabo/ClipMate/issues/65))
+- **Restore Database** - **Restore Database** works again. It restores into the database of the selected collection (or your only database), shows which one before you start, and opens it again when it's done. Before, it always failed with "Cannot determine database directory." It now refuses a file that isn't a ClipMate backup, such as a ClipMate 7 backup, without changing your database, and tells you to use **Import ClipMate 7...** instead. ([#62](https://github.com/Tsabo/ClipMate/issues/62)) Thanks @cj-denbow
+- **Delete Key in the Clip Editor** - Pressing Delete while editing a clip's text now deletes text, as in ClipMate 7. Before, it asked whether to delete the whole clip. Delete in the clip list still deletes the selected clips. ([#65](https://github.com/Tsabo/ClipMate/issues/65)) Thanks @martoiu
 - **Decrypting With the Wrong Key** - Decrypting a clip with the wrong key now fails with an error and leaves the clip encrypted. Before, it could mark the clip decrypted while its content stayed encrypted, and viewing it showed a placeholder title instead of an error. Short encrypted titles (under 16 characters) were also never decrypted.
 
 ## [1.2.1-beta] - 2026-11-07
@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PowerPaste Delay** - The default is now 250 milliseconds (it was 100). Word and Excel read the clipboard again just after a paste, and until the delay ends they get the clip you pasted, so PowerPaste doesn't skip one. If you used an earlier version, your settings keep 100. Change it under **Advanced** in Options if PowerPaste skips clips in Word or Excel.
 
 ### Fixed
-- **PowerPaste Moving On by Itself** - A program reading the clipboard in the background just after you clicked or typed counted as a paste, so PowerPaste could move to the next clip without you pasting. ([#32](https://github.com/Tsabo/ClipMate/issues/32))
+- **PowerPaste Moving On by Itself** - A program reading the clipboard in the background just after you clicked or typed counted as a paste, so PowerPaste could move to the next clip without you pasting. ([#32](https://github.com/Tsabo/ClipMate/issues/32)) Thanks @roaminghawk
 - **Exploding PowerPaste on One Clip** - With **Loop** on, the fragments of a single clip pasted over and over. As in ClipMate 7, they now paste once, and then PowerPaste stops.
 
 ## [1.2.0-beta.1] - 2026-11-05
@@ -103,20 +103,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.1-beta] - 2026-10-31
 
 ### Changed
-- **Signed Installer and Program Files** - The installer, the uninstaller and ClipMate's own program files are now code-signed by Jeremy Brown (Certum), so Windows no longer warns that the publisher is unknown.
+- **Signed Installer and Program Files** - The installer, the uninstaller and ClipMate's own program files are now code-signed by Jeremy Brown (Certum), so Windows no longer warns that the publisher is unknown. ([#13](https://github.com/Tsabo/ClipMate/issues/13)) Thanks @Siemiany
 - **Duplicates Work Like ClipMate 7** - A copy is a Duplicate only when its text matches the newest clip in the collection it is going into. Clips in the Trash or in other collections no longer stop a copy being saved, collections that accept duplicates always get a new clip, and a Manual Capture is always kept.
 - **Append Works Like ClipMate 7** - Append glues any clips that have text: HTML clips are joined by their plain text, clips without text are left out and named, and fewer than two clips with text append nothing. The new clip becomes the Current Clip, ready to paste.
 - **Toggle Auto-Capture Has No Default Hotkey** - Its old default, Ctrl+Alt+A, is Append's shortcut, so trying to append switched capture off. ClipMate 7's Win+Shift+C is taken by Windows, so the hotkey is now unset, and the old default is cleared from existing settings.
-- **Tray Tooltip Shows Only the Clip Title** - The tooltip no longer starts with "ClipMate - "; it shows just the Current Clip's title (or the collection), as ClipMate 7 does. ([#26](https://github.com/Tsabo/ClipMate/issues/26))
+- **Tray Tooltip Shows Only the Clip Title** - The tooltip no longer starts with "ClipMate - "; it shows just the Current Clip's title (or the collection), as ClipMate 7 does. ([#26](https://github.com/Tsabo/ClipMate/issues/26)) Thanks @martoiu
 - **Tack Hidden** - **Tack (lock) this window onto this collection** is hidden from the clip list's menu until ClipMate has a second clip list for it to pin.
 
 ### Fixed
-- **Dialogs From the Tray Menu** - Options, Text Tools, About and Show Event Log failed to open from the tray icon's menu while no ClipMate window was on screen. ([#27](https://github.com/Tsabo/ClipMate/issues/27))
+- **Dialogs From the Tray Menu** - Options, Text Tools, About and Show Event Log failed to open from the tray icon's menu while no ClipMate window was on screen. ([#27](https://github.com/Tsabo/ClipMate/issues/27)) Thanks @martoiu
 - **Reset to Defaults** - The **Reset to Defaults** buttons on the Capturing and Editor options tabs did nothing.
 - **Auto-Append After Deleting Its Clip** - Once the clip Auto-Append was growing had been deleted, every later copy was lost until ClipMate was restarted. A new growing clip is now started.
 - **Trash Kept Clips Without Content** - Sending a clip to the Trash deleted its content, so restoring it gave back an empty clip. The content is now kept until the Trash is emptied.
 - **Undelete** - Un Delete failed before showing the collection picker. It now restores clips from the Trash into the collection you pick, and the clip list's own **Un Delete** item is enabled for clips in the Trash.
-- **Manual Filter Hotkey** - The hotkey now leaves only the clipboard's text and image on it and plays the Filter sound, as in ClipMate 7.
+- **Manual Filter Hotkey** - The hotkey now leaves only the clipboard's text and image on it and plays the Filter sound, as in ClipMate 7. ([#20](https://github.com/Tsabo/ClipMate/issues/20)) Thanks @martoiu
 - **Clip List Menu Items That Did Nothing** - **Append Clips Together (Glue)**, **Place Source URL On Clipboard**, **Select Another Collection** and **Toggle Macros On/Off For This Clip** now work, as does **View > Select Collection** (F8). The collection picker opens the default database expanded and shows the last collection used.
 
 ## [1.0.0-beta.1] - 2026-10-25
@@ -126,8 +126,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Database ID** - Every database has a permanent ID, shown in Database Properties.
 - **Capture Special** - **Edit > Capture Special...** lists the formats on the clipboard and captures the ones you tick, whatever the program's Application Profile says.
 - **Separate Data Folder** - `--data-dir <folder>` runs ClipMate with its settings, databases and logs in another folder, alongside your normal copy.
-- **Current Clip in the Tray Tooltip** - Hover over the tray icon to see the title of the clip on the clipboard, or choose **System Tray Hint: Collection** in Options > **Appearance** to see the current collection instead. Encrypted clips show only "Encrypted clip". ([#12](https://github.com/Tsabo/ClipMate/issues/12))
-- **Clip Popup When Scrolling with Hotkeys** - The Scroll Next / Previous hotkeys show the clip they reach in a popup next to the tray, with its title, collection and a short preview; click it to open ClipMate on that clip. Turn it off with **Show clip when scrolling with hotkeys** in Options > **Appearance**. ([#12](https://github.com/Tsabo/ClipMate/issues/12))
+- **Current Clip in the Tray Tooltip** - Hover over the tray icon to see the title of the clip on the clipboard, or choose **System Tray Hint: Collection** in Options > **Appearance** to see the current collection instead. Encrypted clips show only "Encrypted clip". ([#12](https://github.com/Tsabo/ClipMate/issues/12)) Thanks @martoiu
+- **Clip Popup When Scrolling with Hotkeys** - The Scroll Next / Previous hotkeys show the clip they reach in a popup next to the tray, with its title, collection and a short preview; click it to open ClipMate on that clip. Turn it off with **Show clip when scrolling with hotkeys** in Options > **Appearance**. ([#12](https://github.com/Tsabo/ClipMate/issues/12)) Thanks @martoiu
 
 ### Changed
 - **Clipboard Capture Works Like ClipMate 7** - Capture follows ClipMate 7's rules: one short delay after a program's last clipboard change, the program that copied as the clip's source, Application Profiles created on your first copy from each program with ClipMate 7's defaults, and every format the profile allows kept and offered again on paste. ClipMate's own copies are no longer captured again, and the Manual Capture hotkey and capture at startup behave as in ClipMate 7. A slow program no longer freezes ClipMate while it is captured.
@@ -141,8 +141,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Clipboard Diagnostics Crashed With an Image on the Clipboard** - Opening **Clipboard Diagnostics** while a bitmap, palette or metafile was on the clipboard could close ClipMate without warning.
 - **Scroll Hotkeys From the Tray** - Scroll Next / Previous did nothing until the ClipMate window had been opened once; they now work as soon as ClipMate starts.
 - **Search Date Filters** - **Captured After** and **Captured Before** no longer fail with a database error.
-- **Clipboard Replaced After Every Copy** - ClipMate no longer replaces what you copied with its own copy of the clip, which lost formats it doesn't store. ([#11](https://github.com/Tsabo/ClipMate/issues/11))
-- **Screenshots and Cut Files** - A screenshot copied with its file name keeps the image (when its Application Profile has images on), and cut files paste back as a move. ([#14](https://github.com/Tsabo/ClipMate/issues/14))
+- **Clipboard Replaced After Every Copy** - ClipMate no longer replaces what you copied with its own copy of the clip, which lost formats it doesn't store. ([#11](https://github.com/Tsabo/ClipMate/issues/11)) Thanks @martoiu
+- **Screenshots and Cut Files** - A screenshot copied with its file name keeps the image (when its Application Profile has images on), and cut files paste back as a move. ([#14](https://github.com/Tsabo/ClipMate/issues/14)) Thanks @martoiu
 - **Templates Dropped Rich Formats** - Copying an HTML or RTF clip with a template active keeps every format.
 - **Capture After Turning Auto-Capture Off and On** - New copies are saved again without restarting ClipMate.
 - **Capture Sounds** - A single copy no longer also plays the Ignore sound, and emptying the clipboard plays the Erase sound every time.
