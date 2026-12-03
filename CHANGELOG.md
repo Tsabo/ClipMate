@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2-beta] - 2026-12-02
+
 ### Security
 - **Stronger Clip Encryption** - Encrypted clips now use AES-256-GCM, which detects any change to the encrypted data, and each part of a clip (its title and every format) is encrypted with its own random nonce. Before, every part of a clip shared one IV under AES-256-CBC, with only a CRC32 check. Clips you encrypted earlier still open with your key and use the new format when you encrypt them again. An encrypted clip no longer keeps a hash of its plain text, which could be used to confirm a guess at the content. ([#63](https://github.com/Tsabo/ClipMate/issues/63))
 
