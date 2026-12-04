@@ -33,5 +33,8 @@ public interface IScreenGrabber
     /// The bounds (physical pixels) of the window or control under a physical point, as Object capture picks it: the
     /// innermost window, so a browser's page area rather than the whole browser. Null when there is none.
     /// </summary>
-    Int32Rect? GetWindowBoundsAt(int x, int y);
+    /// <param name="x">The point's physical x.</param>
+    /// <param name="y">The point's physical y.</param>
+    /// <param name="ignore">Top-level windows to look through, such as the overlays Object capture is picked on.</param>
+    Int32Rect? GetWindowBoundsAt(int x, int y, IReadOnlySet<nint>? ignore = null);
 }

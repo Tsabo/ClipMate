@@ -12,7 +12,7 @@ namespace ClipMate.Platform.ScreenCapture;
 
 /// <summary>
 /// <see cref="IScreenGrabber" /> using GDI, as ClipMate 7's screen capture component does: <c>BitBlt</c> from the
-/// screen, the pointer drawn from <c>GetCursorInfo</c>, the window under a point from <c>WindowFromPoint</c>. Every
+/// screen, the pointer drawn from <c>GetCursorInfo</c>, the window under a point as <c>WindowFromPoint</c> finds it. Every
 /// measurement is taken per-monitor DPI aware.
 /// </summary>
 public sealed class ScreenGrabber : IScreenGrabber
@@ -114,21 +114,74 @@ public sealed class ScreenGrabber : IScreenGrabber
     }
 
     /// <inheritdoc />
-    public Int32Rect? GetWindowBoundsAt(int x, int y)
+    public Int32Rect? GetWindowBoundsAt(int x, int y, IReadOnlySet<nint>? ignore = null)
     {
         using var dpi = PerMonitorDpiScope.Enter();
 
-        var window = PInvoke.WindowFromPoint(new System.Drawing.Point(x, y));
-        if (window.IsNull)
+        // As WindowFromPoint finds it, but able to look through the overlays the point is picked on
+        var point = new System.Drawing.Point(x, y);
+        var topLevel = FindTopLevelWindowAt(point, ignore);
+        if (topLevel.IsNull)
             return null;
 
+        var window = topLevel;
+        while (true)
+        {
+            var client = point;
+            if (!PInvoke.ScreenToClient(window, ref client))
+                break;
+
+            var child = PInvoke.ChildWindowFromPointEx(window, client, CWP_FLAGS.CWP_SKIPINVISIBLE | CWP_FLAGS.CWP_SKIPTRANSPARENT);
+            if (child.IsNull || child == window)
+                break;
+
+            window = child;
+        }
+
         // A top-level window's visible frame leaves out the invisible resize border Windows 10 and later add
-        if (PInvoke.GetAncestor(window, GET_ANCESTOR_FLAGS.GA_ROOT) == window && GetVisibleFrame(window) is { } frame)
+        if (window == topLevel && GetVisibleFrame(window) is { } frame)
             return frame;
 
-        return PInvoke.GetWindowRect(window, out var rect) && rect.right > rect.left && rect.bottom > rect.top
+        return GetWindowBounds(window);
+    }
+
+    // The front-most visible top-level window whose frame holds the point
+    private static HWND FindTopLevelWindowAt(System.Drawing.Point point, IReadOnlySet<nint>? ignore)
+    {
+        for (var window = PInvoke.GetTopWindow(HWND.Null); !window.IsNull; window = PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_HWNDNEXT))
+        {
+            if (ignore?.Contains((nint)window) == true || !PInvoke.IsWindowVisible(window) || PInvoke.IsIconic(window) || IsCloaked(window) || IsClickThrough(window))
+                continue;
+
+            if ((GetVisibleFrame(window) ?? GetWindowBounds(window)) is { } bounds &&
+                point.X >= bounds.X && point.X < bounds.X + bounds.Width && point.Y >= bounds.Y && point.Y < bounds.Y + bounds.Height)
+                return window;
+        }
+
+        return HWND.Null;
+    }
+
+    private static Int32Rect? GetWindowBounds(HWND window) =>
+        PInvoke.GetWindowRect(window, out var rect) && rect.right > rect.left && rect.bottom > rect.top
             ? new Int32Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
             : null;
+
+    // Windows on another virtual desktop, and suspended Store apps, are visible but not on the screen
+    private static unsafe bool IsCloaked(HWND window)
+    {
+        uint cloaked;
+
+        return PInvoke.DwmGetWindowAttribute(window, DWMWINDOWATTRIBUTE.DWMWA_CLOAKED, &cloaked, sizeof(uint)).Succeeded && cloaked != 0;
+    }
+
+    // Layered and transparent: the mouse passes through it, as it does for WindowFromPoint
+    private static bool IsClickThrough(HWND window)
+    {
+        const int layered = 0x80000;
+        const int transparent = 0x20;
+        var style = PInvoke.GetWindowLong(window, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+
+        return (style & (layered | transparent)) == (layered | transparent);
     }
 
     private static unsafe Int32Rect? GetVisibleFrame(HWND window)

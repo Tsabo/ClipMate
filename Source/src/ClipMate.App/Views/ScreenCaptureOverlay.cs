@@ -22,11 +22,13 @@ namespace ClipMate.App.Views;
 /// <summary>
 /// Covers one monitor with a frozen picture of it, on which the user drags an area (Area capture) or clicks a window
 /// (Object capture), as ClipMate 7 does. Selections are reported as fractions of the overlay, which are right
-/// whatever scaling Windows applies to it. Escape or a right-click cancels.
+/// whatever scaling Windows applies to it. Escape or a right-click cancels. Unlike ClipMate 7, Object capture outlines
+/// the window or control under the mouse, so the user sees what a click will capture.
 /// </summary>
 internal sealed class ScreenCaptureOverlay : Window
 {
     private readonly bool _pickArea;
+    private readonly Func<int, int, Int32Rect?>? _findObjectAt;
     private readonly ScreenMonitor _monitor;
     private readonly Canvas _canvas = new();
     private readonly Rectangle _selection = new()
@@ -44,18 +46,25 @@ internal sealed class ScreenCaptureOverlay : Window
         Child = new TextBlock { Foreground = Brushes.White, FontSize = 12 },
     };
     private Point? _dragStart;
+    private (int X, int Y)? _lastObjectPoint;
 
-    public ScreenCaptureOverlay(ScreenMonitor monitor, BitmapSource picture, bool pickArea)
+    /// <param name="monitor">The monitor to cover.</param>
+    /// <param name="picture">The frozen picture of that monitor.</param>
+    /// <param name="findObjectAt">
+    /// Null for Area capture. For Object capture, the physical bounds of the window or control under a physical point.
+    /// </param>
+    public ScreenCaptureOverlay(ScreenMonitor monitor, BitmapSource picture, Func<int, int, Int32Rect?>? findObjectAt)
     {
         _monitor = monitor;
-        _pickArea = pickArea;
+        _findObjectAt = findObjectAt;
+        _pickArea = findObjectAt == null;
 
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         Topmost = true;
         Title = "ClipMate Screen Capture";
-        Cursor = pickArea ? Cursors.Cross : Cursors.Hand;
+        Cursor = _pickArea ? Cursors.Cross : Cursors.Hand;
         Background = Brushes.Black;
 
         _canvas.Children.Add(_selection);
@@ -73,6 +82,7 @@ internal sealed class ScreenCaptureOverlay : Window
         MouseLeftButtonDown += OnMouseLeftButtonDown;
         MouseMove += OnMouseMove;
         MouseLeftButtonUp += OnMouseLeftButtonUp;
+        MouseLeave += (_, _) => HideSelection();
         MouseRightButtonUp += (_, _) => Cancelled?.Invoke();
         KeyDown += OnKeyDown;
     }
@@ -117,14 +127,39 @@ internal sealed class ScreenCaptureOverlay : Window
         _dragStart = e.GetPosition(_canvas);
         CaptureMouse();
         UpdateSelection(_dragStart.Value);
-        _selection.Visibility = Visibility.Visible;
-        _sizeLabel.Visibility = Visibility.Visible;
     }
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
-        if (_dragStart != null)
+        if (_findObjectAt != null)
+            OutlineObjectAt(e.GetPosition(_canvas));
+        else if (_dragStart != null)
             UpdateSelection(e.GetPosition(_canvas));
+    }
+
+    private void OutlineObjectAt(Point position)
+    {
+        var point = ScreenGeometry.PointFromFraction(_monitor.PhysicalBounds, new Point(position.X / ActualWidth, position.Y / ActualHeight));
+        if (point == _lastObjectPoint)
+            return;
+
+        _lastObjectPoint = point;
+        if (_findObjectAt!(point.X, point.Y) is not { } bounds || ScreenGeometry.ToFraction(_monitor.PhysicalBounds, bounds) is not { } fraction)
+        {
+            HideSelection();
+
+            return;
+        }
+
+        var area = new Rect(fraction.X * ActualWidth, fraction.Y * ActualHeight, fraction.Width * ActualWidth, fraction.Height * ActualHeight);
+        ShowSelection(area, bounds.Width, bounds.Height);
+    }
+
+    private void HideSelection()
+    {
+        _lastObjectPoint = null;
+        _selection.Visibility = Visibility.Collapsed;
+        _sizeLabel.Visibility = Visibility.Collapsed;
     }
 
     private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -149,15 +184,23 @@ internal sealed class ScreenCaptureOverlay : Window
     private void UpdateSelection(Point current)
     {
         var area = ScreenGeometry.Normalize(_dragStart ?? current, current);
-        Canvas.SetLeft(_selection, area.X);
-        Canvas.SetTop(_selection, area.Y);
-        _selection.Width = area.Width;
-        _selection.Height = area.Height;
 
         // The size the clip will have, in the picture's own pixels
         var physical = ScreenGeometry.FromFraction(_monitor.PhysicalBounds,
             new Rect(area.X / ActualWidth, area.Y / ActualHeight, area.Width / ActualWidth, area.Height / ActualHeight));
-        ((TextBlock)_sizeLabel.Child).Text = $"{physical.Width} × {physical.Height}";
+        ShowSelection(area, physical.Width, physical.Height);
+    }
+
+    private void ShowSelection(Rect area, int pixelWidth, int pixelHeight)
+    {
+        Canvas.SetLeft(_selection, area.X);
+        Canvas.SetTop(_selection, area.Y);
+        _selection.Width = area.Width;
+        _selection.Height = area.Height;
+        _selection.Visibility = Visibility.Visible;
+
+        ((TextBlock)_sizeLabel.Child).Text = $"{pixelWidth} × {pixelHeight}";
+        _sizeLabel.Visibility = Visibility.Visible;
         Canvas.SetLeft(_sizeLabel, area.X);
         Canvas.SetTop(_sizeLabel, area.Bottom + 4 + 20 < ActualHeight ? area.Bottom + 4 : Math.Max(0, area.Y - 24));
     }

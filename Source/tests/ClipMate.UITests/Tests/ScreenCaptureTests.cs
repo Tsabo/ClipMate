@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Automation;
 using ClipMate.UITests.Fixtures;
 using ClipMate.UITests.PageObjects;
@@ -87,6 +88,8 @@ public class ScreenCaptureTests(AppFixture appFixture)
         var backup = SystemClipboard.Backup();
         try
         {
+            // Arrange: text on the clipboard, so a picture already there isn't taken for a capture
+            SystemClipboard.OnSta(() => Clipboard.SetText("No picture here"));
             await StartAsync();
             var clipList = new ClipListPage(appFixture.Process);
 

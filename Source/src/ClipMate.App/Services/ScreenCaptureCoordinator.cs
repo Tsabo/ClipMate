@@ -199,7 +199,7 @@ public sealed class ScreenCaptureCoordinator : IRecipient<ScreenCaptureRequested
             bounds = await SelectAreaAsync(monitors, desktop, frozen);
         else
         {
-            // The overlays are closed by now, so the window under the point is the one the user saw there
+            // The overlays are closed by now, so the window under the point is the one outlined there
             var point = await PickPointAsync(monitors, desktop, frozen);
             bounds = point is var (x, y) ? _grabber.GetWindowBoundsAt(x, y) : null;
         }
@@ -217,7 +217,7 @@ public sealed class ScreenCaptureCoordinator : IRecipient<ScreenCaptureRequested
     private async Task<Int32Rect?> SelectAreaAsync(IReadOnlyList<ScreenMonitor> monitors, Int32Rect desktop, BitmapSource frozen)
     {
         var result = new TaskCompletionSource<Int32Rect?>();
-        var overlays = ShowOverlays(monitors, desktop, frozen, true, overlay =>
+        var overlays = ShowOverlays(monitors, desktop, frozen, null, overlay =>
         {
             overlay.AreaSelected += (monitor, fraction) => result.TrySetResult(ScreenGeometry.FromFraction(monitor.PhysicalBounds, fraction));
             overlay.Cancelled += () => result.TrySetResult(null);
@@ -237,11 +237,15 @@ public sealed class ScreenCaptureCoordinator : IRecipient<ScreenCaptureRequested
     private async Task<(int X, int Y)?> PickPointAsync(IReadOnlyList<ScreenMonitor> monitors, Int32Rect desktop, BitmapSource frozen)
     {
         var result = new TaskCompletionSource<(int X, int Y)?>();
-        var overlays = ShowOverlays(monitors, desktop, frozen, false, overlay =>
+
+        // The outline looks through the overlays to the windows under them, which are still where the picture shows them
+        var overlayWindows = new HashSet<nint>();
+        var overlays = ShowOverlays(monitors, desktop, frozen, (x, y) => _grabber.GetWindowBoundsAt(x, y, overlayWindows), overlay =>
         {
             overlay.PointPicked += (monitor, fraction) => result.TrySetResult(ScreenGeometry.PointFromFraction(monitor.PhysicalBounds, fraction));
             overlay.Cancelled += () => result.TrySetResult(null);
         });
+        overlayWindows.UnionWith(overlays.Select(p => new WindowInteropHelper(p).Handle));
 
         try
         {
@@ -254,8 +258,8 @@ public sealed class ScreenCaptureCoordinator : IRecipient<ScreenCaptureRequested
         }
     }
 
-    private static List<ScreenCaptureOverlay> ShowOverlays(IReadOnlyList<ScreenMonitor> monitors, Int32Rect desktop, BitmapSource frozen, bool pickArea,
-        Action<ScreenCaptureOverlay> wire)
+    private static List<ScreenCaptureOverlay> ShowOverlays(IReadOnlyList<ScreenMonitor> monitors, Int32Rect desktop, BitmapSource frozen,
+        Func<int, int, Int32Rect?>? findObjectAt, Action<ScreenCaptureOverlay> wire)
     {
         var overlays = new List<ScreenCaptureOverlay>();
         foreach (var monitor in monitors)
@@ -263,7 +267,7 @@ public sealed class ScreenCaptureCoordinator : IRecipient<ScreenCaptureRequested
             if (ScreenGeometry.RelativeTo(monitor.PhysicalBounds, desktop) is not { } part)
                 continue;
 
-            var overlay = new ScreenCaptureOverlay(monitor, Crop(frozen, part), pickArea);
+            var overlay = new ScreenCaptureOverlay(monitor, Crop(frozen, part), findObjectAt);
             wire(overlay);
             overlay.Show();
             overlays.Add(overlay);

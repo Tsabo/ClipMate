@@ -70,5 +70,8 @@ DeleteObject
 GetCursorInfo
 GetIconInfo
 DrawIconEx
-WindowFromPoint
 GetWindowRect
+GetTopWindow
+ScreenToClient
+ChildWindowFromPointEx
+IsIconic

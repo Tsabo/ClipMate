@@ -72,4 +72,28 @@ public class ScreenGeometryTests
         // Assert
         await Assert.That(part).IsNull();
     }
+
+    [Test]
+    public async Task ToFraction_WindowHangingOffTheMonitor_IsCutToTheMonitor()
+    {
+        // Arrange: a 3840×2160 monitor left of the main monitor, and a window that crosses onto the main monitor
+        var monitor = new Int32Rect(-3840, 0, 3840, 2160);
+        var window = new Int32Rect(-1920, 1080, 2400, 540);
+
+        // Act
+        var fraction = ScreenGeometry.ToFraction(monitor, window);
+
+        // Assert
+        await Assert.That(fraction).IsEqualTo(new Rect(0.5, 0.5, 0.5, 0.25));
+    }
+
+    [Test]
+    public async Task ToFraction_WindowOnAnotherMonitor_IsNull()
+    {
+        // Act
+        var fraction = ScreenGeometry.ToFraction(new Int32Rect(0, 0, 1920, 1080), new Int32Rect(2000, 0, 100, 100));
+
+        // Assert
+        await Assert.That(fraction).IsNull();
+    }
 }

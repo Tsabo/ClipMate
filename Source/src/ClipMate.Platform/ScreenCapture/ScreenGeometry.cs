@@ -30,6 +30,16 @@ public static class ScreenGeometry
             monitor.Y + (int)Math.Min(monitor.Height - 1, Math.Floor(Math.Clamp(fraction.Y, 0, 1) * monitor.Height)));
 
     /// <summary>
+    /// Where physical <paramref name="bounds" /> fall on a monitor's overlay, as fractions of the overlay, cut to the
+    /// monitor. Null when they are not on it.
+    /// </summary>
+    public static Rect? ToFraction(Int32Rect monitor, Int32Rect bounds) =>
+        Intersect(monitor, bounds) is { } part
+            ? new Rect((double)(part.X - monitor.X) / monitor.Width, (double)(part.Y - monitor.Y) / monitor.Height,
+                (double)part.Width / monitor.Width, (double)part.Height / monitor.Height)
+            : null;
+
+    /// <summary>
     /// The rectangle a drag from <paramref name="start" /> to <paramref name="end" /> covers, whichever way it went.
     /// </summary>
     public static Rect Normalize(Point start, Point end) =>

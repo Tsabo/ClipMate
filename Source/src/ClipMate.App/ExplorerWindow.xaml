@@ -160,6 +160,26 @@
                                       ToolTip="Enable PowerPaste explode mode"
                                       Glyph="{helpers:EmojiIconSource Emoji='💥'}" />
 
+                    <!-- Screen Capture Buttons -->
+                    <dxb:BarButtonItem Content="Screen Capture Area"
+                                       Command="{Binding MainMenu.ScreenCaptureAreaCommand}"
+                                       ToolTip="Capture an area of the screen"
+                                       Glyph="{helpers:EmojiIconSource Emoji='✂️'}" />
+                    <dxb:BarButtonItem Content="Screen Capture Current Screen"
+                                       Command="{Binding MainMenu.ScreenCaptureCurrentScreenCommand}"
+                                       ToolTip="Capture the screen ClipMate is on"
+                                       Glyph="{helpers:EmojiIconSource Emoji='📸'}" />
+                    <dxb:BarButtonItem Content="Screen Capture Monitor 1"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="1"
+                                       ToolTip="Capture monitor 1"
+                                       Glyph="{helpers:EmojiIconSource Emoji='1️⃣'}" />
+                    <dxb:BarButtonItem Content="Screen Capture Monitor 2"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="2"
+                                       ToolTip="Capture monitor 2"
+                                       Glyph="{helpers:EmojiIconSource Emoji='2️⃣'}" />
+
                     <!-- Event Log Button -->
                     <dxb:BarButtonItem Content="Event Log"
                                        Command="{Binding MainMenu.ShowEventLogCommand}"
