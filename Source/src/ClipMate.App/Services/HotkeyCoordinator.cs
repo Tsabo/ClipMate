@@ -1,5 +1,6 @@
 using ClipMate.App.Helpers;
 using ClipMate.Core.Events;
+using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -129,17 +130,13 @@ public class HotkeyCoordinator
     private void OnRegionScreenCaptureRequested()
     {
         _logger.LogDebug("Region Screen Capture hotkey pressed");
-        // TODO: Implement screen capture functionality
-        // Create StartRegionScreenCaptureEvent and implement handler
-        _logger.LogWarning("Region screen capture not yet implemented");
+        _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.Area));
     }
 
     private void OnObjectScreenCaptureRequested()
     {
         _logger.LogDebug("Object Screen Capture hotkey pressed");
-        // TODO: Implement screen capture functionality
-        // Create StartObjectScreenCaptureEvent and implement handler
-        _logger.LogWarning("Object screen capture not yet implemented");
+        _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.Object));
     }
 
     private void OnViewClipRequested()

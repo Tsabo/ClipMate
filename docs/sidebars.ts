@@ -33,6 +33,7 @@ const sidebars: SidebarsConfig = {
             'tutorial/lesson-seven-shortcuts',
           ],
         },
+        'guides/capture-the-screen',
       ],
     },
     {

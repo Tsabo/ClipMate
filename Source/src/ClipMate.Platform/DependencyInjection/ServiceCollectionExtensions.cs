@@ -4,6 +4,7 @@ using System.Net.Http;
 using ClipMate.Core.Helpers;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Platform.Interop;
+using ClipMate.Platform.ScreenCapture;
 using ClipMate.Platform.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -38,6 +39,7 @@ public static class ServiceCollectionExtensions
 
         // Register HotkeyManager as singleton for global hotkey management
         services.AddSingleton<IHotkeyManager, HotkeyManager>();
+        services.AddSingleton<IScreenGrabber, ScreenGrabber>();
 
         // Register HotkeyService as singleton for global hotkey management
         services.AddSingleton<IHotkeyService, HotkeyService>();

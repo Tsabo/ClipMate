@@ -45,6 +45,8 @@ Some combinations are unwise:
 | **Show ClipMate Window** | Bring Classic or Explorer to foreground (like clicking tray icon) |
 | **Scroll To Next/Previous Item** | Navigate clips in current collection |
 | **Activate QuickPaste** | Open ClipMate in QuickPaste mode |
+| **Region Screen Capture** | Drag a rectangle on the screen to [capture it](../guides/capture-the-screen.md#capture-an-area) (**Ctrl+Alt+F12**) |
+| **Object Screen Capture** | Click a window to [capture it](../guides/capture-the-screen.md#capture-a-window-or-a-part-of-one) (**Ctrl+Alt+F11**) |
 | **View Clip In Floating Window** | Open floating view/edit window |
 | **Pop-Up ClipBar List** | Show the ClipMate Classic window |
 | **Toggle Auto-Capture** | Suspend/resume automatic clipboard capture |

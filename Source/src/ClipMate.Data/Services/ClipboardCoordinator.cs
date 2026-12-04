@@ -20,6 +20,7 @@ public class ClipboardCoordinator : IHostedService,
     IRecipient<ToggleAutoCaptureEvent>,
     IRecipient<ManualCaptureClipboardEvent>,
     IRecipient<CaptureSpecialRequestedEvent>,
+    IRecipient<ScreenCaptureTakenEvent>,
     IRecipient<ManualFilterRequestedEvent>
 {
     private readonly IAppendMode _appendMode;
@@ -58,6 +59,7 @@ public class ClipboardCoordinator : IHostedService,
         _messenger.Register<ToggleAutoCaptureEvent>(this);
         _messenger.Register<ManualCaptureClipboardEvent>(this);
         _messenger.Register<CaptureSpecialRequestedEvent>(this);
+        _messenger.Register<ScreenCaptureTakenEvent>(this);
         _messenger.Register<ManualFilterRequestedEvent>(this);
     }
 
@@ -200,6 +202,22 @@ public class ClipboardCoordinator : IHostedService,
         catch (Exception ex)
         {
             _logger.LogError(ex, "Capture Special failed");
+        }
+    }
+
+    /// <summary>
+    /// Handles ScreenCaptureTakenEvent: saves a screen capture, as ClipMate 7's <c>CaptureTheClip</c> saves it with only
+    /// its BITMAP Format.
+    /// </summary>
+    public async void Receive(ScreenCaptureTakenEvent message)
+    {
+        try
+        {
+            await ProcessAttemptAsync(new CaptureAttempt(message.Clip, null, null, CaptureKind.ScreenCapture, 0), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Saving a screen capture failed");
         }
     }
 

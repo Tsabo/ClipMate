@@ -38,6 +38,9 @@ public sealed partial class PrintOptionsViewModel : ObservableObject
     private bool _printHeader;
 
     [ObservableProperty]
+    private bool _printScreenshotsAutomatically;
+
+    [ObservableProperty]
     private bool _quickPrintEnabled;
 
     [ObservableProperty]
@@ -73,6 +76,7 @@ public sealed partial class PrintOptionsViewModel : ObservableObject
         PrintFooter = config.PrintFooter;
         PrintDetails = config.PrintDetails;
         QuickPrintEnabled = config.QuickPrintEnabled;
+        PrintScreenshotsAutomatically = config.PrintScreenshotsAutomatically;
         SingleItemPerPage = config.SingleItemPerPage;
         MarginsInInches = config.MarginUnit == MarginUnit.Inches;
         MarginsInMillimeters = config.MarginUnit == MarginUnit.Millimeters;
@@ -92,6 +96,7 @@ public sealed partial class PrintOptionsViewModel : ObservableObject
             PrintFooter = PrintFooter,
             PrintDetails = PrintDetails,
             QuickPrintEnabled = QuickPrintEnabled,
+            PrintScreenshotsAutomatically = PrintScreenshotsAutomatically,
             SingleItemPerPage = SingleItemPerPage,
             MarginUnit = MarginsInInches
                 ? MarginUnit.Inches

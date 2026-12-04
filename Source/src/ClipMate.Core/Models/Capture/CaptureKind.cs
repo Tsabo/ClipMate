@@ -24,4 +24,9 @@ public enum CaptureKind
     /// Capture Special, with the Formats the user chose: never a Duplicate, never a small graphic.
     /// </summary>
     CaptureSpecial,
+
+    /// <summary>
+    /// ClipMate's own screen capture: never a Duplicate, never a small graphic.
+    /// </summary>
+    ScreenCapture,
 }

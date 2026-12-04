@@ -88,6 +88,36 @@ public static partial class Foreground
     }
 
     /// <summary>
+    /// Drags the mouse with the left button down from one screen point to another, in the coordinates of the calling
+    /// thread's DPI awareness.
+    /// </summary>
+    public static async Task DragAsync(int fromX, int fromY, int toX, int toY)
+    {
+        SetCursorPos(fromX, fromY);
+        mouse_event(_mouseeventfLeftDown, 0, 0, 0, 0);
+
+        // In steps, as a hand moves, so the window sees the drag as it happens
+        const int steps = 10;
+        for (var i = 1; i <= steps; i++)
+        {
+            await Task.Yield();
+            SetCursorPos(fromX + (toX - fromX) * i / steps, fromY + (toY - fromY) * i / steps);
+        }
+
+        mouse_event(_mouseeventfLeftUp, 0, 0, 0, 0);
+    }
+
+    /// <summary>
+    /// Clicks a screen point, in the coordinates of the calling thread's DPI awareness.
+    /// </summary>
+    public static void LeftClickAt(int x, int y)
+    {
+        SetCursorPos(x, y);
+        mouse_event(_mouseeventfLeftDown, 0, 0, 0, 0);
+        mouse_event(_mouseeventfLeftUp, 0, 0, 0, 0);
+    }
+
+    /// <summary>
     /// Right-clicks the middle of <paramref name="bounds" /> (screen coordinates) with the mouse.
     /// </summary>
     public static void RightClick(System.Windows.Rect bounds)
@@ -101,7 +131,10 @@ public static partial class Foreground
     public const ushort VkShift = 0x10;
     public const ushort VkControl = 0x11;
     public const ushort VkAlt = 0x12;
+    public const ushort VkEscape = 0x1B;
     public const ushort VkF9 = 0x78;
+    public const ushort VkF10 = 0x79;
+    public const ushort VkF11 = 0x7A;
 
     private const int _swRestore = 9;
     private const uint _keyeventfKeyUp = 0x0002;

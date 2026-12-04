@@ -87,7 +87,45 @@
             <dxb:BarCheckItem Content="Append Clips Together (Glue)" KeyGesture="Ctrl+Alt+A"
                               IsChecked="{Binding MainMenu.IsAutoAppendActive, Mode=OneWay}"
                               Command="{Binding MainMenu.AppendClipsCommand}" />
-            <dxb:BarSubItem Content="Screen Capture" />
+            <dxb:BarSubItem Content="Screen Capture">
+                <dxb:BarButtonItem Content="Area"
+                                   Command="{Binding MainMenu.ScreenCaptureAreaCommand}" />
+                <dxb:BarButtonItem Content="Object"
+                                   Command="{Binding MainMenu.ScreenCaptureObjectCommand}" />
+                <dxb:BarButtonItem Content="Desktop"
+                                   Command="{Binding MainMenu.ScreenCaptureDesktopCommand}" />
+                <dxb:BarButtonItem Content="Current Screen"
+                                   Command="{Binding MainMenu.ScreenCaptureCurrentScreenCommand}" />
+                <dxb:BarButtonItem Content="Current Screen With Cursor"
+                                   Command="{Binding MainMenu.ScreenCaptureCurrentScreenWithCursorCommand}" />
+                <dxb:BarItemSeparator />
+                <dxb:BarButtonItem Content="Monitor 1"
+                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                   CommandParameter="1" />
+                <dxb:BarButtonItem Content="Monitor 2"
+                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                   CommandParameter="2" />
+                <dxb:BarSubItem Content="Other Monitors">
+                    <dxb:BarButtonItem Content="Monitor 3"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="3" />
+                    <dxb:BarButtonItem Content="Monitor 4"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="4" />
+                    <dxb:BarButtonItem Content="Monitor 5"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="5" />
+                    <dxb:BarButtonItem Content="Monitor 6"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="6" />
+                    <dxb:BarButtonItem Content="Monitor 7"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="7" />
+                    <dxb:BarButtonItem Content="Monitor 8"
+                                       Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                       CommandParameter="8" />
+                </dxb:BarSubItem>
+            </dxb:BarSubItem>
             <dxb:BarSubItem Content="QuickPaste">
                 <dxb:BarCheckItem Content="Lock QuickPaste Target" 
                                   Command="{Binding MainMenu.ToggleTargetLockCommand}"

@@ -31,6 +31,7 @@ Configure printing behavior in **Options → Printing**:
 - **Print Details**: Include clip title, date/time, source URL, and creator
 - **Print Footer**: Page numbers, date/time, and custom text
 - **QuickPrint**: Skip the print dialog for faster printing
+- **Automatically print screen shots**: Print each [screen capture](../../guides/capture-the-screen.md), and each picture taken with the PrintScreen key, as soon as it's captured
 
 ## Report Selection
 

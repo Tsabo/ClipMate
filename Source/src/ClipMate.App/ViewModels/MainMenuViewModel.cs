@@ -16,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using IMessenger = CommunityToolkit.Mvvm.Messaging.IMessenger;
 using Application = System.Windows.Application;
+using ScreenCaptureKind = ClipMate.Core.Models.ScreenCaptureKind;
 using MessageBox = System.Windows.MessageBox;
 using PrintPreviewDialog = ClipMate.App.Views.Dialogs.PrintPreviewDialog;
 using Window = System.Windows.Window;
@@ -456,19 +457,7 @@ public partial class MainMenuViewModel : ObservableObject,
                 // QuickPrint: Generate report and print directly without preview
                 try
                 {
-                    var vm = _serviceProvider.GetRequiredService<PrintPreviewViewModel>();
-                    await vm.SetClips(selectedClipIds, databaseKey, printConfig);
-
-                    if (vm.Report == null)
-                        throw new InvalidOperationException("Report generation failed.");
-
-                    // Set printer if specified
-                    if (!string.IsNullOrEmpty(printConfig.SelectedPrinter) &&
-                        printConfig.SelectedPrinter != "(Default Printer)")
-                        vm.Report.PrinterName = printConfig.SelectedPrinter;
-
-                    // Print directly
-                    await vm.Report.PrintAsync();
+                    await _serviceProvider.GetRequiredService<IClipPrinter>().PrintAsync(selectedClipIds, databaseKey);
                 }
                 catch (Exception ex)
                 {
@@ -551,6 +540,36 @@ public partial class MainMenuViewModel : ObservableObject,
 
         if (dialog.ShowDialog() == true && viewModel.SelectedFormatNames.Count > 0)
             _messenger.Send(new CaptureSpecialRequestedEvent(reading, viewModel.SelectedFormatNames));
+    }
+
+    [RelayCommand]
+    private void ScreenCaptureArea() => _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.Area));
+
+    [RelayCommand]
+    private void ScreenCaptureObject() => _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.Object));
+
+    [RelayCommand]
+    private void ScreenCaptureDesktop() => _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.Desktop));
+
+    [RelayCommand]
+    private void ScreenCaptureCurrentScreen() => _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.CurrentScreen));
+
+    [RelayCommand]
+    private void ScreenCaptureCurrentScreenWithCursor() =>
+        _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.CurrentScreenWithCursor));
+
+    // The menu passes the monitor's number as text
+    [RelayCommand]
+    private void ScreenCaptureMonitor(string? number)
+    {
+        if (!int.TryParse(number, out var monitorNumber))
+        {
+            _serviceProvider.GetRequiredService<ILogger<MainMenuViewModel>>().LogDebug("Screen capture of a monitor skipped: '{Number}' is not a monitor number", number);
+
+            return;
+        }
+
+        _messenger.Send(new ScreenCaptureRequestedEvent(ScreenCaptureKind.Monitor, monitorNumber));
     }
 
     [RelayCommand]

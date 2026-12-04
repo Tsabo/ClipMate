@@ -284,10 +284,49 @@
                                           IsChecked="{Binding MainMenu.IsAutoAppendActive, Mode=OneWay}"
                                           Command="{Binding MainMenu.AppendClipsCommand}"
                                           Glyph="{helpers:EmojiIconSource Emoji='🧂'}" />
-                        <!-- TODO : Re-implement Screen Capture
                         <dxb:BarSubItem Content="Screen Capture"
-                                        Glyph="{helpers:EmojiIconSource Emoji='📷'}" />
-                        -->
+                                        Glyph="{helpers:EmojiIconSource Emoji='📷'}">
+                            <dxb:BarButtonItem Content="Area"
+                                               Command="{Binding MainMenu.ScreenCaptureAreaCommand}"
+                                               Glyph="{helpers:EmojiIconSource Emoji='✂️'}" />
+                            <dxb:BarButtonItem Content="Object"
+                                               Command="{Binding MainMenu.ScreenCaptureObjectCommand}"
+                                               Glyph="{helpers:EmojiIconSource Emoji='🖱️'}" />
+                            <dxb:BarButtonItem Content="Desktop"
+                                               Command="{Binding MainMenu.ScreenCaptureDesktopCommand}"
+                                               Glyph="{helpers:EmojiIconSource Emoji='🖥️'}" />
+                            <dxb:BarButtonItem Content="Current Screen"
+                                               Command="{Binding MainMenu.ScreenCaptureCurrentScreenCommand}" />
+                            <dxb:BarButtonItem Content="Current Screen With Cursor"
+                                               Command="{Binding MainMenu.ScreenCaptureCurrentScreenWithCursorCommand}" />
+                            <dxb:BarItemSeparator />
+                            <dxb:BarButtonItem Content="Monitor 1"
+                                               Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                               CommandParameter="1" />
+                            <dxb:BarButtonItem Content="Monitor 2"
+                                               Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                               CommandParameter="2" />
+                            <dxb:BarSubItem Content="Other Monitors">
+                                <dxb:BarButtonItem Content="Monitor 3"
+                                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                                   CommandParameter="3" />
+                                <dxb:BarButtonItem Content="Monitor 4"
+                                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                                   CommandParameter="4" />
+                                <dxb:BarButtonItem Content="Monitor 5"
+                                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                                   CommandParameter="5" />
+                                <dxb:BarButtonItem Content="Monitor 6"
+                                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                                   CommandParameter="6" />
+                                <dxb:BarButtonItem Content="Monitor 7"
+                                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                                   CommandParameter="7" />
+                                <dxb:BarButtonItem Content="Monitor 8"
+                                                   Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
+                                                   CommandParameter="8" />
+                            </dxb:BarSubItem>
+                        </dxb:BarSubItem>
                         <dxb:BarSubItem Content="QuickPaste"
                                         Glyph="{helpers:EmojiIconSource Emoji='⚡'}">
                             <dxb:BarCheckItem Content="Lock QuickPaste Target"

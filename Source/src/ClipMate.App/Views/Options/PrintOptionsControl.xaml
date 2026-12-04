@@ -53,7 +53,13 @@
 
                     <!-- QuickPrint -->
                     <CheckBox Content="QuickPrint (skip preview dialog)"
-                              IsChecked="{Binding QuickPrintEnabled, Mode=TwoWay}" />
+                              IsChecked="{Binding QuickPrintEnabled, Mode=TwoWay}"
+                              Margin="0,0,0,10" />
+
+                    <!-- Automatically print screen shots -->
+                    <CheckBox Content="Automatically print screen shots"
+                              IsChecked="{Binding PrintScreenshotsAutomatically, Mode=TwoWay}"
+                              ToolTip="Print each screen capture, and each picture taken with the PrintScreen key, as soon as it is captured." />
                 </StackPanel>
             </GroupBox>
 
