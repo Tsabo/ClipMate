@@ -3,132 +3,212 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
              xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
+             xmlns:dxlc="http://schemas.devexpress.com/winfx/2008/xaml/layoutcontrol"
              xmlns:vm="clr-namespace:ClipMate.App.ViewModels"
              d:DataContext="{d:DesignInstance Type=vm:PrintOptionsViewModel}"
-             mc:Ignorable="d"
-             d:DesignHeight="550"
-             d:DesignWidth="750">
+             mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="15">
-            <!-- Options Section -->
-            <GroupBox Header="Options" Margin="0,0,0,10">
-                <StackPanel Margin="10">
-                    <!-- Printer Selection -->
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="120" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Printer:" VerticalAlignment="Center" Grid.Column="0" />
-                        <dxe:ComboBoxEdit Grid.Column="1"
-                                          ItemsSource="{Binding AvailablePrinters}"
-                                          EditValue="{Binding SelectedPrinter, Mode=TwoWay}" />
-                    </Grid>
+    <dxlc:LayoutControl Orientation="Vertical" Padding="0">
 
-                    <!-- Print Header -->
-                    <CheckBox Content="Print Header"
-                              IsChecked="{Binding PrintHeader, Mode=TwoWay}"
-                              Margin="0,0,0,5" />
-                    <dxe:TextEdit Text="{Binding HeaderText, Mode=TwoWay}"
-                                  IsEnabled="{Binding PrintHeader}"
-                                  Margin="20,0,0,10" />
+        <!-- Options Section -->
+        <dxlc:LayoutGroup View="GroupBox" Header="Options" Orientation="Vertical">
 
-                    <!-- Print Footer -->
-                    <CheckBox Content="Print Footer"
-                              IsChecked="{Binding PrintFooter, Mode=TwoWay}"
-                              Margin="0,0,0,10" />
+            <!-- Printer Selection -->
+            <dxlc:LayoutItem Label="Printer:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding AvailablePrinters}"
+                                  EditValue="{Binding SelectedPrinter}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
 
-                    <!-- Print Details -->
-                    <CheckBox Content="Print Details (clip metadata)"
-                              IsChecked="{Binding PrintDetails, Mode=TwoWay}"
-                              Margin="0,0,0,10" />
+            <!-- Print Header -->
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="Print Header"
+                               IsChecked="{Binding PrintHeader}" />
+            </dxlc:LayoutItem>
+            <dxlc:LayoutItem Label="Header text:" LabelPosition="Left" IsEnabled="{Binding PrintHeader}">
+                <dxe:TextEdit Text="{Binding HeaderText, UpdateSourceTrigger=PropertyChanged}" />
+            </dxlc:LayoutItem>
 
-                    <!-- Single Item Per Page -->
-                    <CheckBox Content="Single Item Per Page"
-                              IsChecked="{Binding SingleItemPerPage, Mode=TwoWay}"
-                              Margin="0,0,0,10"
-                              ToolTip="Print one clip per page. Otherwise multiple items will flow naturally." />
-
-                    <!-- QuickPrint -->
-                    <CheckBox Content="QuickPrint (skip preview dialog)"
-                              IsChecked="{Binding QuickPrintEnabled, Mode=TwoWay}"
-                              Margin="0,0,0,10" />
-
-                    <!-- Automatically print screen shots -->
-                    <CheckBox Content="Automatically print screen shots"
-                              IsChecked="{Binding PrintScreenshotsAutomatically, Mode=TwoWay}"
-                              ToolTip="Print each screen capture, and each picture taken with the PrintScreen key, as soon as it is captured." />
+            <!-- Print Footer -->
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="Print Footer"
+                               IsChecked="{Binding PrintFooter}" />
+            </dxlc:LayoutItem>
+            <dxlc:LayoutItem Label="Footer text:" LabelPosition="Left" IsEnabled="{Binding PrintFooter}">
+                <dxe:TextEdit Text="{Binding FooterText, UpdateSourceTrigger=PropertyChanged}"
+                              ToolTip="Printed at the bottom of each page. {Page}, {Pages}, {Date} and {Time} are filled in when printing." />
+            </dxlc:LayoutItem>
+            <dxlc:LayoutItem Label="Insert:" LabelPosition="Left" IsEnabled="{Binding PrintFooter}">
+                <StackPanel Orientation="Horizontal">
+                    <ItemsControl ItemsSource="{Binding FooterFields}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <dx:SimpleButton Content="{Binding Label}"
+                                                 Command="{Binding DataContext.InsertFooterFieldCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                 CommandParameter="{Binding Value}"
+                                                 Margin="0,0,6,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <dx:SimpleButton Content="Default"
+                                     Command="{Binding ResetFooterTextCommand}"
+                                     ToolTip="Put back the footer ClipMate starts with." />
                 </StackPanel>
-            </GroupBox>
+            </dxlc:LayoutItem>
 
-            <!-- Margins Section -->
-            <GroupBox Header="Margins" Margin="0,0,0,0">
-                <StackPanel Margin="10">
-                    <!-- Margin Units -->
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <RadioButton Content="Inches"
-                                     IsChecked="{Binding MarginsInInches, Mode=TwoWay}"
-                                     Margin="0,0,20,0" />
-                        <RadioButton Content="Millimeters"
-                                     IsChecked="{Binding MarginsInMillimeters, Mode=TwoWay}" />
-                    </StackPanel>
+            <!-- Print Details -->
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="Print Details (clip metadata)"
+                               IsChecked="{Binding PrintDetails}" />
+            </dxlc:LayoutItem>
 
-                    <!-- Margin Values -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="100" />
-                            <ColumnDefinition Width="20" />
-                            <ColumnDefinition Width="80" />
-                            <ColumnDefinition Width="100" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+            <!-- QuickPrint -->
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="QuickPrint (skip preview dialog)"
+                               IsChecked="{Binding QuickPrintEnabled}" />
+            </dxlc:LayoutItem>
 
-                        <!-- Left Margin -->
-                        <TextBlock Text="Left:" VerticalAlignment="Center" Grid.Row="0" Grid.Column="0" />
-                        <dxe:SpinEdit Grid.Row="0" Grid.Column="1"
-                                      Value="{Binding LeftMargin, Mode=TwoWay}"
-                                      MinValue="0"
-                                      MaxValue="10"
-                                      Increment="0.1"
-                                      Mask="n2" />
+            <!-- Automatically print screen shots -->
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="Automatically print screen shots"
+                               IsChecked="{Binding PrintScreenshotsAutomatically}"
+                               ToolTip="Print each screen capture, and each picture taken with the PrintScreen key, as soon as it is captured." />
+            </dxlc:LayoutItem>
 
-                        <!-- Right Margin -->
-                        <TextBlock Text="Right:" VerticalAlignment="Center" Grid.Row="0" Grid.Column="3" />
-                        <dxe:SpinEdit Grid.Row="0" Grid.Column="4"
-                                      Value="{Binding RightMargin, Mode=TwoWay}"
-                                      MinValue="0"
-                                      MaxValue="10"
-                                      Increment="0.1"
-                                      Mask="n2" />
+        </dxlc:LayoutGroup>
 
-                        <!-- Top Margin -->
-                        <TextBlock Text="Top:" VerticalAlignment="Center" Grid.Row="1" Grid.Column="0"
-                                   Margin="0,10,0,0" />
-                        <dxe:SpinEdit Grid.Row="1" Grid.Column="1" Margin="0,10,0,0"
-                                      Value="{Binding TopMargin, Mode=TwoWay}"
-                                      MinValue="0"
-                                      MaxValue="10"
-                                      Increment="0.1"
-                                      Mask="n2" />
+        <!-- Reports Section -->
+        <dxlc:LayoutGroup View="GroupBox" Header="Reports" Orientation="Vertical">
 
-                        <!-- Bottom Margin -->
-                        <TextBlock Text="Bottom:" VerticalAlignment="Center" Grid.Row="1" Grid.Column="3"
-                                   Margin="0,10,0,0" />
-                        <dxe:SpinEdit Grid.Row="1" Grid.Column="4" Margin="0,10,0,0"
-                                      Value="{Binding BottomMargin, Mode=TwoWay}"
-                                      MinValue="0"
-                                      MaxValue="10"
-                                      Increment="0.1"
-                                      Mask="n2" />
-                    </Grid>
+            <dxlc:LayoutItem Label="Text clips:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding TextReportOptions}"
+                                  DisplayMember="Label"
+                                  ValueMember="Value"
+                                  EditValue="{Binding TextReport}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Small pictures:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding SmallPictureReportOptions}"
+                                  DisplayMember="Label"
+                                  ValueMember="Value"
+                                  EditValue="{Binding SmallPictureReport}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Large pictures:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding LargePictureReportOptions}"
+                                  DisplayMember="Label"
+                                  ValueMember="Value"
+                                  EditValue="{Binding LargePictureReport}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Large picture threshold (pixels):" LabelPosition="Left">
+                <dxe:SpinEdit Value="{Binding LargePictureThreshold}"
+                              MinValue="0"
+                              MaxValue="9999"
+                              Increment="10"
+                              IsFloatValue="False"
+                              Width="80"
+                              HorizontalAlignment="Left"
+                              ToolTip="A picture at least this wide or this high is large. 0 makes every picture large; 9999 makes every picture small." />
+            </dxlc:LayoutItem>
+
+        </dxlc:LayoutGroup>
+
+        <!-- Font Section -->
+        <dxlc:LayoutGroup View="GroupBox" Header="Font for text clips" Orientation="Horizontal">
+
+            <dxlc:LayoutItem Label="Font:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding AvailableFonts}"
+                                  EditValue="{Binding FontName}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Size:" LabelPosition="Left" HorizontalAlignment="Left">
+                <dxe:SpinEdit Value="{Binding FontSize}"
+                              MinValue="6"
+                              MaxValue="72"
+                              Increment="1"
+                              IsFloatValue="False"
+                              Width="60" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem HorizontalAlignment="Left">
+                <dxe:CheckEdit Content="Bold"
+                               IsChecked="{Binding FontBold}" />
+            </dxlc:LayoutItem>
+
+        </dxlc:LayoutGroup>
+
+        <!-- Margins Section -->
+        <dxlc:LayoutGroup View="GroupBox" Header="Margins" Orientation="Vertical">
+
+            <!-- Margin Units -->
+            <dxlc:LayoutItem Label="Units:" LabelPosition="Left">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Content="Inches"
+                                 IsChecked="{Binding MarginsInInches}"
+                                 GroupName="MarginUnits" Margin="0,0,20,0" />
+                    <RadioButton Content="Millimeters"
+                                 IsChecked="{Binding MarginsInMillimeters}"
+                                 GroupName="MarginUnits" />
                 </StackPanel>
-            </GroupBox>
-        </StackPanel>
-    </ScrollViewer>
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutGroup Orientation="Horizontal">
+                <dxlc:LayoutGroup Orientation="Vertical">
+                    <dxlc:LayoutItem Label="Left:" LabelPosition="Left">
+                        <dxe:SpinEdit Value="{Binding LeftMargin}"
+                                      MinValue="0"
+                                      MaxValue="10"
+                                      Increment="0.1"
+                                      Mask="n2"
+                                      Width="80"
+                                      HorizontalAlignment="Left" />
+                    </dxlc:LayoutItem>
+                    <dxlc:LayoutItem Label="Top:" LabelPosition="Left">
+                        <dxe:SpinEdit Value="{Binding TopMargin}"
+                                      MinValue="0"
+                                      MaxValue="10"
+                                      Increment="0.1"
+                                      Mask="n2"
+                                      Width="80"
+                                      HorizontalAlignment="Left" />
+                    </dxlc:LayoutItem>
+                </dxlc:LayoutGroup>
+                <dxlc:LayoutGroup Orientation="Vertical">
+                    <dxlc:LayoutItem Label="Right:" LabelPosition="Left">
+                        <dxe:SpinEdit Value="{Binding RightMargin}"
+                                      MinValue="0"
+                                      MaxValue="10"
+                                      Increment="0.1"
+                                      Mask="n2"
+                                      Width="80"
+                                      HorizontalAlignment="Left" />
+                    </dxlc:LayoutItem>
+                    <dxlc:LayoutItem Label="Bottom:" LabelPosition="Left">
+                        <dxe:SpinEdit Value="{Binding BottomMargin}"
+                                      MinValue="0"
+                                      MaxValue="10"
+                                      Increment="0.1"
+                                      Mask="n2"
+                                      Width="80"
+                                      HorizontalAlignment="Left" />
+                    </dxlc:LayoutItem>
+                </dxlc:LayoutGroup>
+            </dxlc:LayoutGroup>
+
+        </dxlc:LayoutGroup>
+
+    </dxlc:LayoutControl>
+
 </UserControl>

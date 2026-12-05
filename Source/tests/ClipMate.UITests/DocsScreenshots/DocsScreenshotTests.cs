@@ -125,6 +125,17 @@ public class DocsScreenshotTests
         await SaveAsync(page, DocsCopyPage.OptionsTitle, "options/img/options-pasting.png");
     }
 
+    [Test]
+    public async Task PrintingOptions()
+    {
+        await using var copy = await StartAsync();
+        var page = new DocsCopyPage(copy.Process);
+
+        await page.OpenOptionsAsync();
+        await page.SelectOptionsTabAsync("Printing");
+        await SaveAsync(page, DocsCopyPage.OptionsTitle, "user-interface/main-toolbar/img/options-printing.png");
+    }
+
     /// <summary>
     /// With networking off, so the tab lists no Discovered Devices. The Device Name is seeded because it defaults to the computer's name.
     /// </summary>

@@ -1,3 +1,5 @@
+using System.Globalization;
+using ClipMate.Core.Models;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Platform.Services.Printing;
@@ -21,37 +23,38 @@ public partial class PrintPreviewViewModel : ObservableObject
         _logger = logger;
     }
 
+    /// <summary>
+    /// Loads the clips and renders them into <see cref="Report" />, which stays null when nothing could be printed.
+    /// </summary>
     public async Task SetClips(List<Guid> clipIds, string databaseKey, PrintConfiguration config)
     {
         try
         {
-            // Load clip data asynchronously
             var clipData = await _printService.LoadClipDataForPrintingAsync(clipIds, databaseKey);
-
-            Report = new ClipTextReportVisual();
-            Report.DataSource = clipData;
-            Report.Parameters["PrintHeader"].Value = config.PrintHeader;
-            Report.Parameters["HeaderText"].Value = config.HeaderText;
-            Report.Parameters["PrintFooter"].Value = config.PrintFooter;
-            Report.Parameters["PrintDetails"].Value = config.PrintDetails;
-            Report.Parameters["SingleItemPerPage"].Value = config.SingleItemPerPage;
-
-            Report.ReportUnit = config.MarginUnit == MarginUnit.Inches
-                ? ReportUnit.Inches
-                : ReportUnit.Millimeters;
-
-            Report.Margins.Left = (float)config.LeftMargin;
-            Report.Margins.Bottom = (float)config.BottomMargin;
-            Report.Margins.Right = (float)config.RightMargin;
-            Report.Margins.Top = (float)config.TopMargin;
-
-            Report.PrintingSystem.Document.AutoFitToPagesWidth = 1;
+            Report = await ClipReportBuilder.BuildAsync(clipData, config, DateTime.Now, CultureInfo.CurrentCulture);
 
             _logger.LogInformation("Print preview loaded successfully with {Count} clips", clipData.Count);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load print preview");
+        }
+    }
+
+    /// <summary>
+    /// Renders one HTML clip, as the HTML view shows it, into <see cref="Report" />.
+    /// </summary>
+    /// <param name="clip">The clip, with the HTML as its <see cref="PrintClipData.Content" />.</param>
+    /// <param name="config">The Print options.</param>
+    public async Task SetHtml(PrintClipData clip, PrintConfiguration config)
+    {
+        try
+        {
+            Report = await ClipReportBuilder.BuildHtmlAsync(clip, config, DateTime.Now, CultureInfo.CurrentCulture);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load the HTML print preview");
         }
     }
 }

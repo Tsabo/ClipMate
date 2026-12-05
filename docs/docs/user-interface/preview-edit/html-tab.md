@@ -48,11 +48,9 @@ Web developers can view plain text in the HTML tab where it's interpreted as HTM
 
 When TEXT is displayed this way, the tab caption changes to "TEXT as HTML" to indicate the mode.
 
-## Context Menu
+## Printing
 
-The HTML tab has a context menu provided by the embedded browser. Right-click to access:
-- **View Source** - Opens the HTML in a text editor
-- **Print** - Prints via the browser engine
+Right-click the page and choose **Print...** to print the clip as the HTML tab shows it, with its formatting. The print preview opens, and the page uses the header, footer, details and margins from **Options → Printing**. See [Print](../main-toolbar/print.md).
 
 ## See Also
 

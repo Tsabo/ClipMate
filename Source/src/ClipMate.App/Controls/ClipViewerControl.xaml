@@ -95,7 +95,15 @@
                     <!-- HTML Preview using HtmlRenderer.WPF (pure .NET, DPI-aware) -->
                     <htmlRenderer:HtmlPanel x:Name="HtmlPreview"
                                             Background="White"
-                                            IsSelectionEnabled="True" />
+                                            IsSelectionEnabled="True">
+                        <dxb:BarManager.DXContextMenu>
+                            <dxb:PopupMenu>
+                                <dxb:BarButtonItem Content="Print..."
+                                                   Glyph="{dx:DXImage 'SvgImages/Print/Print.svg'}"
+                                                   ItemClick="OnHtmlPrintClick" />
+                            </dxb:PopupMenu>
+                        </dxb:BarManager.DXContextMenu>
+                    </htmlRenderer:HtmlPanel>
                 </Grid>
 
                 <TextBlock x:Name="NoHtmlMessage"
