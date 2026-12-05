@@ -26,6 +26,9 @@ Prints the currently selected clip(s). ClipMate can print text clips and bitmap 
 
 Configure printing behavior in **Options → Printing**:
 
+![The Printing tab of Options](img/options-printing.png)
+
+
 - **Printer Selection**: Choose default printer or use system default
 - **Print Header**: Add "ClipMate Report" or custom text at page top
 - **Print Details**: Include clip title, date/time, source URL, and creator
