@@ -10,10 +10,11 @@ public static class ConfigurationUpgrader
     /// <summary>
     /// The version this ClipMate writes. New settings start at it.
     /// </summary>
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     private const string _ctfmonBadTarget = "CTFMON:";
     private const string _oldToggleAutoCaptureDefault = "Ctrl+Alt+A";
+    private const double _oldTopAndBottomMarginDefault = 1.0;
 
     /// <summary>
     /// Runs the steps <paramref name="configuration" /> has not had yet and sets its version to
@@ -35,6 +36,9 @@ public static class ConfigurationUpgrader
 
         if (configuration.Version < 4)
             ClearOldToggleAutoCaptureDefault(configuration.Hotkeys);
+
+        if (configuration.Version < 5)
+            MoveToPrintReports(configuration.Print);
 
         configuration.Version = CurrentVersion;
 
@@ -62,5 +66,24 @@ public static class ConfigurationUpgrader
     {
         if (string.Equals(hotkeys.AutoCapture, _oldToggleAutoCaptureDefault, StringComparison.OrdinalIgnoreCase))
             hotkeys.AutoCapture = string.Empty;
+    }
+
+    // Version 5: "one item per page" became the text report's layout, and the top and bottom margins took ClipMate 7's
+    // half-inch defaults where they were still at the old one-inch ones
+    private static void MoveToPrintReports(PrintConfiguration print)
+    {
+        if (print.LegacySingleItemPerPage == true)
+            print.TextReport = TextReportLayout.PortraitOnePerPage;
+
+        print.LegacySingleItemPerPage = null;
+
+        if (print.MarginUnit == MarginUnit.Inches
+            && print.TopMargin.Equals(_oldTopAndBottomMarginDefault)
+            && print.BottomMargin.Equals(_oldTopAndBottomMarginDefault))
+        {
+            var defaults = new PrintConfiguration();
+            print.TopMargin = defaults.TopMargin;
+            print.BottomMargin = defaults.BottomMargin;
+        }
     }
 }

@@ -41,7 +41,7 @@
         <dxp:DocumentPreviewControl x:Name="preview"
                                     Grid.Row="1"
                                     ShowPageMargins="True"
-                                    RequestDocumentCreation="True"
+                                    RequestDocumentCreation="False"
                                     DocumentSource="{Binding Report}" />
     </Grid>
 </dx:ThemedWindow>

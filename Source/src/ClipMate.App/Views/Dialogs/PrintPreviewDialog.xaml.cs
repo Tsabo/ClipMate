@@ -1,4 +1,5 @@
 using ClipMate.App.ViewModels;
+using ClipMate.Core.Models;
 using ClipMate.Core.Models.Configuration;
 
 namespace ClipMate.App.Views.Dialogs;
@@ -19,4 +20,10 @@ public partial class PrintPreviewDialog
     /// </summary>
     public async Task SetClips(List<Guid> clipIds, string databaseKey, PrintConfiguration config)
         => await _printPreviewViewModel.SetClips(clipIds, databaseKey, config);
+
+    /// <summary>
+    /// Sets one HTML clip to print, as the HTML view shows it.
+    /// </summary>
+    public async Task SetHtml(PrintClipData clip, PrintConfiguration config)
+        => await _printPreviewViewModel.SetHtml(clip, config);
 }
