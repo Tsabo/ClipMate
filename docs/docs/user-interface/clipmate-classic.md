@@ -38,7 +38,7 @@ Click the drop-down arrow in the lower-right corner, and the window expands to s
 |--------|--------|
 | Toggle drop-down state | Press **Spacebar** or click the drop-down button |
 | Switch to Explorer | Press **Ctrl+E** or click the Switch button |
-| Stay on top / Auto-hide | Use **View → Visibility** menu or the titlebar visibility button |
+| Always on top / Auto hide | Use **View → Visibility** or the window's system menu. See [Visibility](visibility.md) |
 
 ## Accessing ClipMate Classic
 

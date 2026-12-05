@@ -1,0 +1,46 @@
+<dx:ThemedWindow x:Class="ClipMate.App.Views.Dialogs.TransparencyDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
+                 xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
+                 Title="Set Transparency"
+                 Width="380"
+                 WindowStartupLocation="CenterOwner"
+                 ResizeMode="NoResize"
+                 ShowInTaskbar="False"
+                 SizeToContent="Height">
+
+    <dx:ThemedWindow.DialogButtons>
+        <dx:ThemedWindowDialogButton Content="OK"
+                                     IsDefault="True"
+                                     DialogResult="OK" />
+        <dx:ThemedWindowDialogButton Content="Cancel"
+                                     IsCancel="True"
+                                     DialogResult="Cancel" />
+    </dx:ThemedWindow.DialogButtons>
+
+    <StackPanel Margin="16,12,16,8">
+        <TextBlock x:Name="WindowNameText"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8" />
+        <TextBlock Text="Transparency is used when a window is set to stay on top, and does not currently have focus."
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,12" />
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Left"
+                       Text="Transparent"
+                       VerticalAlignment="Center"
+                       Margin="0,0,8,0" />
+            <TextBlock DockPanel.Dock="Right"
+                       Text="Opaque"
+                       VerticalAlignment="Center"
+                       Margin="8,0,0,0" />
+            <dxe:TrackBarEdit x:Name="AlphaTrackBar"
+                              ToolTip="Transparency"
+                              SmallStep="5"
+                              LargeStep="25"
+                              TickFrequency="25"
+                              TickPlacement="BottomRight" />
+        </DockPanel>
+    </StackPanel>
+</dx:ThemedWindow>

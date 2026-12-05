@@ -16,6 +16,9 @@ public class ClipViewerWindowManagerTests
 {
     private readonly IMessenger _mockMessenger = A.Fake<IMessenger>();
 
+    private readonly WindowVisibilityControllerFactory _visibilityFactory =
+        new(A.Fake<IConfigurationService>(), A.Fake<IQuickPasteService>(), A.Fake<ILogger<WindowVisibilityController>>());
+
     private ClipViewerViewModel CreateMockViewModel()
     {
         var databaseManager = A.Fake<IDatabaseManager>();
@@ -30,7 +33,7 @@ public class ClipViewerWindowManagerTests
         public async Task WithNullViewModelFactory_ThrowsArgumentNullException()
         {
             // Act & Assert
-            await Assert.That((Action)(() => new ClipViewerWindowManager(null!, _mockMessenger)))
+            await Assert.That((Action)(() => new ClipViewerWindowManager(null!, _mockMessenger, _visibilityFactory)))
                 .Throws<ArgumentNullException>();
         }
 
@@ -41,7 +44,18 @@ public class ClipViewerWindowManagerTests
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
 
             // Act & Assert
-            await Assert.That((Action)(() => new ClipViewerWindowManager(viewModelFactory, null!)))
+            await Assert.That((Action)(() => new ClipViewerWindowManager(viewModelFactory, null!, _visibilityFactory)))
+                .Throws<ArgumentNullException>();
+        }
+
+        [Test]
+        public async Task WithNullVisibilityFactory_ThrowsArgumentNullException()
+        {
+            // Arrange
+            var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
+
+            // Act & Assert
+            await Assert.That((Action)(() => new ClipViewerWindowManager(viewModelFactory, _mockMessenger, null!)))
                 .Throws<ArgumentNullException>();
         }
 
@@ -52,7 +66,7 @@ public class ClipViewerWindowManagerTests
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
 
             // Act
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
 
             // Assert
             await Assert.That(manager).IsNotNull();
@@ -64,7 +78,7 @@ public class ClipViewerWindowManagerTests
             // Arrange - use real messenger to verify registration works
             var messenger = new StrongReferenceMessenger();
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, messenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, messenger, _visibilityFactory);
 
             var clip = new Clip { Id = Guid.NewGuid(), Title = "Test" };
 
@@ -85,7 +99,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
 
             // Act
             var isOpen = manager.IsOpen;
@@ -103,7 +117,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
 
             // Act & Assert - should not throw
             manager.CloseClipViewer();
@@ -114,7 +128,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
             var clipId = Guid.NewGuid();
 
             // Act & Assert - test completed successfully without exceptions
@@ -138,7 +152,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
 
             // Act & Assert - should not throw
             manager.UpdateClipViewer(Guid.NewGuid(), "db_test");
@@ -149,7 +163,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
 
             // Act
             manager.UpdateClipViewer(Guid.NewGuid(), "db_test");
@@ -167,7 +181,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
             var clipId = Guid.NewGuid();
 
             // Act & Assert - if we get here, method didn't throw ArgumentException or similar
@@ -194,7 +208,7 @@ public class ClipViewerWindowManagerTests
                 return CreateMockViewModel();
             });
 
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
             var clipId1 = Guid.NewGuid();
             var clipId2 = Guid.NewGuid();
 
@@ -222,7 +236,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
 
             // Act & Assert - should not throw
             try
@@ -246,7 +260,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
             var message = new ClipSelectedEvent(null, "db_test");
 
             // Act & Assert - should not throw
@@ -258,7 +272,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
             var clip = new Clip { Id = Guid.NewGuid(), Title = "Test Clip" };
             var message = new ClipSelectedEvent(clip, "db_test");
 
@@ -274,7 +288,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
             var clipId = Guid.NewGuid();
             var clip = new Clip { Id = clipId, Title = "Test Clip" };
             var message = new ClipSelectedEvent(clip, "db_test");
@@ -301,7 +315,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
             var clip = new Clip { Id = Guid.NewGuid(), Title = "Test Clip" };
             var databaseKey = "db_custom_key";
             var message = new ClipSelectedEvent(clip, databaseKey);
@@ -318,7 +332,7 @@ public class ClipViewerWindowManagerTests
         {
             // Arrange
             var viewModelFactory = new Func<ClipViewerViewModel>(CreateMockViewModel);
-            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger);
+            var manager = new ClipViewerWindowManager(viewModelFactory, _mockMessenger, _visibilityFactory);
 
             // Act - simulate rapid selection changes
             for (var i = 0; i < 100; i++)

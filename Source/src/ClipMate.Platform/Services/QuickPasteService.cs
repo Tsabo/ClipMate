@@ -34,7 +34,6 @@ public class QuickPasteService : IQuickPasteService, IDisposable
     private nint _clipMateWindowHandle; // Store ClipMate's window handle for GoBack functionality
     private bool _disposed;
 
-    private bool _goBackEnabled;
     private QuickPasteFormattingString? _selectedFormattingString;
     private int _sequenceCounter = 1;
 
@@ -87,12 +86,14 @@ public class QuickPasteService : IQuickPasteService, IDisposable
     }
 
     /// <inheritdoc />
-    public bool GetGoBackState() => _goBackEnabled;
+    public bool GetGoBackState() => _configurationService.Configuration.Preferences.QuickPasteGoBack;
 
     /// <inheritdoc />
     public void SetGoBackState(bool goBack)
     {
-        _goBackEnabled = goBack;
+        // Saved, as ClipMate 7 saves QPGoBack
+        _configurationService.Configuration.Preferences.QuickPasteGoBack = goBack;
+        _ = _configurationService.SaveAsync();
         _logger.LogDebug("GoBack state set to {GoBack}", goBack);
         _messenger.Send(new StateRefreshRequestedEvent());
     }
@@ -128,7 +129,7 @@ public class QuickPasteService : IQuickPasteService, IDisposable
                 clip.Id, target.TargetString);
 
             // Capture ClipMate's window handle for GoBack functionality (before switching away)
-            if (_goBackEnabled)
+            if (GetGoBackState())
             {
                 var clipMateWindow = _win32.GetForegroundWindow();
                 if (!clipMateWindow.IsNull)
@@ -227,7 +228,7 @@ public class QuickPasteService : IQuickPasteService, IDisposable
             _logger.LogInformation("Successfully pasted clip {ClipId} via QuickPaste", clip.Id);
 
             // Handle GoBack functionality - return focus to ClipMate
-            if (!_goBackEnabled || _clipMateWindowHandle == IntPtr.Zero)
+            if (!GetGoBackState() || _clipMateWindowHandle == IntPtr.Zero)
                 return true;
 
             _logger.LogDebug("GoBack enabled - returning focus to ClipMate window: {Handle:X}", _clipMateWindowHandle);

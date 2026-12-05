@@ -36,6 +36,42 @@ public class TomlSerializationTests
     }
 
     [Test]
+    public async Task Deserialize_RemovedClassicStayOnTop_IsIgnoredAndClassicIsNormal()
+    {
+        // Arrange - written before View > Visibility, when Classic was always on top
+        const string toml = "[preferences]\nclassic_stay_on_top = true\n";
+
+        // Act
+        var configuration = TomlSerializer.Deserialize<ClipMateConfiguration>(toml, TomlSerialization.Options)!;
+
+        // Assert - ClipMate 7's defaults
+        await Assert.That(configuration.Preferences.ClassicVisibility.Mode).IsEqualTo(WindowVisibility.Normal);
+        await Assert.That(configuration.Preferences.ClassicHotkeyVisibility.Mode).IsEqualTo(WindowVisibility.AutoHide);
+    }
+
+    [Test]
+    public async Task WindowVisibility_RoundTrips()
+    {
+        // Arrange
+        var config = new ClipMateConfiguration();
+        config.Preferences.ExplorerVisibility.Mode = WindowVisibility.AlwaysOnTop;
+        config.Preferences.ExplorerVisibility.Alpha = 120;
+        config.Preferences.QuickPasteGoBack = true;
+
+        // Act
+        var toml = TomlSerializer.Serialize(config, TomlSerialization.Options);
+        var roundTripped = TomlSerializer.Deserialize<ClipMateConfiguration>(toml, TomlSerialization.Options)!;
+
+        // Assert
+        await Assert.That(toml).Contains("[preferences.explorer_visibility]");
+        await Assert.That(toml).Contains("mode = \"AlwaysOnTop\"");
+        await Assert.That(roundTripped.Preferences.ExplorerVisibility.Mode).IsEqualTo(WindowVisibility.AlwaysOnTop);
+        await Assert.That(roundTripped.Preferences.ExplorerVisibility.Alpha).IsEqualTo(120);
+        await Assert.That(roundTripped.Preferences.ClassicHotkeyVisibility.Mode).IsEqualTo(WindowVisibility.AutoHide);
+        await Assert.That(roundTripped.Preferences.QuickPasteGoBack).IsTrue();
+    }
+
+    [Test]
     public async Task Deserialize_ReadsEnumFromIntegerOrName()
     {
         // Act

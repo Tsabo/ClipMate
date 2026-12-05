@@ -13,16 +13,18 @@ public class ClipViewerWindowManager : IClipViewerWindowManager, IRecipient<Clip
 {
     private readonly IMessenger _messenger;
     private readonly Func<ClipViewerViewModel> _viewModelFactory;
+    private readonly WindowVisibilityControllerFactory _visibilityFactory;
 
     // Track last selected clip for ToggleVisibility
     private Guid? _lastSelectedClipId;
     private string? _lastSelectedDatabaseKey;
     private ClipViewerWindow? _window;
 
-    public ClipViewerWindowManager(Func<ClipViewerViewModel> viewModelFactory, IMessenger messenger)
+    public ClipViewerWindowManager(Func<ClipViewerViewModel> viewModelFactory, IMessenger messenger, WindowVisibilityControllerFactory visibilityFactory)
     {
         _viewModelFactory = viewModelFactory ?? throw new ArgumentNullException(nameof(viewModelFactory));
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
+        _visibilityFactory = visibilityFactory ?? throw new ArgumentNullException(nameof(visibilityFactory));
 
         // Register to receive clip selection events
         _messenger.Register(this);
@@ -99,5 +101,7 @@ public class ClipViewerWindowManager : IClipViewerWindowManager, IRecipient<Clip
             return;
 
         _window = new ClipViewerWindow(_viewModelFactory(), this);
+        // Lives as long as the window: it follows the window's and the application's events
+        _ = _visibilityFactory.Create(_window, p => p.ClipViewerVisibility, "Clip Viewer");
     }
 }

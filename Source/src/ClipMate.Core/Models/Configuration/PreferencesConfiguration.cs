@@ -47,9 +47,26 @@ public class PreferencesConfiguration
     public string? ClipBarLastPosition { get; set; }
 
     /// <summary>
-    /// Gets or sets whether ClipMate Classic window stays on top of other windows.
+    /// Gets or sets the visibility of Classic opened from the tray, taskbar or menus (ClipMate 7's <c>visRotate</c>,
+    /// Normal by default).
     /// </summary>
-    public bool ClassicStayOnTop { get; set; } = true;
+    public WindowVisibilityConfiguration ClassicVisibility { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the visibility of Classic opened by the hotkey, which has its own size and position (ClipMate 7's
+    /// <c>BVisRotate</c> for the ClipBar's Classic, Auto-Hide by default).
+    /// </summary>
+    public WindowVisibilityConfiguration ClassicHotkeyVisibility { get; set; } = new() { Mode = WindowVisibility.AutoHide };
+
+    /// <summary>
+    /// Gets or sets the visibility of Explorer.
+    /// </summary>
+    public WindowVisibilityConfiguration ExplorerVisibility { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the visibility of the floating clip viewer (ClipMate 7's floating editor).
+    /// </summary>
+    public WindowVisibilityConfiguration ClipViewerVisibility { get; set; } = new();
 
     /// <summary>
     /// Gets or sets whether ClipMate Classic window is in dropped-down state.
@@ -403,6 +420,12 @@ public class PreferencesConfiguration
     /// Gets or sets whether double-clicking a clip triggers QuickPaste.
     /// </summary>
     public bool QuickPastePasteOnDoubleClick { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets whether QuickPaste's GoBack button is on: focus returns to ClipMate after pasting (ClipMate 7's
+    /// <c>QPGoBack</c>, off by default). While it's on, Auto-Hide windows stay up when ClipMate loses focus.
+    /// </summary>
+    public bool QuickPasteGoBack { get; set; }
 
     /// <summary>
     /// Gets or sets the list of good program/class combinations for auto-targeting.

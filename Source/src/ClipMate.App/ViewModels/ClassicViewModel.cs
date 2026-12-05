@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using ClipMate.App.Services;
 using ClipMate.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -7,7 +8,7 @@ namespace ClipMate.App.ViewModels;
 
 /// <summary>
 /// ViewModel for ClipMate Classic window with collapsible clip list.
-/// Features stay-on-top, auto-collapse, dropdown/tack state management.
+/// Features auto-collapse and dropdown/tack state management.
 /// Delegates menu commands to MainMenuViewModel.
 /// </summary>
 public partial class ClassicViewModel : ObservableObject
@@ -26,6 +27,12 @@ public partial class ClassicViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _shouldCloseWindow;
+
+    /// <summary>
+    /// The window's View > Visibility, set by the window once it exists.
+    /// </summary>
+    [ObservableProperty]
+    private WindowVisibilityController? _windowVisibility;
 
     public ClassicViewModel(MainMenuViewModel mainMenu,
         QuickPasteToolbarViewModel quickPasteToolbarViewModel,

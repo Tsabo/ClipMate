@@ -101,6 +101,7 @@ public static class FakeProxyTypeWarmup
         typeof(ILogger<NetworkingService>),
         typeof(ILogger<DevicesOptionsViewModel>),
         typeof(ILogger<AboutDialogViewModel>),
+        typeof(ILogger<WindowVisibilityController>),
         typeof(ILogger<AdvancedOptionsViewModel>),
         typeof(ILogger<AppearanceOptionsViewModel>),
         typeof(ILogger<ApplicationProfileService>),
