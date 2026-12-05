@@ -73,6 +73,11 @@
                                        Glyph="{dx:DXImage 'Images/Actions/Execute_16x16.png'}"
                                        ItemClick="OnHtmlNavigateClick" />
 
+                    <dxb:BarButtonItem Content="Print"
+                                       Glyph="{dx:DXImage 'SvgImages/Print/Print.svg'}"
+                                       Hint="Print this clip as the HTML tab shows it"
+                                       ItemClick="OnHtmlPrintClick" />
+
                     <dxb:BarButtonItem Content="Options"
                                        Glyph="{dx:DXImage 'Images/Setup/Properties_16x16.png'}">
                         <dxb:BarManager.DXContextMenu>

@@ -69,4 +69,4 @@ The footer starts as `Report Printed at {Time}  {Date}   {Page} of {Pages}`, whi
 
 ## Printing a web page clip
 
-To print an HTML clip formatted as it looks on the web, open it in the [HTML tab](../preview-edit/html-tab.md), right-click the page and choose **Print...**.
+To print an HTML clip formatted as it looks on the web, open it in the [HTML tab](../preview-edit/html-tab.md) and click **Print** on its toolbar, or right-click the page and choose **Print...**.

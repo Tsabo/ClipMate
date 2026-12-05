@@ -50,7 +50,7 @@ When TEXT is displayed this way, the tab caption changes to "TEXT as HTML" to in
 
 ## Printing
 
-Right-click the page and choose **Print...** to print the clip as the HTML tab shows it, with its formatting. The print preview opens, and the page uses the header, footer, details and margins from **Options → Printing**. See [Print](../main-toolbar/print.md).
+Click **Print** on the HTML tab's toolbar, or right-click the page and choose **Print...**, to print the clip as the HTML tab shows it, with its formatting. The print preview opens, and the page uses the header, footer, details and margins from **Options → Printing**. See [Print](../main-toolbar/print.md).
 
 ## See Also
 
