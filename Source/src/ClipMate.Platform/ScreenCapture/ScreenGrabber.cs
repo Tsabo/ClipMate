@@ -7,6 +7,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.UI.WindowsAndMessaging;
+using Point = System.Drawing.Point;
 
 namespace ClipMate.Platform.ScreenCapture;
 
@@ -27,10 +28,16 @@ public sealed class ScreenGrabber : IScreenGrabber
         var windowBounds = EnumerateMonitors();
         List<(Int32Rect Bounds, bool IsPrimary)> physical;
         using (PerMonitorDpiScope.Enter())
+        {
             physical = EnumerateMonitors();
+        }
 
-        return physical.Select((p, i) => new ScreenMonitor(p.Bounds, i < windowBounds.Count ? windowBounds[i].Bounds : p.Bounds, p.IsPrimary))
-            .ToList();
+        return
+        [
+            .. physical.Select((p, i) => new ScreenMonitor(p.Bounds, i < windowBounds.Count
+                ? windowBounds[i].Bounds
+                : p.Bounds, p.IsPrimary)),
+        ];
     }
 
     /// <inheritdoc />
@@ -50,7 +57,9 @@ public sealed class ScreenGrabber : IScreenGrabber
 
         HMONITOR monitor;
         using (PerMonitorDpiScope.Enter())
+        {
             monitor = PInvoke.MonitorFromWindow(new HWND(window), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONULL);
+        }
 
         if (monitor.IsNull)
             return null;
@@ -119,7 +128,7 @@ public sealed class ScreenGrabber : IScreenGrabber
         using var dpi = PerMonitorDpiScope.Enter();
 
         // As WindowFromPoint finds it, but able to look through the overlays the point is picked on
-        var point = new System.Drawing.Point(x, y);
+        var point = new Point(x, y);
         var topLevel = FindTopLevelWindowAt(point, ignore);
         if (topLevel.IsNull)
             return null;
@@ -146,11 +155,11 @@ public sealed class ScreenGrabber : IScreenGrabber
     }
 
     // The front-most visible top-level window whose frame holds the point
-    private static HWND FindTopLevelWindowAt(System.Drawing.Point point, IReadOnlySet<nint>? ignore)
+    private static HWND FindTopLevelWindowAt(Point point, IReadOnlySet<nint>? ignore)
     {
         for (var window = PInvoke.GetTopWindow(HWND.Null); !window.IsNull; window = PInvoke.GetWindow(window, GET_WINDOW_CMD.GW_HWNDNEXT))
         {
-            if (ignore?.Contains((nint)window) == true || !PInvoke.IsWindowVisible(window) || PInvoke.IsIconic(window) || IsCloaked(window) || IsClickThrough(window))
+            if (ignore?.Contains(window) == true || !PInvoke.IsWindowVisible(window) || PInvoke.IsIconic(window) || IsCloaked(window) || IsClickThrough(window))
                 continue;
 
             if ((GetVisibleFrame(window) ?? GetWindowBounds(window)) is { } bounds &&
@@ -190,7 +199,9 @@ public sealed class ScreenGrabber : IScreenGrabber
         if (PInvoke.DwmGetWindowAttribute(window, DWMWINDOWATTRIBUTE.DWMWA_EXTENDED_FRAME_BOUNDS, &rect, (uint)sizeof(RECT)).Failed)
             return null;
 
-        return rect.right > rect.left && rect.bottom > rect.top ? new Int32Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top) : null;
+        return rect.right > rect.left && rect.bottom > rect.top
+            ? new Int32Rect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
+            : null;
     }
 
     private static unsafe void DrawCursor(HDC target, Int32Rect bounds)
@@ -228,7 +239,7 @@ public sealed class ScreenGrabber : IScreenGrabber
             return true;
         };
 
-        PInvoke.EnumDisplayMonitors(HDC.Null, (RECT?)null, collect, default);
+        PInvoke.EnumDisplayMonitors(HDC.Null, null, collect, default);
         GC.KeepAlive(collect);
 
         return monitors.Select(p => (GetBounds(p, out var isPrimary), isPrimary)).ToList();
@@ -238,7 +249,7 @@ public sealed class ScreenGrabber : IScreenGrabber
     {
         using var dpi = PerMonitorDpiScope.Enter();
 
-        return GetBounds(monitor, out _);
+        return GetBounds(monitor, out var _);
     }
 
     private static unsafe Int32Rect GetBounds(HMONITOR monitor, out bool isPrimary)

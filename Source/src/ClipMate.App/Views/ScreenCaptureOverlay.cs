@@ -3,11 +3,10 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
-using ClipMate.Platform.ScreenCapture;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
+using ClipMate.Platform.ScreenCapture;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using Cursors = System.Windows.Input.Cursors;
@@ -27,10 +26,11 @@ namespace ClipMate.App.Views;
 /// </summary>
 internal sealed class ScreenCaptureOverlay : Window
 {
-    private readonly bool _pickArea;
+    private readonly Canvas _canvas = new();
     private readonly Func<int, int, Int32Rect?>? _findObjectAt;
     private readonly ScreenMonitor _monitor;
-    private readonly Canvas _canvas = new();
+    private readonly bool _pickArea;
+
     private readonly Rectangle _selection = new()
     {
         Stroke = Brushes.Red,
@@ -38,6 +38,7 @@ internal sealed class ScreenCaptureOverlay : Window
         Fill = new SolidColorBrush(Color.FromArgb(0x30, 0x00, 0x78, 0xD7)),
         Visibility = Visibility.Collapsed,
     };
+
     private readonly Border _sizeLabel = new()
     {
         Background = new SolidColorBrush(Color.FromArgb(0xC0, 0x00, 0x00, 0x00)),
@@ -45,6 +46,7 @@ internal sealed class ScreenCaptureOverlay : Window
         Visibility = Visibility.Collapsed,
         Child = new TextBlock { Foreground = Brushes.White, FontSize = 12 },
     };
+
     private Point? _dragStart;
     private (int X, int Y)? _lastObjectPoint;
 
@@ -64,7 +66,10 @@ internal sealed class ScreenCaptureOverlay : Window
         ShowInTaskbar = false;
         Topmost = true;
         Title = "ClipMate Screen Capture";
-        Cursor = _pickArea ? Cursors.Cross : Cursors.Hand;
+        Cursor = _pickArea
+            ? Cursors.Cross
+            : Cursors.Hand;
+
         Background = Brushes.Black;
 
         _canvas.Children.Add(_selection);
@@ -188,6 +193,7 @@ internal sealed class ScreenCaptureOverlay : Window
         // The size the clip will have, in the picture's own pixels
         var physical = ScreenGeometry.FromFraction(_monitor.PhysicalBounds,
             new Rect(area.X / ActualWidth, area.Y / ActualHeight, area.Width / ActualWidth, area.Height / ActualHeight));
+
         ShowSelection(area, physical.Width, physical.Height);
     }
 
@@ -202,6 +208,8 @@ internal sealed class ScreenCaptureOverlay : Window
         ((TextBlock)_sizeLabel.Child).Text = $"{pixelWidth} × {pixelHeight}";
         _sizeLabel.Visibility = Visibility.Visible;
         Canvas.SetLeft(_sizeLabel, area.X);
-        Canvas.SetTop(_sizeLabel, area.Bottom + 4 + 20 < ActualHeight ? area.Bottom + 4 : Math.Max(0, area.Y - 24));
+        Canvas.SetTop(_sizeLabel, area.Bottom + 4 + 20 < ActualHeight
+            ? area.Bottom + 4
+            : Math.Max(0, area.Y - 24));
     }
 }

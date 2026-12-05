@@ -48,14 +48,16 @@ public static class ScreenGeometry
     /// <summary>
     /// The overlap of two rectangles, or null when they don't overlap.
     /// </summary>
-    public static Int32Rect? Intersect(Int32Rect a, Int32Rect b)
+    private static Int32Rect? Intersect(Int32Rect a, Int32Rect b)
     {
         var left = Math.Max(a.X, b.X);
         var top = Math.Max(a.Y, b.Y);
         var right = Math.Min(a.X + a.Width, b.X + b.Width);
         var bottom = Math.Min(a.Y + a.Height, b.Y + b.Height);
 
-        return right > left && bottom > top ? new Int32Rect(left, top, right - left, bottom - top) : null;
+        return right > left && bottom > top
+            ? new Int32Rect(left, top, right - left, bottom - top)
+            : null;
     }
 
     /// <summary>
@@ -64,6 +66,6 @@ public static class ScreenGeometry
     /// </summary>
     public static Int32Rect? RelativeTo(Int32Rect bounds, Int32Rect origin) =>
         Intersect(bounds, origin) is { } overlap
-            ? new Int32Rect(overlap.X - origin.X, overlap.Y - origin.Y, overlap.Width, overlap.Height)
+            ? overlap with { X = overlap.X - origin.X, Y = overlap.Y - origin.Y }
             : null;
 }

@@ -112,13 +112,13 @@ public class HotkeyCoordinator
     private void OnScrollNextRequested()
     {
         _logger.LogDebug("Scroll Next hotkey pressed");
-        _messenger.Send(new SelectNextClipEvent(FromHotkey: true));
+        _messenger.Send(new SelectNextClipEvent(true));
     }
 
     private void OnScrollPreviousRequested()
     {
         _logger.LogDebug("Scroll Previous hotkey pressed");
-        _messenger.Send(new SelectPreviousClipEvent(FromHotkey: true));
+        _messenger.Send(new SelectPreviousClipEvent(true));
     }
 
     private void OnActivateQuickPasteRequested()

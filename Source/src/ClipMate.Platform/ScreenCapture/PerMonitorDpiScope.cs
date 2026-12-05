@@ -14,11 +14,16 @@ internal readonly struct PerMonitorDpiScope : IDisposable
 
     private readonly DPI_AWARENESS_CONTEXT _previous;
 
-    private PerMonitorDpiScope(DPI_AWARENESS_CONTEXT previous) => _previous = previous;
+    private PerMonitorDpiScope(DPI_AWARENESS_CONTEXT previous)
+    {
+        _previous = previous;
+    }
 
     public static PerMonitorDpiScope Enter() =>
         // Per-monitor awareness per thread arrived in Windows 10 1607; older Windows keeps the process's own
-        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 14393) ? new(PInvoke.SetThreadDpiAwarenessContext(_perMonitorAwareV2)) : default;
+        OperatingSystem.IsWindowsVersionAtLeast(10, 0, 14393)
+            ? new PerMonitorDpiScope(PInvoke.SetThreadDpiAwarenessContext(_perMonitorAwareV2))
+            : default;
 
     public void Dispose()
     {

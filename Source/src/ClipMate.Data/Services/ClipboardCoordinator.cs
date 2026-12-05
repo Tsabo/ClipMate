@@ -24,8 +24,8 @@ public class ClipboardCoordinator : IHostedService,
     IRecipient<ManualFilterRequestedEvent>
 {
     private readonly IAppendMode _appendMode;
-    private readonly IClipboardService _clipboardService;
     private readonly IClipStore _clipStore;
+    private readonly IClipboardService _clipboardService;
     private readonly IConfigurationService _configurationService;
     private readonly ICurrentClipWriter _currentClipWriter;
     private readonly ILogger<ClipboardCoordinator> _logger;
@@ -143,7 +143,8 @@ public class ClipboardCoordinator : IHostedService,
             await _clipboardService.StopMonitoringAsync();
 
             // Cancel processing and wait for it to finish
-            _cts?.Cancel();
+            if (_cts is { IsCancellationRequested: false })
+                await _cts.CancelAsync();
 
             if (_processingTask != null)
                 await _processingTask;
@@ -162,6 +163,28 @@ public class ClipboardCoordinator : IHostedService,
     }
 
     /// <summary>
+    /// Handles CaptureSpecialRequestedEvent: saves a clip of the chosen Formats, regardless of the Application Profile.
+    /// </summary>
+    public async void Receive(CaptureSpecialRequestedEvent message)
+    {
+        try
+        {
+            var clip = await _clipboardService.CaptureSpecialAsync(message.Reading, message.FormatNames);
+            if (clip != null)
+            {
+                await ProcessAttemptAsync(new CaptureAttempt(clip, clip.TextContent, clip.SourceApplicationName, CaptureKind.CaptureSpecial, 0),
+                    CancellationToken.None);
+            }
+            else
+                _logger.LogDebug("Capture Special: nothing to keep in the chosen formats");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Capture Special failed");
+        }
+    }
+
+    /// <summary>
     /// Handles ManualCaptureClipboardEvent by manually capturing current clipboard content.
     /// </summary>
     public async void Receive(ManualCaptureClipboardEvent message)
@@ -170,7 +193,7 @@ public class ClipboardCoordinator : IHostedService,
         {
             _logger.LogInformation("Manual clipboard capture requested");
 
-            var attempt = await _clipboardService.GetCurrentClipboardContentAsync(ManualCaptureKind.CaptureHotkey);
+            var attempt = await _clipboardService.GetCurrentClipboardContentAsync();
             if (attempt != null)
             {
                 _logger.LogDebug("Captured clipboard content: Type={ClipType}", attempt.Clip?.Type);
@@ -182,42 +205,6 @@ public class ClipboardCoordinator : IHostedService,
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to manually capture clipboard content");
-        }
-    }
-
-    /// <summary>
-    /// Handles CaptureSpecialRequestedEvent: saves a clip of the chosen Formats, regardless of the Application Profile.
-    /// </summary>
-    public async void Receive(CaptureSpecialRequestedEvent message)
-    {
-        try
-        {
-            var clip = await _clipboardService.CaptureSpecialAsync(message.Reading, message.FormatNames);
-            if (clip != null)
-                await ProcessAttemptAsync(new CaptureAttempt(clip, clip.TextContent, clip.SourceApplicationName, CaptureKind.CaptureSpecial, 0),
-                    CancellationToken.None);
-            else
-                _logger.LogDebug("Capture Special: nothing to keep in the chosen formats");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Capture Special failed");
-        }
-    }
-
-    /// <summary>
-    /// Handles ScreenCaptureTakenEvent: saves a screen capture, as ClipMate 7's <c>CaptureTheClip</c> saves it with only
-    /// its BITMAP Format.
-    /// </summary>
-    public async void Receive(ScreenCaptureTakenEvent message)
-    {
-        try
-        {
-            await ProcessAttemptAsync(new CaptureAttempt(message.Clip, null, null, CaptureKind.ScreenCapture, 0), CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Saving a screen capture failed");
         }
     }
 
@@ -291,6 +278,22 @@ public class ClipboardCoordinator : IHostedService,
     }
 
     /// <summary>
+    /// Handles ScreenCaptureTakenEvent: saves a screen capture, as ClipMate 7's <c>CaptureTheClip</c> saves it with only
+    /// its BITMAP Format.
+    /// </summary>
+    public async void Receive(ScreenCaptureTakenEvent message)
+    {
+        try
+        {
+            await ProcessAttemptAsync(new CaptureAttempt(message.Clip, null, null, CaptureKind.ScreenCapture, 0), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Saving a screen capture failed");
+        }
+    }
+
+    /// <summary>
     /// Handles ToggleAutoCaptureEvent by toggling clipboard monitoring on/off.
     /// </summary>
     public async void Receive(ToggleAutoCaptureEvent message)
@@ -306,7 +309,9 @@ public class ClipboardCoordinator : IHostedService,
                 _messenger.Send(new StateRefreshRequestedEvent());
 
                 // Cancel background processing
-                _cts?.Cancel();
+                if (_cts is { IsCancellationRequested: false })
+                    await _cts.CancelAsync();
+
                 if (_processingTask != null)
                     await _processingTask;
             }
@@ -431,6 +436,7 @@ public class ClipboardCoordinator : IHostedService,
         var savedClip = ((ClipAdded)added).Clip;
         _logger.LogInformation("Captured Item # {Number} And Placed In: {Collection}", Interlocked.Increment(ref _capturedCount),
             target.Collection.Title);
+
         await soundService.PlaySoundAsync(SoundEvent.ClipboardUpdate, cancellationToken);
 
         _messenger.Send(new ClipAddedEvent(savedClip, false, target.DatabaseKey, savedClip.CollectionId, savedClip.FolderId) { Captured = true });

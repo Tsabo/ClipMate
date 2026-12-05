@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
 using System.Net.Http;
 using ClipMate.Core.Helpers;
 using ClipMate.Core.Services.Abstractions;
@@ -48,6 +47,7 @@ public static class ServiceCollectionExtensions
         var dataDirectory = ClipMatePaths.DataDirectory;
         services.AddSingleton<IDeviceIdentityService>(sp =>
             new DeviceIdentityService(dataDirectory, sp.GetRequiredService<ILogger<DeviceIdentityService>>()));
+
         services.AddSingleton<IFirewallRuleService, WindowsFirewallRuleService>();
         services.AddSingleton<INetworkProfileService, WindowsNetworkProfileService>();
 

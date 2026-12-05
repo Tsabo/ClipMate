@@ -33,9 +33,9 @@ public partial class MainMenuViewModel : ObservableObject,
     IDisposable
 {
     private readonly IAppendMode _appendMode;
-    private readonly IClipboardService _clipboardService;
     private readonly ClipListViewModel? _clipListViewModel;
     private readonly IClipViewerWindowManager _clipViewerWindowManager;
+    private readonly IClipboardService _clipboardService;
     private readonly CollectionTreeViewModel? _collectionTreeViewModel;
     private readonly IConfigurationService _configurationService;
     private readonly IMessenger _messenger;
@@ -45,6 +45,13 @@ public partial class MainMenuViewModel : ObservableObject,
     private readonly IQuickPasteService _quickPasteService;
     private readonly IServiceProvider _serviceProvider;
     private readonly IUndoService _undoService;
+
+    /// <summary>
+    /// Added to the window caption while Power Paste has a Fragment waiting, " [Fragment [text]]" as in ClipMate 7's
+    /// caption; empty otherwise.
+    /// </summary>
+    [ObservableProperty]
+    private string _fragmentCaption = string.Empty;
 
     /// <summary>
     /// Gets or sets whether GoBack is enabled for QuickPaste.
@@ -211,6 +218,26 @@ public partial class MainMenuViewModel : ObservableObject,
         _configurationService.Saved -= OnConfigurationSaved;
     }
 
+    /// <summary>
+    /// Power Paste has another Fragment waiting, or none.
+    /// </summary>
+    public void Receive(PowerPasteFragmentChangedEvent message) =>
+        UiThread.Run(() => FragmentCaption = message.ClipId == null
+            ? string.Empty
+            : $" [{message.Title}]");
+
+    /// <summary>
+    /// Receives a notification when service state changes and refreshes all derived properties.
+    /// </summary>
+    public void Receive(StateRefreshRequestedEvent message)
+    {
+        // Refresh all service-derived state properties
+        OnPropertyChanged(nameof(IsAutoCapturing));
+        OnPropertyChanged(nameof(IsAutoAppendActive));
+        OnPropertyChanged(nameof(HasMultipleDatabases));
+        OnPropertyChanged(nameof(IsQuickPrintEnabled));
+    }
+
     private bool SetPreference(bool oldValue, bool newValue, Action<PreferencesConfiguration> apply)
     {
         if (oldValue == newValue)
@@ -239,31 +266,6 @@ public partial class MainMenuViewModel : ObservableObject,
         OnPropertyChanged(nameof(IsExplodeMode));
         OnPropertyChanged(nameof(IsLoopMode));
         OnPropertyChanged(nameof(IsOutboundFilterEnabled));
-    }
-
-    /// <summary>
-    /// Added to the window caption while Power Paste has a Fragment waiting, " [Fragment [text]]" as in ClipMate 7's
-    /// caption; empty otherwise.
-    /// </summary>
-    [ObservableProperty]
-    private string _fragmentCaption = string.Empty;
-
-    /// <summary>
-    /// Power Paste has another Fragment waiting, or none.
-    /// </summary>
-    public void Receive(PowerPasteFragmentChangedEvent message) =>
-        UiThread.Run(() => FragmentCaption = message.ClipId == null ? string.Empty : $" [{message.Title}]");
-
-    /// <summary>
-    /// Receives a notification when service state changes and refreshes all derived properties.
-    /// </summary>
-    public void Receive(StateRefreshRequestedEvent message)
-    {
-        // Refresh all service-derived state properties
-        OnPropertyChanged(nameof(IsAutoCapturing));
-        OnPropertyChanged(nameof(IsAutoAppendActive));
-        OnPropertyChanged(nameof(HasMultipleDatabases));
-        OnPropertyChanged(nameof(IsQuickPrintEnabled));
     }
 
     /// <summary>
