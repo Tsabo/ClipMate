@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Screen Capture** - Take a picture of the screen and save it as a clip, as in ClipMate 7. **Edit** > **Screen Capture** offers **Area** (drag a rectangle), **Object** (click a window or part of one), **Desktop**, **Current Screen**, **Current Screen With Cursor** and **Monitor 1** to **Monitor 8**. Area and Object also have hotkeys (Ctrl+Alt+F12 and Ctrl+Alt+F11), the toolbar has Area, Current Screen, Monitor 1 and Monitor 2 buttons, and the tray menu has Area. The screen freezes while you pick, and ClipMate hides its windows before taking the picture. Pictures are full resolution on every monitor, whatever its scaling, and are also left on the clipboard. Unlike ClipMate 7, Object capture outlines what a click will capture, and Area works on any monitor. **Automatically print screen shots** on the Printing options page prints each one. ([#32](https://github.com/Tsabo/ClipMate/issues/32)) Thanks @roaminghawk
+
 ## [1.2.2-beta] - 2026-12-02
 
 ### Security

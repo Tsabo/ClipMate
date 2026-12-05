@@ -26,7 +26,6 @@ title: What's different or gone
 These menu items or settings are there, but do nothing yet:
 
 - **Check Spelling**
-- Screen capture, including its two hotkeys
 - Text **Shift Left** and **Shift Right**
 - The Font/Language settings
 

@@ -142,6 +142,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<DatabaseMaintenanceCoordinator>();
         services.AddSingleton<ClipOperationsCoordinator>();
         services.AddSingleton<CollectionOperationsCoordinator>();
+        services.AddSingleton<IClipPrinter, ClipPrinter>();
+        services.AddSingleton<ScreenCaptureCoordinator>();
         services.AddTransient<HotkeyWindow>();
 
         // Register orchestration services
@@ -159,6 +161,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IStartupInitializationStep, HotkeyRegistrationStep>();
         services.AddSingleton<IStartupInitializationStep, ClipOperationsInitializationStep>();
         services.AddSingleton<IStartupInitializationStep, PasteTargetTrackingStep>();
+        services.AddSingleton<IStartupInitializationStep, ScreenCaptureInitializationStep>();
 
         return services;
     }

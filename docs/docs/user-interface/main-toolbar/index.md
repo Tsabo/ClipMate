@@ -38,6 +38,9 @@ To customize a toolbar:
 | 🧹 [Text Clean-up](../preview-edit/clean-up-text.md) | Format Text | Clean up text formatting issues |
 | 🔁 [Loop PowerPaste](powerpaste.md#looping-powerpaste) | Continuous Mode | Enable PowerPaste looping mode |
 | 💥 [Explode PowerPaste](powerpaste.md#exploding-powerpaste) | Split Mode | Enable PowerPaste explode mode |
+| ✂️ [Screen Capture Area](../../guides/capture-the-screen.md#capture-an-area) | Screen Capture | Capture an area of the screen |
+| 📸 [Screen Capture Current Screen](../../guides/capture-the-screen.md#capture-a-whole-screen) | Screen Capture | Capture the monitor ClipMate is on |
+| 1️⃣ 2️⃣ [Screen Capture Monitor 1, Monitor 2](../../guides/capture-the-screen.md#capture-a-whole-screen) | Screen Capture | Capture one monitor |
 | 📜 [Event Log](event-log.md) | Diagnostics | View clipboard activity log |
 
 ## Additional Toolbar Options

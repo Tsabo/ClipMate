@@ -38,6 +38,12 @@ public sealed class PrintConfiguration
     /// </summary>
     public bool QuickPrintEnabled { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether screen shots are printed as soon as they are captured: ClipMate's own
+    /// screen captures and PrintScreen pictures (ClipMate 7's "Automatically print screen shots?").
+    /// </summary>
+    public bool PrintScreenshotsAutomatically { get; set; }
+
     // Layout Options
     /// <summary>
     /// Gets or sets a value indicating whether to print one item per page (true) or multiple items per page (false).
