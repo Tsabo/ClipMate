@@ -90,4 +90,4 @@ Development in any way. All trademarks and copyrights for the original ClipMateÂ
 **Built with .NET 10, WPF, and DevExpress**  
 *A modern recreation of the classic ClipMate clipboard manager*
 
-Status: **Beta** | Version: v1.2.2-beta | Last Updated: December 2, 2026
+Status: **Beta** | Version: v1.3.0-beta | Last Updated: December 5, 2026
