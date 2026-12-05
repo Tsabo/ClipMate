@@ -391,15 +391,26 @@
                         <dxb:BarButtonItem Content="Close And Free All Windows"
                                            Command="{Binding MainMenu.CloseAllWindowsCommand}"
                                            Glyph="{helpers:EmojiIconSource Emoji='❌'}" />
-                        <!--
                         <dxb:BarItemSeparator />
                         <dxb:BarSubItem Content="Visibility"
-                                        Glyph="{helpers:EmojiIconSource Emoji='👁️'}" />
+                                        Glyph="{helpers:EmojiIconSource Emoji='👁️'}">
+                            <dxb:BarCheckItem Content="Always On Top"
+                                              Command="{Binding WindowVisibility.SetAlwaysOnTopCommand}"
+                                              IsChecked="{Binding WindowVisibility.IsAlwaysOnTop, Mode=OneWay}" />
+                            <dxb:BarCheckItem Content="Normal Window"
+                                              Command="{Binding WindowVisibility.SetNormalCommand}"
+                                              IsChecked="{Binding WindowVisibility.IsNormal, Mode=OneWay}" />
+                            <dxb:BarCheckItem Content="Auto Hide"
+                                              Command="{Binding WindowVisibility.SetAutoHideCommand}"
+                                              IsChecked="{Binding WindowVisibility.IsAutoHide, Mode=OneWay}" />
+                        </dxb:BarSubItem>
+                        <!--
                         <dxb:BarSubItem Content="Classic Options"
                                         Glyph="{helpers:EmojiIconSource Emoji='📝'}" />
-                        <dxb:BarButtonItem Content="Transparency" Command="{Binding MainMenu.TransparencyCommand}"
-                                           Glyph="{helpers:EmojiIconSource Emoji='💫'}" />
                         -->
+                        <dxb:BarButtonItem Content="Transparency..."
+                                           Command="{Binding WindowVisibility.TransparencyCommand}"
+                                           Glyph="{helpers:EmojiIconSource Emoji='💫'}" />
                     </dxb:BarSubItem>
 
                     <!-- Help Menu -->

@@ -99,6 +99,7 @@ public partial class MainMenuViewModel : ObservableObject,
         _appendMode = appendMode ?? throw new ArgumentNullException(nameof(appendMode));
         _powerPaste = powerPaste ?? throw new ArgumentNullException(nameof(powerPaste));
         _quickPasteService = quickPasteService ?? throw new ArgumentNullException(nameof(quickPasteService));
+        GoBackEnabled = _quickPasteService.GetGoBackState();
         _pasteTarget = pasteTarget ?? throw new ArgumentNullException(nameof(pasteTarget));
         _pasteTargetTracker = pasteTargetTracker ?? throw new ArgumentNullException(nameof(pasteTargetTracker));
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
@@ -236,6 +237,7 @@ public partial class MainMenuViewModel : ObservableObject,
         OnPropertyChanged(nameof(IsAutoAppendActive));
         OnPropertyChanged(nameof(HasMultipleDatabases));
         OnPropertyChanged(nameof(IsQuickPrintEnabled));
+        GoBackEnabled = _quickPasteService.GetGoBackState();
     }
 
     private bool SetPreference(bool oldValue, bool newValue, Action<PreferencesConfiguration> apply)
@@ -876,9 +878,6 @@ public partial class MainMenuViewModel : ObservableObject,
         foreach (var window in windowsToClose)
             window.Close();
     }
-
-    [RelayCommand]
-    private void Transparency() { }
 
     // ==========================
     // Help Menu Commands

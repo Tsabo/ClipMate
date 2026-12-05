@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using ClipMate.App.Models.TreeNodes;
+using ClipMate.App.Services;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
@@ -443,6 +444,12 @@ public partial class ExplorerWindowViewModel : ObservableObject,
 
     [ObservableProperty]
     private double _windowHeight = 800;
+
+    /// <summary>
+    /// The window's View > Visibility, set by the window once it exists.
+    /// </summary>
+    [ObservableProperty]
+    private WindowVisibilityController? _windowVisibility;
 
     [ObservableProperty]
     private bool _isBusy;

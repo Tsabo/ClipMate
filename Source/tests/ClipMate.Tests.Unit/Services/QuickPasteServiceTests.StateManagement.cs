@@ -1,4 +1,5 @@
 using ClipMate.Core.Models.Configuration;
+using FakeItEasy;
 
 namespace ClipMate.Tests.Unit.Services;
 
@@ -39,6 +40,31 @@ public partial class QuickPasteServiceTests
 
         // Assert
         await Assert.That(service.GetGoBackState()).IsTrue();
+    }
+
+    [Test]
+    public async Task GetGoBackState_ReadsTheSavedSetting()
+    {
+        // Arrange
+        var service = CreateService();
+        _testConfiguration.Preferences.QuickPasteGoBack = true;
+
+        // Act & Assert
+        await Assert.That(service.GetGoBackState()).IsTrue();
+    }
+
+    [Test]
+    public async Task SetGoBackState_SavesTheSetting()
+    {
+        // Arrange - ClipMate 7 saves QPGoBack, so GoBack is still on after a restart
+        var service = CreateService();
+
+        // Act
+        service.SetGoBackState(true);
+
+        // Assert
+        await Assert.That(_testConfiguration.Preferences.QuickPasteGoBack).IsTrue();
+        A.CallTo(() => _mockConfigurationService.SaveAsync(A<CancellationToken>._)).MustHaveHappenedOnceExactly();
     }
 
     [Test]

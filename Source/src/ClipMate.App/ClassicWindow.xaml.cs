@@ -16,7 +16,7 @@ namespace ClipMate.App;
 
 /// <summary>
 /// ClipMate Classic window with complete menu, toolbar, and clip list.
-/// Features stay-on-top and TOML configuration persistence for window state.
+/// Features View > Visibility (Always On Top, Normal, Auto-Hide) and TOML configuration persistence for window state.
 /// </summary>
 public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 {
@@ -34,7 +34,8 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     private readonly ClassicViewModel _viewModel;
 
     public ClassicWindow(ClassicViewModel viewModel, SearchViewModel searchViewModel, IConfigurationService configurationService, ISearchService searchService, ICollectionService collectionService,
-        IServiceProvider serviceProvider, IMessenger messenger, IActiveWindowService activeWindowService, IDatabaseManager databaseManager, ITemplateService templateService, bool isHotkeyTriggered = false, ILogger<ClassicWindow>? logger = null)
+        IServiceProvider serviceProvider, IMessenger messenger, IActiveWindowService activeWindowService, IDatabaseManager databaseManager, ITemplateService templateService,
+        WindowVisibilityControllerFactory visibilityFactory, bool isHotkeyTriggered = false, ILogger<ClassicWindow>? logger = null)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
@@ -61,8 +62,11 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         Loaded += ClassicWindow_Loaded;
         KeyDown += (_, e) => ClipDeleteKey.Handle(e, _viewModel.MainMenu.DeleteSelectedCommand);
 
-        // Load configuration values
-        Topmost = _configurationService.Configuration.Preferences.ClassicStayOnTop;
+        // Always On Top / Normal / Auto-Hide; Classic from the hotkey keeps its own, as it keeps its own position
+        ArgumentNullException.ThrowIfNull(visibilityFactory);
+        _viewModel.WindowVisibility = isHotkeyTriggered
+            ? visibilityFactory.Create(this, p => p.ClassicHotkeyVisibility, "ClipMate Classic")
+            : visibilityFactory.Create(this, p => p.ClassicVisibility, "ClipMate Classic");
     }
 
     private void ClassicWindow_Loaded(object sender, RoutedEventArgs e)

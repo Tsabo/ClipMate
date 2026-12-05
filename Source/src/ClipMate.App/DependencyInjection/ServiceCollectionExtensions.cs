@@ -58,6 +58,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ClassicWindowCoordinator>();
         services.AddHostedService(p => p.GetRequiredService<ClassicWindowCoordinator>());
 
+        // View > Visibility (Always On Top / Normal / Auto-Hide) for Classic, Explorer and the clip viewer
+        services.AddSingleton<WindowVisibilityControllerFactory>();
+
         // Register ExplorerWindow as singleton (always exists, just hidden/shown)
         services.AddSingleton<ExplorerWindow>();
         services.AddSingleton<IWindow, ExplorerWindow>(p => p.GetRequiredService<ExplorerWindow>());

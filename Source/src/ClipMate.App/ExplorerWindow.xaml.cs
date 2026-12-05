@@ -49,6 +49,7 @@ public partial class ExplorerWindow : IWindow,
         ITemplateService templateService,
         IActiveWindowService activeWindowService,
         ISessionMonitorService sessionMonitorService,
+        WindowVisibilityControllerFactory visibilityFactory,
         ILogger<ExplorerWindow>? logger = null)
     {
         InitializeComponent();
@@ -64,6 +65,10 @@ public partial class ExplorerWindow : IWindow,
         _logger = logger;
 
         DataContext = _viewModel;
+
+        // Always On Top / Normal / Auto-Hide
+        ArgumentNullException.ThrowIfNull(visibilityFactory);
+        _viewModel.WindowVisibility = visibilityFactory.Create(this, p => p.ExplorerVisibility, "ClipMate Explorer");
 
         // Apply ShowTaskbarIcon configuration
         ShowInTaskbar = _configurationService.Configuration.Preferences.ShowTaskbarIcon;

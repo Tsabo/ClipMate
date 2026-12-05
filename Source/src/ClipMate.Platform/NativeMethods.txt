@@ -75,3 +75,8 @@ GetTopWindow
 ScreenToClient
 ChildWindowFromPointEx
 IsIconic
+GetSystemMenu
+AppendMenu
+CheckMenuItem
+SetLayeredWindowAttributes
+SetWindowLong

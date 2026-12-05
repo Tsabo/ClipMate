@@ -32,7 +32,7 @@ The QuickPaste Toolbar appears at the bottom of Classic and Explorer, showing:
 
 | Button | Function |
 |--------|----------|
-| **GoBack** | Toggle whether focus stays with target or returns to ClipMate after paste |
+| **GoBack** | Toggle whether focus stays with target or returns to ClipMate after paste. ClipMate remembers the setting, and while it is on, [Auto Hide](../user-interface/visibility.md) windows stay up |
 | **Tab** | Send a TAB keystroke to the target application |
 | **Enter** | Send an ENTER keystroke to the target application |
 | **Target** | Lock/unlock targeting (green check = locked) |
