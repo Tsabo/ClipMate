@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Screen Capture** - Take a picture of the screen and save it as a clip, as in ClipMate 7. **Edit** > **Screen Capture** offers **Area** (drag a rectangle), **Object** (click a window or part of one), **Desktop**, **Current Screen**, **Current Screen With Cursor** and **Monitor 1** to **Monitor 8**. Area and Object also have hotkeys (Ctrl+Alt+F12 and Ctrl+Alt+F11), the toolbar has Area, Current Screen, Monitor 1 and Monitor 2 buttons, and the tray menu has Area. The screen freezes while you pick, and ClipMate hides its windows before taking the picture. Pictures are full resolution on every monitor, whatever its scaling, and are also left on the clipboard. Unlike ClipMate 7, Object capture outlines what a click will capture, and Area works on any monitor. **Automatically print screen shots** on the Printing options page prints each one. ([#32](https://github.com/Tsabo/ClipMate/issues/32)) Thanks @roaminghawk
+- **Window Visibility** - ClipMate Classic, ClipMate Explorer and the clip viewer each have their own visibility, as in ClipMate 7: **Always On Top**, **Normal Window** or **Auto Hide**, which hides the window when you switch to another program. Choose it from **View** > **Visibility** or the window's system menu (right-click the title bar, or Alt+Space), and ClipMate remembers it for each window. An Auto Hide window stays up while **QuickPaste GoBack** is on or one of its dialogs is open.
+- **Transparency** - An **Always On Top** window can turn see-through while you work in another program, and turns solid again when you click back into ClipMate. Set it with **View** > **Transparency...** or the window's system menu.
+
+### Changed
+- **ClipMate Classic's Visibility** - Classic opened from the tray, taskbar or menus now starts as a **Normal Window**, and Classic opened by its hotkey starts as **Auto Hide**, as in ClipMate 7. The old stay-on-top setting is ignored, so set **Always On Top** again from **View** > **Visibility** if you want it.
+- **QuickPaste GoBack** - ClipMate now remembers whether **GoBack** is on between runs.
+- **Printing Options** - The Printing options page is laid out like the other options pages.
 
 ## [1.2.2-beta] - 2026-12-02
 
