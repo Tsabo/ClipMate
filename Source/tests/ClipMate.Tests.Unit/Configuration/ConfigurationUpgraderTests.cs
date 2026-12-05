@@ -136,4 +136,59 @@ public class ConfigurationUpgraderTests
         await Assert.That(changed).IsFalse();
         await Assert.That(configuration.Preferences.QuickPasteBadTargets).IsEquivalentTo(new[] { "CLIPMATE:" });
     }
+
+    [Test]
+    public async Task Upgrade_Version4_MovesOneItemPerPageToTheTextReport()
+    {
+        // Arrange
+        var configuration = new ClipMateConfiguration
+        {
+            Version = 4,
+            Print = new PrintConfiguration { LegacySingleItemPerPage = true },
+        };
+
+        // Act
+        ConfigurationUpgrader.Upgrade(configuration);
+
+        // Assert
+        await Assert.That(configuration.Print.TextReport).IsEqualTo(TextReportLayout.PortraitOnePerPage);
+        await Assert.That(configuration.Print.LegacySingleItemPerPage).IsNull();
+    }
+
+    [Test]
+    public async Task Upgrade_Version4_OldOneInchTopAndBottomMargins_TakeTheHalfInchDefaults()
+    {
+        // Arrange
+        var configuration = new ClipMateConfiguration
+        {
+            Version = 4,
+            Print = new PrintConfiguration { TopMargin = 1.0, BottomMargin = 1.0 },
+        };
+
+        // Act
+        ConfigurationUpgrader.Upgrade(configuration);
+
+        // Assert
+        await Assert.That(configuration.Print.TopMargin).IsEqualTo(0.5);
+        await Assert.That(configuration.Print.BottomMargin).IsEqualTo(0.5);
+        await Assert.That(configuration.Print.TextReport).IsEqualTo(TextReportLayout.PortraitMultiplePerPage);
+    }
+
+    [Test]
+    public async Task Upgrade_Version4_MarginsTheUserChose_AreKept()
+    {
+        // Arrange
+        var configuration = new ClipMateConfiguration
+        {
+            Version = 4,
+            Print = new PrintConfiguration { TopMargin = 1.0, BottomMargin = 0.75 },
+        };
+
+        // Act
+        ConfigurationUpgrader.Upgrade(configuration);
+
+        // Assert
+        await Assert.That(configuration.Print.TopMargin).IsEqualTo(1.0);
+        await Assert.That(configuration.Print.BottomMargin).IsEqualTo(0.75);
+    }
 }

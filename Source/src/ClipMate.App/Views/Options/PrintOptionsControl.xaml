@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
              xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
              xmlns:dxlc="http://schemas.devexpress.com/winfx/2008/xaml/layoutcontrol"
              xmlns:vm="clr-namespace:ClipMate.App.ViewModels"
@@ -35,18 +36,37 @@
                 <dxe:CheckEdit Content="Print Footer"
                                IsChecked="{Binding PrintFooter}" />
             </dxlc:LayoutItem>
+            <dxlc:LayoutItem Label="Footer text:" LabelPosition="Left" IsEnabled="{Binding PrintFooter}">
+                <dxe:TextEdit Text="{Binding FooterText, UpdateSourceTrigger=PropertyChanged}"
+                              ToolTip="Printed at the bottom of each page. {Page}, {Pages}, {Date} and {Time} are filled in when printing." />
+            </dxlc:LayoutItem>
+            <dxlc:LayoutItem Label="Insert:" LabelPosition="Left" IsEnabled="{Binding PrintFooter}">
+                <StackPanel Orientation="Horizontal">
+                    <ItemsControl ItemsSource="{Binding FooterFields}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <dx:SimpleButton Content="{Binding Label}"
+                                                 Command="{Binding DataContext.InsertFooterFieldCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                 CommandParameter="{Binding Value}"
+                                                 Margin="0,0,6,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <dx:SimpleButton Content="Default"
+                                     Command="{Binding ResetFooterTextCommand}"
+                                     ToolTip="Put back the footer ClipMate starts with." />
+                </StackPanel>
+            </dxlc:LayoutItem>
 
             <!-- Print Details -->
             <dxlc:LayoutItem>
                 <dxe:CheckEdit Content="Print Details (clip metadata)"
                                IsChecked="{Binding PrintDetails}" />
-            </dxlc:LayoutItem>
-
-            <!-- Single Item Per Page -->
-            <dxlc:LayoutItem>
-                <dxe:CheckEdit Content="Single Item Per Page"
-                               IsChecked="{Binding SingleItemPerPage}"
-                               ToolTip="Print one clip per page. Otherwise multiple items will flow naturally." />
             </dxlc:LayoutItem>
 
             <!-- QuickPrint -->
@@ -60,6 +80,71 @@
                 <dxe:CheckEdit Content="Automatically print screen shots"
                                IsChecked="{Binding PrintScreenshotsAutomatically}"
                                ToolTip="Print each screen capture, and each picture taken with the PrintScreen key, as soon as it is captured." />
+            </dxlc:LayoutItem>
+
+        </dxlc:LayoutGroup>
+
+        <!-- Reports Section -->
+        <dxlc:LayoutGroup View="GroupBox" Header="Reports" Orientation="Vertical">
+
+            <dxlc:LayoutItem Label="Text clips:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding TextReportOptions}"
+                                  DisplayMember="Label"
+                                  ValueMember="Value"
+                                  EditValue="{Binding TextReport}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Small pictures:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding SmallPictureReportOptions}"
+                                  DisplayMember="Label"
+                                  ValueMember="Value"
+                                  EditValue="{Binding SmallPictureReport}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Large pictures:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding LargePictureReportOptions}"
+                                  DisplayMember="Label"
+                                  ValueMember="Value"
+                                  EditValue="{Binding LargePictureReport}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Large picture threshold (pixels):" LabelPosition="Left">
+                <dxe:SpinEdit Value="{Binding LargePictureThreshold}"
+                              MinValue="0"
+                              MaxValue="9999"
+                              Increment="10"
+                              IsFloatValue="False"
+                              Width="80"
+                              HorizontalAlignment="Left"
+                              ToolTip="A picture at least this wide or this high is large. 0 makes every picture large; 9999 makes every picture small." />
+            </dxlc:LayoutItem>
+
+        </dxlc:LayoutGroup>
+
+        <!-- Font Section -->
+        <dxlc:LayoutGroup View="GroupBox" Header="Font for text clips" Orientation="Horizontal">
+
+            <dxlc:LayoutItem Label="Font:" LabelPosition="Left">
+                <dxe:ComboBoxEdit ItemsSource="{Binding AvailableFonts}"
+                                  EditValue="{Binding FontName}"
+                                  IsTextEditable="False" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem Label="Size:" LabelPosition="Left" HorizontalAlignment="Left">
+                <dxe:SpinEdit Value="{Binding FontSize}"
+                              MinValue="6"
+                              MaxValue="72"
+                              Increment="1"
+                              IsFloatValue="False"
+                              Width="60" />
+            </dxlc:LayoutItem>
+
+            <dxlc:LayoutItem HorizontalAlignment="Left">
+                <dxe:CheckEdit Content="Bold"
+                               IsChecked="{Binding FontBold}" />
             </dxlc:LayoutItem>
 
         </dxlc:LayoutGroup>

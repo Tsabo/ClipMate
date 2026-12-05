@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
+using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
 using ClipMate.Core.Events;
@@ -26,6 +27,7 @@ using ThrottleDebounce;
 using Application = System.Windows.Application;
 using Clipboard = System.Windows.Clipboard;
 using MessageBox = System.Windows.MessageBox;
+using PrintPreviewDialog = ClipMate.App.Views.Dialogs.PrintPreviewDialog;
 
 namespace ClipMate.App.Controls;
 
@@ -706,6 +708,39 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// <summary>
     /// Handler for HTML Navigate button click
     /// </summary>
+    private async void OnHtmlPrintClick(object sender, ItemClickEventArgs e)
+    {
+        if (_currentClip == null || string.IsNullOrEmpty(HtmlPreview.Text))
+        {
+            _logger.LogDebug("[ClipViewer] Print from the HTML view skipped: no HTML shown");
+            return;
+        }
+
+        try
+        {
+            var serviceProvider = ((App)Application.Current).ServiceProvider;
+            var clip = new PrintClipData
+            {
+                ClipId = _currentClip.Id,
+                Title = _currentClip.Title,
+                Creator = _currentClip.Creator,
+                Created = _currentClip.CapturedAt.DateTime,
+                Url = HtmlSourceUrlEdit.EditValue as string ?? _currentClip.SourceUrl,
+                Content = HtmlPreview.Text,
+            };
+
+            var dialog = serviceProvider.GetRequiredService<PrintPreviewDialog>();
+            await dialog.SetHtml(clip, _configurationService.Configuration.Print);
+            dialog.Owner = serviceProvider.GetRequiredService<IActiveWindowService>().DialogOwner;
+            dialog.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[ClipViewer] Error printing the HTML view");
+            MessageBox.Show($"Failed to print: {ex.Message}", "Print Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void OnHtmlNavigateClick(object sender, ItemClickEventArgs e)
     {
         if (HtmlSourceUrlEdit?.EditValue is not string url || string.IsNullOrWhiteSpace(url))

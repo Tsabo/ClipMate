@@ -155,4 +155,19 @@ public class TomlSerializationTests
         await Assert.That(roundTripped.Networking.Port).IsEqualTo(50123);
         await Assert.That(roundTripped.Networking.DeviceName).IsEqualTo("Office PC");
     }
+
+    [Test]
+    public async Task Deserialize_OldSingleItemPerPage_IsReadButNeverWritten()
+    {
+        // Arrange - written before the print reports, version 5
+        const string toml = "[print]\nsingle_item_per_page = true\n";
+
+        // Act
+        var configuration = TomlSerializer.Deserialize<ClipMateConfiguration>(toml, TomlSerialization.Options)!;
+        var written = TomlSerializer.Serialize(configuration, TomlSerialization.Options);
+
+        // Assert
+        await Assert.That(configuration.Print.LegacySingleItemPerPage).IsTrue();
+        await Assert.That(written).DoesNotContain("single_item_per_page");
+    }
 }
