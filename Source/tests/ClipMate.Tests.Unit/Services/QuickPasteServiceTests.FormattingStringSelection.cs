@@ -63,7 +63,7 @@ public partial class QuickPasteServiceTests
 
         messenger = new StrongReferenceMessenger();
         var received = new List<QuickPasteFormattingStringSelectedEvent>();
-        messenger.Register<QuickPasteFormattingStringSelectedEvent>(received, (list, message) => list.Add(message));
+        messenger.Register<QuickPasteFormattingStringSelectedEvent>(this, (_, message) => received.Add(message));
 
         var service = new QuickPasteService(
             _mockWin32,
