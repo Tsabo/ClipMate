@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -70,6 +71,9 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     public Action<string>? OnConvertCaseRequested { get; set; }
 
     public Action? OnTrimRequested { get; set; }
+
+    /// <summary>Shift Left or Right: true for right, and for left whether Ctrl was held (remove any first character).</summary>
+    public Action<bool, bool>? OnShiftRequested { get; set; }
 
     public Action? OnOpenTextCleanupDialogRequested { get; set; }
 
@@ -154,6 +158,21 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     {
         _logger.LogDebug("Convert case requested: {CaseType}", caseType);
         OnConvertCaseRequested?.Invoke(caseType);
+    }
+
+    // Ctrl removes the first character of each line whatever it is, as in ClipMate 7
+    [RelayCommand]
+    private void ShiftLeft()
+    {
+        _logger.LogDebug("Shift left requested");
+        OnShiftRequested?.Invoke(false, Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
+    }
+
+    [RelayCommand]
+    private void ShiftRight()
+    {
+        _logger.LogDebug("Shift right requested");
+        OnShiftRequested?.Invoke(true, false);
     }
 
     [RelayCommand]

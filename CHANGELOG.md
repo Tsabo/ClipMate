@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Shift Left and Shift Right** - **Edit** > **Shift Left** and **Shift Right** now work, as in ClipMate 7. Shift Right adds a space to the start of every line of the selected clips. Shift Left removes one leading space from each line; hold Ctrl while you click it to remove the first character of each line whatever it is, which strips the `>` from quoted email. The text editor's **Transform** menu has both too, and works on the selected text.
+
 ## [1.3.0-beta] - 2026-12-05
 
 ### Added
