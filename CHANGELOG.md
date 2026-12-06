@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Shift Left and Shift Right** - **Edit** > **Shift Left** and **Shift Right** now work, as in ClipMate 7. Shift Right adds a space to the start of every line of the selected clips. Shift Left removes one leading space from each line; hold Ctrl while you click it to remove the first character of each line whatever it is, which strips the `>` from quoted email. The text editor's **Transform** menu has both too, and works on the selected text.
 
+### Fixed
+- **Print on the Tray Menu** - **Print...** on the tray icon's menu now prints the selected clips, as the toolbar, **File** menu and Ctrl+P do. It was still greyed out with a "not yet implemented" note.
+
 ## [1.3.0-beta] - 2026-12-05
 
 ### Added
