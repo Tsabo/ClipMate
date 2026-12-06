@@ -1752,7 +1752,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             var spellCheckService = ((App)Application.Current).ServiceProvider.GetRequiredService<ISpellCheckService>();
             if (!spellCheckService.IsAvailable)
             {
-                MessageBox.Show("Windows has no spelling dictionary installed. Add a language with spell checking in Windows Settings > Time & language > Language & region.",
+                MessageBox.Show($"Spell checking is not available.\n\n{spellCheckService.UnavailableReason}",
                     "Check Spelling", MessageBoxButton.OK, MessageBoxImage.Information);
 
                 return;

@@ -174,6 +174,8 @@ public class SpellCheckViewModelTests
 
         public string LanguageTag => "en-US";
 
+        public string? UnavailableReason => null;
+
         public IReadOnlyList<SpellingError> Check(string text)
         {
             var errors = new List<SpellingError>();

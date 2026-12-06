@@ -9,7 +9,7 @@ namespace ClipMate.Core.Services.Abstractions;
 public interface ISpellCheckService
 {
     /// <summary>
-    /// Whether a spell checker is available: Windows has a dictionary for the user's language (or for English).
+    /// Whether a spell checker is available: Windows has a dictionary for one of the user's languages (or for English).
     /// </summary>
     bool IsAvailable { get; }
 
@@ -17,6 +17,11 @@ public interface ISpellCheckService
     /// The language checked, such as "en-US", or null when no spell checker is available.
     /// </summary>
     string? LanguageTag { get; }
+
+    /// <summary>
+    /// Why no spell checker is available, in words for the user, or null when one is.
+    /// </summary>
+    string? UnavailableReason { get; }
 
     /// <summary>
     /// Finds the misspellings in text, in order.
