@@ -18,6 +18,7 @@ public class MaintenanceSchedulerService : IHostedService, IDisposable
     private readonly TimeSpan _idleThreshold;
     private readonly ILogger<MaintenanceSchedulerService> _logger;
     private readonly TimeSpan _maintenanceInterval;
+    private readonly IDailyDatabaseOffline? _dailyOffline;
     private readonly IRetentionEnforcementService _retentionService;
     private Timer? _timer;
 
@@ -25,13 +26,15 @@ public class MaintenanceSchedulerService : IHostedService, IDisposable
         IDatabaseMaintenanceService databaseMaintenanceService,
         IConfigurationService configurationService,
         IWin32IdleDetector idleDetector,
-        ILogger<MaintenanceSchedulerService> logger)
+        ILogger<MaintenanceSchedulerService> logger,
+        IDailyDatabaseOffline? dailyOffline = null)
     {
         _retentionService = retentionService ?? throw new ArgumentNullException(nameof(retentionService));
         _databaseMaintenanceService = databaseMaintenanceService ?? throw new ArgumentNullException(nameof(databaseMaintenanceService));
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _idleDetector = idleDetector ?? throw new ArgumentNullException(nameof(idleDetector));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _dailyOffline = dailyOffline;
 
         // Default: Run maintenance every hour
         _maintenanceInterval = TimeSpan.FromHours(1);
@@ -83,6 +86,13 @@ public class MaintenanceSchedulerService : IHostedService, IDisposable
                     "Skipping maintenance - system not idle (threshold: {IdleThreshold})",
                     _idleThreshold);
 
+                return;
+            }
+
+            // The databases were closed for the night so other programs can back them up: leave them closed until the user is back
+            if (_dailyOffline?.IsOffline == true)
+            {
+                _logger.LogDebug("Skipping maintenance - databases are offline for the daily offline time");
                 return;
             }
 

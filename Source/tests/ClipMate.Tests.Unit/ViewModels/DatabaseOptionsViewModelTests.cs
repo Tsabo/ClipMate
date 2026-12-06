@@ -57,6 +57,31 @@ public class DatabaseOptionsViewModelTests : TestFixtureBase
     }
 
     [Test]
+    public async Task SetOfflineDaily_LoadedAndSaved()
+    {
+        // Arrange
+        var config = new ClipMateConfiguration
+        {
+            Databases = new Dictionary<string, DatabaseConfiguration>(),
+            Preferences = new PreferencesConfiguration { SetOfflineDaily = true, SetOfflineDailyAt = new TimeSpan(2, 30, 0) },
+        };
+
+        A.CallTo(() => _configServiceMock.Configuration).Returns(config);
+
+        // Act
+        await _viewModel.LoadAsync();
+        var loadedTime = _viewModel.SetOfflineDailyTime.TimeOfDay;
+        _viewModel.SetOfflineDailyTime = DateTime.Today.AddHours(3).AddMinutes(15);
+        await _viewModel.SaveAsync();
+
+        // Assert
+        await Assert.That(_viewModel.SetOfflineDaily).IsTrue();
+        await Assert.That(loadedTime).IsEqualTo(new TimeSpan(2, 30, 0));
+        await Assert.That(config.Preferences.SetOfflineDaily).IsTrue();
+        await Assert.That(config.Preferences.SetOfflineDailyAt).IsEqualTo(new TimeSpan(3, 15, 0));
+    }
+
+    [Test]
     public async Task SaveAsync_ShouldUpdateConfiguration()
     {
         // Arrange
