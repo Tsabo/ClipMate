@@ -72,6 +72,8 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
 
     public Action? OnTrimRequested { get; set; }
 
+    public Action? OnCheckSpellingRequested { get; set; }
+
     /// <summary>Shift Left or Right: true for right, and for left whether Ctrl was held (remove any first character).</summary>
     public Action<bool, bool>? OnShiftRequested { get; set; }
 
@@ -173,6 +175,13 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     {
         _logger.LogDebug("Shift right requested");
         OnShiftRequested?.Invoke(true, false);
+    }
+
+    [RelayCommand]
+    private void CheckSpelling()
+    {
+        _logger.LogDebug("Check spelling requested");
+        OnCheckSpellingRequested?.Invoke();
     }
 
     [RelayCommand]
