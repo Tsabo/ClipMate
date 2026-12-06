@@ -274,6 +274,30 @@ public class TextTransformService
     }
 
     /// <summary>
+    /// Shifts each line one column left, as ClipMate 7's Shift Left does: removes one leading space (or tab) from each
+    /// line that starts with one. With <paramref name="anyCharacter" />, removes the first character of every line
+    /// whatever it is, which strips a column of "&gt;" from quoted email.
+    /// </summary>
+    public string ShiftLeft(string? text, bool anyCharacter = false)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text ?? string.Empty;
+
+        return MapLines(text, p => p.Length > 0 && (anyCharacter || p[0] is ' ' or '\t') ? p[1..] : p);
+    }
+
+    /// <summary>
+    /// Shifts each line one column right, as ClipMate 7's Shift Right does: adds a space to the start of each line.
+    /// </summary>
+    public string ShiftRight(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return text ?? string.Empty;
+
+        return MapLines(text, p => " " + p);
+    }
+
+    /// <summary>
     /// Removes line breaks from text according to the specified mode.
     /// </summary>
     /// <param name="text">The text to process.</param>
