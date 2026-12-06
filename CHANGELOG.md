@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Set Database Offline Daily** - On the Databases options page, **Set Database Offline Daily At** now works, as in ClipMate 7. Once a day, at the time you choose (12:01 AM to start with), ClipMate closes its databases so backup, antivirus and defrag programs can read the files. ClipMate opens them again the next time it uses them, such as when you copy something, and scheduled maintenance leaves them closed until you are back at the computer.
 
+### Fixed
+- **Print on the Tray Menu** - **Print...** on the tray icon's menu now prints the selected clips, as the toolbar, **File** menu and Ctrl+P do. It was still greyed out with a "not yet implemented" note.
+
 ## [1.3.0-beta] - 2026-12-05
 
 ### Added

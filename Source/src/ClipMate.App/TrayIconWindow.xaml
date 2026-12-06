@@ -105,14 +105,14 @@
 
                     <dxb:BarItemSeparator />
 
-                    <!-- Screen Capture & Print (Print not yet implemented) -->
+                    <!-- Screen Capture & Print -->
                     <dxb:BarButtonItem Content="Screen Capture - Area"
                                        Command="{Binding MainMenu.ScreenCaptureAreaCommand}"
                                        Glyph="{dx:DXImage 'SvgImages/RichEdit/SnippingTool.svg'}" />
                     <dxb:BarButtonItem Content="Print..."
                                        KeyGesture="Ctrl+P"
-                                       IsEnabled="False"
-                                       ToolTip="Printing is not yet implemented"
+                                       Command="{Binding MainMenu.PrintCommand}"
+                                       ToolTip="Print the selected clip(s)"
                                        Glyph="{dx:DXImage 'SvgImages/Actions/Print.svg'}" />
 
                     <dxb:BarItemSeparator />
