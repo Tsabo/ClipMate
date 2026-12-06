@@ -26,7 +26,6 @@ title: What's different or gone
 
 These menu items or settings are there, but do nothing yet:
 
-- **Check Spelling**
 - The Font/Language settings
 
 ## See also

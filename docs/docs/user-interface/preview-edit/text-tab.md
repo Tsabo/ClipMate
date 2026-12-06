@@ -32,7 +32,7 @@ The editor toolbar provides quick access to many text manipulation features:
 | **Trim** | Removes leading/trailing whitespace |
 | **Find/Replace** | Search and replace text |
 | **Undo** | Reverses last edit |
-| **Spell Check** | Checks spelling |
+| **Check Spelling** | Checks the clip's spelling one word at a time (F7, or **Edit** > **Check Spelling**), with Change, Change All, Ignore, Ignore All and Add to Dictionary. Uses the spell checker built into Windows, in your Windows language |
 | **Highlight URLs** | Makes URLs clickable |
 | **Highlight HTML** | Syntax highlights HTML tags |
 | **Encrypt/Decrypt** | Secures sensitive data |

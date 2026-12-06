@@ -70,6 +70,7 @@ public static class ServiceCollectionExtensions
 
         // Register Win32IdleDetector for system idle detection
         services.AddSingleton<IWin32IdleDetector, Win32IdleDetector>();
+        services.AddSingleton<ISpellCheckService, WindowsSpellCheckService>();
 
         // Register IMemoryCache for decrypted BLOB caching
         services.AddMemoryCache();
