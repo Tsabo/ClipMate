@@ -637,9 +637,6 @@ public partial class MainMenuViewModel : ObservableObject,
     private void ConvertFilePointer() => _messenger.Send(new ConvertFilePointerRequestedEvent());
 
     [RelayCommand]
-    private void UnicodeToAnsi() { }
-
-    [RelayCommand]
     private void PowerPasteUp() => _messenger.Send(new PowerPasteUpRequestedEvent());
 
     [RelayCommand]
