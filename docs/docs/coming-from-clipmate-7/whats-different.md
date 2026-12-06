@@ -20,6 +20,7 @@ title: What's different or gone
 
 - News from the update server
 - The Vista clipboard notification option, which is no longer needed
+- **Unicode To Ansi**, which is no longer needed: ClipMate keeps text as Unicode, and Windows converts it for older programs that paste plain ANSI text
 
 ## Not available yet
 
