@@ -598,7 +598,16 @@ public partial class MainMenuViewModel : ObservableObject,
     }
 
     [RelayCommand]
-    private void CheckSpelling() { } // Deferred to Step 6
+    private void CheckSpelling()
+    {
+        var request = new CheckSpellingRequestedEvent();
+        _messenger.Send(request);
+        if (!request.Handled)
+        {
+            MessageBox.Show("Show the clip's text in the editor (View > View Clip, or the Text tab) to check its spelling.",
+                "Check Spelling", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
 
     [RelayCommand]
     private void ChangeTitle() => _messenger.Send(new RenameClipRequestedEvent(Guid.Empty, string.Empty));

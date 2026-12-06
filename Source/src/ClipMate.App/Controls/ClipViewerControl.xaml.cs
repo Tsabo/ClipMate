@@ -36,7 +36,7 @@ namespace ClipMate.App.Controls;
 /// Listens to ClipSelectedEvent, PreferencesChangedEvent, and ClipCacheExpiredMessage via MVVM Toolkit Messenger.
 /// </summary>
 public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipient<PreferencesChangedEvent>, IRecipient<ClipCacheExpiredMessage>,
-    IRecipient<PowerPasteFragmentChangedEvent>
+    IRecipient<PowerPasteFragmentChangedEvent>, IRecipient<CheckSpellingRequestedEvent>
 {
     #region Constructor
 
@@ -79,6 +79,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Register<PreferencesChangedEvent>(this);
             _messenger.Register<ClipCacheExpiredMessage>(this);
             _messenger.Register<PowerPasteFragmentChangedEvent>(this);
+            _messenger.Register<CheckSpellingRequestedEvent>(this);
 
             // Apply initial editor settings
             ApplyEditorSettings();
@@ -110,6 +111,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Unregister<PreferencesChangedEvent>(this);
             _messenger.Unregister<ClipCacheExpiredMessage>(this);
             _messenger.Unregister<PowerPasteFragmentChangedEvent>(this);
+            _messenger.Unregister<CheckSpellingRequestedEvent>(this);
 
             // Cancel any ongoing load operation
             _loadCancellationTokenSource?.Cancel();
@@ -241,6 +243,18 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// Shows the Fragment Power Paste will paste next selected in the clip's text, as ClipMate 7's editor does. When its
     /// clip is still loading, the Fragment is selected once the text is in.
     /// </summary>
+    /// <summary>
+    /// Edit > Check Spelling (F7): the editor in the active window checks its clip, if it shows text.
+    /// </summary>
+    public void Receive(CheckSpellingRequestedEvent message)
+    {
+        if (message.Handled || !IsVisible || TextTab.Visibility != Visibility.Visible || Window.GetWindow(this)?.IsActive != true)
+            return;
+
+        message.Handled = true;
+        _ = HandleCheckSpellingAsync();
+    }
+
     public void Receive(PowerPasteFragmentChangedEvent message)
     {
         Dispatcher.Invoke(() =>
@@ -1590,6 +1604,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _toolbarViewModel.OnRemoveLineBreaksRequested = mode => Dispatcher.Invoke(async () => await HandleRemoveLineBreaksAsync(mode));
         _toolbarViewModel.OnConvertCaseRequested = caseType => Dispatcher.Invoke(async () => await HandleConvertCaseAsync(caseType));
         _toolbarViewModel.OnTrimRequested = () => Dispatcher.Invoke(async () => await HandleTrimAsync());
+        _toolbarViewModel.OnCheckSpellingRequested = () => Dispatcher.Invoke(async () => await HandleCheckSpellingAsync());
         _toolbarViewModel.OnOpenTextCleanupDialogRequested = () => Dispatcher.Invoke(HandleOpenTextCleanupDialog);
         _toolbarViewModel.OnUndoRequested = () => Dispatcher.Invoke(async () => await HandleUndoAsync());
         _toolbarViewModel.OnFindRequested = () => Dispatcher.Invoke(async () => await HandleFindAsync());
@@ -1722,6 +1737,58 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error converting case");
+        }
+    }
+
+    /// <summary>
+    /// Checks the spelling of the text being edited with the Check Spelling dialog, one misspelling at a time. Each
+    /// change is made in the editor, so Undo takes it back and the clip is saved as after any other edit.
+    /// </summary>
+    private async Task HandleCheckSpellingAsync()
+    {
+        try
+        {
+            var spellCheckService = ((App)Application.Current).ServiceProvider.GetRequiredService<ISpellCheckService>();
+            if (!spellCheckService.IsAvailable)
+            {
+                MessageBox.Show("Windows has no spelling dictionary installed. Add a language with spell checking in Windows Settings > Time & language > Language & region.",
+                    "Check Spelling", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                return;
+            }
+
+            FormatTabControl.SelectedItem = TextTab;
+
+            var text = await TextEditor.GetTextAsync();
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+
+            var viewModel = new SpellCheckViewModel(spellCheckService, text,
+                (start, length) => TextEditor.SelectRangeAsync(start, length),
+                async (start, length, replacement) =>
+                {
+                    await TextEditor.SelectRangeAsync(start, length);
+                    await TextEditor.ReplaceSelectionAsync(replacement);
+                });
+
+            await viewModel.StartAsync();
+            if (viewModel.IsFinished)
+            {
+                MessageBox.Show("No spelling errors were found.", "Check Spelling", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dialog = new SpellCheckDialog(viewModel) { Owner = Window.GetWindow(this) };
+            dialog.ShowDialog();
+
+            if (viewModel.IsFinished)
+                MessageBox.Show("The spelling check is complete.", "Check Spelling", MessageBoxButton.OK, MessageBoxImage.Information);
+
+            _logger.LogDebug("Spelling check changed {Count} word(s)", viewModel.ChangedCount);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error checking spelling");
         }
     }
 

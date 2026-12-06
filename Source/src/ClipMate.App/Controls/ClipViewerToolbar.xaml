@@ -124,6 +124,11 @@
                            Command="{Binding UndoCommand}"
                            ToolTip="Undo last edit (Ctrl+Z)" />
 
+        <dxb:BarButtonItem Content="Check Spelling"
+                           Glyph="{helpers:EmojiIconSource Emoji='📖'}"
+                           Command="{Binding CheckSpellingCommand}"
+                           ToolTip="Check the spelling of this clip (F7)" />
+
         <dxb:BarButtonItem Content="Find"
                            Glyph="{helpers:EmojiIconSource Emoji='🔍'}"
                            Command="{Binding FindCommand}"

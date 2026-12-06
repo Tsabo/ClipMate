@@ -71,6 +71,8 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
 
     public Action? OnTrimRequested { get; set; }
 
+    public Action? OnCheckSpellingRequested { get; set; }
+
     public Action? OnOpenTextCleanupDialogRequested { get; set; }
 
     public Action? OnUndoRequested { get; set; }
@@ -154,6 +156,13 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     {
         _logger.LogDebug("Convert case requested: {CaseType}", caseType);
         OnConvertCaseRequested?.Invoke(caseType);
+    }
+
+    [RelayCommand]
+    private void CheckSpelling()
+    {
+        _logger.LogDebug("Check spelling requested");
+        OnCheckSpellingRequested?.Invoke();
     }
 
     [RelayCommand]

@@ -1,0 +1,68 @@
+<dx:ThemedWindow x:Class="ClipMate.App.Views.Dialogs.SpellCheckDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                 xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
+                 xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
+                 xmlns:vm="clr-namespace:ClipMate.App.ViewModels"
+                 d:DataContext="{d:DesignInstance Type=vm:SpellCheckViewModel}"
+                 mc:Ignorable="d"
+                 Title="Check Spelling"
+                 Width="520"
+                 Height="380"
+                 WindowStartupLocation="CenterOwner"
+                 ResizeMode="NoResize"
+                 ShowInTaskbar="False">
+
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="140" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Not in dictionary:" Margin="0,0,0,4" />
+        <dxe:TextEdit Grid.Row="1"
+                      Text="{Binding NotInDictionary, Mode=OneWay}"
+                      IsReadOnly="True"
+                      FontWeight="Bold"
+                      Foreground="Firebrick" />
+
+        <TextBlock Grid.Row="2"
+                   Text="{Binding Context}"
+                   TextWrapping="Wrap"
+                   TextTrimming="CharacterEllipsis"
+                   MaxHeight="36"
+                   Foreground="Gray"
+                   Margin="0,4,0,8" />
+
+        <TextBlock Grid.Row="3" Text="Change to:" Margin="0,0,0,4" />
+        <dxe:TextEdit x:Name="ChangeToTextBox"
+                      Grid.Row="4"
+                      Text="{Binding ChangeTo, UpdateSourceTrigger=PropertyChanged}" />
+
+        <TextBlock Grid.Row="5" Text="Suggestions:" Margin="0,8,0,4" />
+        <dxe:ListBoxEdit Grid.Row="6"
+                         ItemsSource="{Binding Suggestions}"
+                         EditValue="{Binding SelectedSuggestion}"
+                         MouseDoubleClick="Suggestions_MouseDoubleClick" />
+
+        <StackPanel Grid.Row="0" Grid.RowSpan="7" Grid.Column="1" Margin="12,18,0,0">
+            <Button Content="_Ignore" Command="{Binding IgnoreCommand}" Margin="0,0,0,6" />
+            <Button Content="I_gnore All" Command="{Binding IgnoreAllCommand}" Margin="0,0,0,6" />
+            <Button Content="_Add to Dictionary" Command="{Binding AddToDictionaryCommand}" Margin="0,0,0,16" />
+            <Button Content="_Change" Command="{Binding ChangeCommand}" IsDefault="True" Margin="0,0,0,6" />
+            <Button Content="Change A_ll" Command="{Binding ChangeAllCommand}" Margin="0,0,0,16" />
+            <Button Content="Close" IsCancel="True" Click="Close_Click" />
+        </StackPanel>
+    </Grid>
+</dx:ThemedWindow>
