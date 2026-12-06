@@ -557,6 +557,24 @@ public partial class ExplorerWindow : IWindow,
     }
 
     /// <summary>
+    /// Fills Edit > QuickPaste > Select Formatting String with the formatting strings as they are now.
+    /// </summary>
+    private void SelectFormattingString_GetItemData(object sender, EventArgs e)
+    {
+        if (sender is not BarSubItem subItem)
+            return;
+
+        try
+        {
+            FormattingStringMenu.Populate(subItem, _configurationService, _serviceProvider.GetRequiredService<IQuickPasteService>());
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Error populating Select Formatting String menu");
+        }
+    }
+
+    /// <summary>
     /// Dynamically populates SQL Window dropdown when multiple databases are loaded.
     /// </summary>
     private void SqlWindowDropdown_GetItemData(object sender, EventArgs e)

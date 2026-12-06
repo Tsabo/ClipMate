@@ -87,7 +87,7 @@
                                     </MenuItem.Icon>
                                 </MenuItem>
                                 <Separator />
-                                <MenuItem Header="Select Formatting String" IsEnabled="False" Foreground="Gray">
+                                <MenuItem Header="Select Formatting String" Tag="SelectFormattingString">
                                     <MenuItem.Icon>
                                         <emoji:TextBlock Text="📝" FontSize="14" />
                                     </MenuItem.Icon>
@@ -328,7 +328,7 @@
                                     </MenuItem.Icon>
                                 </MenuItem>
                                 <Separator />
-                                <MenuItem Header="Select Formatting String" IsEnabled="False" Foreground="Gray">
+                                <MenuItem Header="Select Formatting String" Tag="SelectFormattingString">
                                     <MenuItem.Icon>
                                         <emoji:TextBlock Text="📝" FontSize="14" />
                                     </MenuItem.Icon>

@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Windows.Data;
 using System.Windows.Input;
+using ClipMate.App.Helpers;
 using ClipMate.App.Models;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
@@ -1155,6 +1156,27 @@ public partial class ClipListControl
         var hasDeletedClips = SelectedItems.Any(p => p.Del);
         foreach (var item in menu.Items.OfType<FrameworkElement>().Where(p => Equals(p.Tag, "UnDelete")))
             item.IsEnabled = hasDeletedClips;
+
+        // QuickPaste > Select Formatting String lists the formatting strings as they are now
+        var app = (App)Application.Current;
+        var configurationService = app.ServiceProvider.GetService<IConfigurationService>();
+        if (configurationService == null || _quickPasteService == null)
+            return;
+
+        foreach (var item in FindMenuItems(menu.Items, "SelectFormattingString"))
+            FormattingStringMenu.Populate(item, configurationService, _quickPasteService);
+    }
+
+    private static IEnumerable<MenuItem> FindMenuItems(System.Windows.Controls.ItemCollection items, string tag)
+    {
+        foreach (var item in items.OfType<MenuItem>())
+        {
+            if (Equals(item.Tag, tag))
+                yield return item;
+
+            foreach (var child in FindMenuItems(item.Items, tag))
+                yield return child;
+        }
     }
 
     private ClipListViewModel? GetClipListViewModel() => DataContext switch

@@ -75,6 +75,10 @@ public partial class QuickPasteToolbarViewModel : ObservableObject, IRecipient<S
         _messenger.Register<QuickPasteTargetChangedEvent>(this, (_, _) => OnTargetChanged());
         _messenger.Register<StateRefreshRequestedEvent>(this);
 
+        // The formatting string can also be picked from Edit > QuickPaste > Select Formatting String, and the list
+        // changes with the QuickPaste settings
+        _messenger.Register<QuickPasteFormattingStringSelectedEvent>(this, (_, message) => UiThread.Run(() => OnFormattingStringSelected(message.FormattingString)));
+
         LoadFormattingStrings();
         UpdateTargetDisplay();
         UpdateGoBackState();
@@ -112,6 +116,27 @@ public partial class QuickPasteToolbarViewModel : ObservableObject, IRecipient<S
         // Refresh state from services
         IsTargetLocked = _pasteTarget.IsLocked;
         GoBackEnabled = _quickPasteService.GetGoBackState();
+    }
+
+    /// <summary>
+    /// Shows a formatting string picked elsewhere, reloading the list if the QuickPaste settings changed it. A pick made
+    /// in the toolbar's own dropdown is already shown, so the list is left alone.
+    /// </summary>
+    private void OnFormattingStringSelected(QuickPasteFormattingString? format)
+    {
+        var configured = _configurationService.Configuration.Preferences.QuickPasteFormattingStrings;
+        if (!FormattingStrings.SequenceEqual(configured))
+        {
+            LoadFormattingStrings();
+            return;
+        }
+
+        if (format == null || ReferenceEquals(format, SelectedFormattingString))
+            return;
+
+        // DevExpress ComboBox needs the selected item to be one of its items
+        SelectedFormattingString = FormattingStrings.FirstOrDefault(p => ReferenceEquals(p, format))
+                                   ?? FormattingStrings.FirstOrDefault(p => p.Title == format.Title);
     }
 
     /// <summary>

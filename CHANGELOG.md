@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Select Formatting String** - **Edit** > **QuickPaste** > **Select Formatting String**, and the same item on the ClipList's right-click menu, now list your QuickPaste formatting strings with a check beside the one in use. Pick one to use it for the next QuickPaste, as the QuickPaste toolbar's dropdown does. The toolbar shows the choice, and now also picks up changes to the formatting strings in Options without a restart.
+
 ## [1.3.0-beta] - 2026-12-05
 
 ### Added
