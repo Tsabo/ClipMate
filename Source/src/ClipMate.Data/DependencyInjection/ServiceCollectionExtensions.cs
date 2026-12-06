@@ -107,9 +107,14 @@ public static class ServiceCollectionExtensions
         // Register MaintenanceSchedulerService as singleton
         services.AddSingleton<MaintenanceSchedulerService>();
 
+        // Closes the databases once a day for outside backup tools (ClipMate 7's Set Offline Daily)
+        services.AddSingleton<DailyDatabaseOfflineService>();
+        services.AddSingleton<IDailyDatabaseOffline>(p => p.GetRequiredService<DailyDatabaseOfflineService>());
+
         // Register hosted services (use the singleton instances)
         services.AddHostedService(p => p.GetRequiredService<ClipboardCoordinator>());
         services.AddHostedService(p => p.GetRequiredService<MaintenanceSchedulerService>());
+        services.AddHostedService(p => p.GetRequiredService<DailyDatabaseOfflineService>());
 
         return services;
     }
