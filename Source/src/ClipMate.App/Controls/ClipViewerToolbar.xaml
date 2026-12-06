@@ -105,6 +105,16 @@
 
             <dxb:BarItemSeparator />
 
+            <dxb:BarButtonItem Content="Shift Left"
+                               Glyph="{helpers:EmojiIconSource Emoji='⇤'}"
+                               Command="{Binding ShiftLeftCommand}"
+                               ToolTip="Remove one leading space from each line. Hold Ctrl to remove the first character, whatever it is" />
+
+            <dxb:BarButtonItem Content="Shift Right"
+                               Glyph="{helpers:EmojiIconSource Emoji='⇥'}"
+                               Command="{Binding ShiftRightCommand}"
+                               ToolTip="Add a space to the start of each line" />
+
             <dxb:BarButtonItem Content="Trim"
                                Glyph="{helpers:EmojiIconSource Emoji='✂️'}"
                                Command="{Binding TrimCommand}"

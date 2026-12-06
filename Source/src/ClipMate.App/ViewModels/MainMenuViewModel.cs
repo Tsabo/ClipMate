@@ -582,11 +582,13 @@ public partial class MainMenuViewModel : ObservableObject,
     [RelayCommand]
     private void CleanUpText() => _messenger.Send(new CleanUpTextRequestedEvent());
 
+    // Ctrl removes the first character of each line whatever it is, as in ClipMate 7
     [RelayCommand]
-    private void ShiftLeft() { } // Deferred to Step 6
+    private void ShiftLeft() =>
+        _messenger.Send(new ShiftTextRequestedEvent(false, Keyboard.Modifiers.HasFlag(ModifierKeys.Control)));
 
     [RelayCommand]
-    private void ShiftRight() { } // Deferred to Step 6
+    private void ShiftRight() => _messenger.Send(new ShiftTextRequestedEvent(true));
 
     [RelayCommand]
     private void RemoveLineBreaks()

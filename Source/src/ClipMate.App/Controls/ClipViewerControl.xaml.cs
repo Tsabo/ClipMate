@@ -1605,6 +1605,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _toolbarViewModel.OnConvertCaseRequested = caseType => Dispatcher.Invoke(async () => await HandleConvertCaseAsync(caseType));
         _toolbarViewModel.OnTrimRequested = () => Dispatcher.Invoke(async () => await HandleTrimAsync());
         _toolbarViewModel.OnCheckSpellingRequested = () => Dispatcher.Invoke(async () => await HandleCheckSpellingAsync());
+        _toolbarViewModel.OnShiftRequested = (right, anyCharacter) => Dispatcher.Invoke(async () => await HandleShiftAsync(right, anyCharacter));
         _toolbarViewModel.OnOpenTextCleanupDialogRequested = () => Dispatcher.Invoke(HandleOpenTextCleanupDialog);
         _toolbarViewModel.OnUndoRequested = () => Dispatcher.Invoke(async () => await HandleUndoAsync());
         _toolbarViewModel.OnFindRequested = () => Dispatcher.Invoke(async () => await HandleFindAsync());
@@ -1789,6 +1790,38 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking spelling");
+        }
+    }
+
+    /// <summary>
+    /// Shift Left / Shift Right on the editor's text: the selection if there is one, otherwise all of it.
+    /// </summary>
+    private async Task HandleShiftAsync(bool right, bool anyCharacter)
+    {
+        try
+        {
+            var selectedText = await TextEditor.GetSelectedTextAsync();
+            var text = string.IsNullOrEmpty(selectedText)
+                ? await TextEditor.GetTextAsync()
+                : selectedText;
+
+            if (string.IsNullOrEmpty(text))
+                return;
+
+            var result = right
+                ? _textTransformService.ShiftRight(text)
+                : _textTransformService.ShiftLeft(text, anyCharacter);
+
+            if (string.IsNullOrEmpty(selectedText))
+                await TextEditor.ReplaceAllTextAsync(result);
+            else
+                await TextEditor.ReplaceSelectionAsync(result);
+
+            _logger.LogDebug("Shifted text {Direction}", right ? "right" : "left");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error shifting text");
         }
     }
 

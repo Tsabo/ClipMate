@@ -25,7 +25,7 @@ The editor toolbar provides quick access to many text manipulation features:
 | **Non-Printing** | Shows spaces, tabs, line endings |
 | **New Clip** | Creates a new empty clip |
 | **Cut/Copy/Paste** | Standard clipboard operations |
-| **Shift Left/Right** | Adjusts indentation |
+| **Shift Left/Right** | Under **Transform**. Shift Right adds a space to the start of each line. Shift Left removes one leading space; hold Ctrl to remove the first character whatever it is, such as the `>` of quoted email. Works on the selection, or on all the text if nothing is selected |
 | **Remove Line Breaks** | Joins lines together |
 | **Change Case** | Upper, lower, title case |
 | **Text Cleanup** | Opens [Text Cleanup Options](clean-up-text.md#text-cleanup-options) |
