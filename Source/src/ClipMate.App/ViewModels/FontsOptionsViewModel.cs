@@ -12,7 +12,7 @@ namespace ClipMate.App.ViewModels;
 public sealed partial class FontsOptionsViewModel : ObservableObject
 {
     /// <summary>Size, in points, a font starts at when one is first chosen.</summary>
-    public const double DefaultSize = 9;
+    public const int DefaultSize = 9;
 
     private const string _defaultFont = "Segoe UI";
     private readonly IConfigurationService _configurationService;
@@ -20,14 +20,15 @@ public sealed partial class FontsOptionsViewModel : ObservableObject
     [ObservableProperty]
     private string _clipListFontFamily = _defaultFont;
 
+    // int, as the other options tabs' size boxes: the SpinEdit's decimal value doesn't convert back to a double
     [ObservableProperty]
-    private double _clipListFontSize = DefaultSize;
+    private int _clipListFontSize = DefaultSize;
 
     [ObservableProperty]
     private string _controlsFontFamily = _defaultFont;
 
     [ObservableProperty]
-    private double _controlsFontSize = DefaultSize;
+    private int _controlsFontSize = DefaultSize;
 
     [ObservableProperty]
     private bool _useClipListFont;
@@ -58,11 +59,11 @@ public sealed partial class FontsOptionsViewModel : ObservableObject
 
         UseClipListFont = !string.IsNullOrWhiteSpace(appearance.ClipListFontFamily);
         ClipListFontFamily = UseClipListFont ? appearance.ClipListFontFamily : _defaultFont;
-        ClipListFontSize = appearance.ClipListFontSize > 0 ? appearance.ClipListFontSize : DefaultSize;
+        ClipListFontSize = appearance.ClipListFontSize > 0 ? (int)Math.Round(appearance.ClipListFontSize) : DefaultSize;
 
         UseControlsFont = !string.IsNullOrWhiteSpace(appearance.ControlsFontFamily);
         ControlsFontFamily = UseControlsFont ? appearance.ControlsFontFamily : _defaultFont;
-        ControlsFontSize = appearance.ControlsFontSize > 0 ? appearance.ControlsFontSize : DefaultSize;
+        ControlsFontSize = appearance.ControlsFontSize > 0 ? (int)Math.Round(appearance.ControlsFontSize) : DefaultSize;
     }
 
     public void SaveAsync()

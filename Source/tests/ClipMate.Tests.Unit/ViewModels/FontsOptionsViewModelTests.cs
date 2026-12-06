@@ -51,7 +51,7 @@ public class FontsOptionsViewModelTests
         _viewModel.SaveAsync();
 
         // Assert
-        await Assert.That(loadedClipList).IsEqualTo((true, "Consolas", 11.0));
+        await Assert.That(loadedClipList).IsEqualTo((true, "Consolas", 11));
         await Assert.That(_configuration.Appearance.ClipListFontFamily).IsEqualTo("Consolas");
         await Assert.That(_configuration.Appearance.ControlsFontFamily).IsEqualTo("Arial");
         await Assert.That(_configuration.Appearance.ControlsFontSize).IsEqualTo(10.0);
