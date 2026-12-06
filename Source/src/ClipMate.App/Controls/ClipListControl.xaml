@@ -87,10 +87,12 @@
                                     </MenuItem.Icon>
                                 </MenuItem>
                                 <Separator />
-                                <MenuItem Header="Select Formatting String" IsEnabled="False" Foreground="Gray">
+                                <MenuItem Header="Select Formatting String" Tag="SelectFormattingString">
                                     <MenuItem.Icon>
                                         <emoji:TextBlock Text="📝" FontSize="14" />
                                     </MenuItem.Icon>
+                                    <!-- Replaced with the formatting strings as the menu opens -->
+                                    <MenuItem Header="(No formatting strings)" IsEnabled="False" />
                                 </MenuItem>
                                 <MenuItem Header="Reset Sequence" Click="QuickPasteResetSequence_Click">
                                     <MenuItem.Icon>
@@ -328,10 +330,12 @@
                                     </MenuItem.Icon>
                                 </MenuItem>
                                 <Separator />
-                                <MenuItem Header="Select Formatting String" IsEnabled="False" Foreground="Gray">
+                                <MenuItem Header="Select Formatting String" Tag="SelectFormattingString">
                                     <MenuItem.Icon>
                                         <emoji:TextBlock Text="📝" FontSize="14" />
                                     </MenuItem.Icon>
+                                    <!-- Replaced with the formatting strings as the menu opens -->
+                                    <MenuItem Header="(No formatting strings)" IsEnabled="False" />
                                 </MenuItem>
                                 <MenuItem Header="Reset Sequence" Click="QuickPasteResetSequence_Click">
                                     <MenuItem.Icon>

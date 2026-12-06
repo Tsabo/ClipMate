@@ -104,8 +104,14 @@ public class QuickPasteService : IQuickPasteService, IDisposable
     /// <inheritdoc />
     public void SelectFormattingString(QuickPasteFormattingString? format)
     {
+        if (ReferenceEquals(_selectedFormattingString, format))
+            return;
+
         _selectedFormattingString = format;
         _logger.LogDebug("Selected formatting string: {Title}", format?.Title ?? "None");
+
+        // The QuickPaste toolbar shows the choice, whether it was made there or from the menu
+        _messenger.Send(new QuickPasteFormattingStringSelectedEvent(format));
     }
 
     /// <inheritdoc />
@@ -296,6 +302,7 @@ public class QuickPasteService : IQuickPasteService, IDisposable
     {
         _logger.LogInformation("QuickPaste configuration changed, reloading settings");
         SelectDefaultFormattingString();
+        _messenger.Send(new QuickPasteFormattingStringSelectedEvent(_selectedFormattingString));
     }
 
     private void SelectDefaultFormattingString()

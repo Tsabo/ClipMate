@@ -36,6 +36,7 @@ The QuickPaste Toolbar appears at the bottom of Classic and Explorer, showing:
 | **Tab** | Send a TAB keystroke to the target application |
 | **Enter** | Send an ENTER keystroke to the target application |
 | **Target** | Lock/unlock targeting (green check = locked) |
+| **Formatting string** | The dropdown picks the keystrokes sent to paste, such as Ctrl+V, Shift+Insert or the Edit menu. **Edit** > **QuickPaste** > **Select Formatting String** (also on the ClipList's right-click menu) offers the same choice, with a check beside the one in use |
 
 ### Target Lock
 

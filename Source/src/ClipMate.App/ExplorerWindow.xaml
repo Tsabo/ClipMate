@@ -366,9 +366,9 @@
                             <dxb:BarButtonItem Content="Paste Now"
                                                Command="{Binding MainMenu.PasteNowCommand}"
                                                Glyph="{helpers:EmojiIconSource Emoji='📋'}" />
-                            <dxb:BarButtonItem Content="Select Formatting String"
-                                               IsEnabled="False"
-                                               Glyph="{helpers:EmojiIconSource Emoji='📝'}" />
+                            <dxb:BarSubItem Content="Select Formatting String"
+                                            GetItemData="SelectFormattingString_GetItemData"
+                                            Glyph="{helpers:EmojiIconSource Emoji='📝'}" />
                             <dxb:BarButtonItem Content="Reset Sequence"
                                                Command="{Binding MainMenu.ResetSequenceCommand}"
                                                Glyph="{helpers:EmojiIconSource Emoji='🔄'}" />
