@@ -42,6 +42,7 @@ public class ClipOperationsCoordinator :
     IRecipient<ToggleMacroRequestedEvent>,
     IRecipient<CleanUpTextRequestedEvent>,
     IRecipient<RemoveLineBreaksRequestedEvent>,
+    IRecipient<ShiftTextRequestedEvent>,
     IRecipient<StripNonTextRequestedEvent>,
     IRecipient<CaseConversionRequestedEvent>,
     IRecipient<ShowClipPropertiesRequestedEvent>,
@@ -127,6 +128,7 @@ public class ClipOperationsCoordinator :
         _messenger.Register<ToggleMacroRequestedEvent>(this);
         _messenger.Register<CleanUpTextRequestedEvent>(this);
         _messenger.Register<RemoveLineBreaksRequestedEvent>(this);
+        _messenger.Register<ShiftTextRequestedEvent>(this);
         _messenger.Register<StripNonTextRequestedEvent>(this);
         _messenger.Register<CaseConversionRequestedEvent>(this);
         _messenger.Register<ShowClipPropertiesRequestedEvent>(this);
@@ -1335,6 +1337,20 @@ public class ClipOperationsCoordinator :
 
         var mode = message.RemoveAll ? LineBreakMode.RemoveAll : LineBreakMode.PreserveParagraphs;
         await TransformSelectedClipsAsync(p => _textTransformService.RemoveLineBreaks(p, mode, message.JoinWithoutSpaces), null, "Removed the line breaks of");
+    }
+
+    /// <summary>
+    /// Handles ShiftTextRequestedEvent to shift the selected clips' text one column left or right.
+    /// </summary>
+    public async void Receive(ShiftTextRequestedEvent message)
+    {
+        if (RejectIfReadOnlyDatabase())
+            return;
+
+        if (message.Right)
+            await TransformSelectedClipsAsync(p => _textTransformService.ShiftRight(p), null, "Shifted right");
+        else
+            await TransformSelectedClipsAsync(p => _textTransformService.ShiftLeft(p, message.AnyCharacter), null, "Shifted left");
     }
 
     /// <summary>

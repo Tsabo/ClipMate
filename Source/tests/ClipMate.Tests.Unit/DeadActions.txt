@@ -2,6 +2,4 @@
 # fails if a listed action is no longer found, so this list only shrinks.
 ClipMate.App/ViewModels/CollectionTreeViewModel.cs: stub ShowPropertiesAsync
 ClipMate.App/ViewModels/MainMenuViewModel.cs: empty command CheckSpelling
-ClipMate.App/ViewModels/MainMenuViewModel.cs: empty command ShiftLeft
-ClipMate.App/ViewModels/MainMenuViewModel.cs: empty command ShiftRight
 ClipMate.App/ViewModels/MainMenuViewModel.cs: empty command UnicodeToAnsi
