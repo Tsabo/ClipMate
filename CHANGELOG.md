@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Select Formatting String** - **Edit** > **QuickPaste** > **Select Formatting String**, and the same item on the ClipList's right-click menu, now list your QuickPaste formatting strings with a check beside the one in use. Pick one to use it for the next QuickPaste, as the QuickPaste toolbar's dropdown does. The toolbar shows the choice, and now also picks up changes to the formatting strings in Options without a restart.
+- **View Clip Hotkey** - The **View Clip In Floating Window** hotkey (Ctrl+Alt+F2 to start with, set on the Hotkeys options page) now works from any program, as in ClipMate 7. It opens the clip viewer with the selected clip, or closes it if it is already open, as F2 does. Esc also closes the viewer.
 
 ### Fixed
 - **Print on the Tray Menu** - **Print...** on the tray icon's menu now prints the selected clips, as the toolbar, **File** menu and Ctrl+P do. It was still greyed out with a "not yet implemented" note.
