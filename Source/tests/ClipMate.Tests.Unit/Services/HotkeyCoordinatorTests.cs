@@ -43,14 +43,29 @@ public class HotkeyCoordinatorTests
         await Assert.That(received!.FromHotkey).IsTrue();
     }
 
+    [Test]
+    public async Task ViewClipHotkey_Pressed_AsksForTheClipViewer()
+    {
+        // Arrange
+        ViewClipRequestedEvent? received = null;
+        _messenger.Register<ViewClipRequestedEvent>(this, (_, message) => received = message);
+
+        // Act
+        Press('V');
+
+        // Assert
+        await Assert.That(received).IsNotNull();
+    }
+
     /// <summary>
-    /// Registers Ctrl+Alt+N as Scroll Next and Ctrl+Alt+P as Scroll Previous, then presses the one with <paramref name="key" />.
+    /// Registers Ctrl+Alt+N as Scroll Next, Ctrl+Alt+P as Scroll Previous and Ctrl+Alt+V as View Clip, then presses the one with <paramref name="key" />.
     /// </summary>
     private void Press(char key)
     {
         var configuration = new ClipMateConfiguration();
         configuration.Hotkeys.SelectNext = "Ctrl+Alt+N";
         configuration.Hotkeys.SelectPrevious = "Ctrl+Alt+P";
+        configuration.Hotkeys.ViewClip = "Ctrl+Alt+V";
         var configurationService = A.Fake<IConfigurationService>();
         A.CallTo(() => configurationService.Configuration).Returns(configuration);
 

@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.Windows.Input;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace ClipMate.App.Views;
 
@@ -23,6 +25,9 @@ public partial class ClipViewerWindow
 
         // Handle closing
         Closing += OnClosing;
+
+        // Esc dismisses the viewer, as in ClipMate 7
+        PreviewKeyDown += OnPreviewKeyDown;
     }
 
     /// <summary>
@@ -71,6 +76,15 @@ public partial class ClipViewerWindow
 
         await _viewModel.LoadClipCommand.ExecuteAsync((clipId, databaseKey));
         // Don't activate - just update content silently
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None)
+            return;
+
+        e.Handled = true;
+        Hide();
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
