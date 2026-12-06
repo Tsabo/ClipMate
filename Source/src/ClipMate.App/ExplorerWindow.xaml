@@ -408,8 +408,6 @@
                         <dxb:BarButtonItem Content="Convert File Pointer To Text"
                                            Command="{Binding MainMenu.ConvertFilePointerCommand}"
                                            Glyph="{helpers:EmojiIconSource Emoji='📄'}" />
-                        <dxb:BarButtonItem Content="Unicode To Ansi" Command="{Binding MainMenu.UnicodeToAnsiCommand}"
-                                           Glyph="{helpers:EmojiIconSource Emoji='🌐'}" />
                         <dxb:BarItemSeparator />
                         <dxb:BarButtonItem Content="PowerPaste Up" KeyGesture="Ctrl+U"
                                            Command="{Binding MainMenu.PowerPasteUpCommand}"

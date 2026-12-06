@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **Unicode To Ansi** - The **Edit** menu item is gone. It never did anything, and ClipMate doesn't need it: ClipMate 7 kept text as ANSI, so it needed a way to rebuild that text from Unicode with the right code page. ClipMate keeps text as Unicode, and Windows converts it for older programs that ask for ANSI text.
+
 ## [1.3.0-beta] - 2026-12-05
 
 ### Added
