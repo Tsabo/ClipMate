@@ -142,9 +142,7 @@ public class HotkeyCoordinator
     private void OnViewClipRequested()
     {
         _logger.LogDebug("View Clip hotkey pressed");
-        // TODO: Implement floating clip viewer
-        // Create ViewClipInFloatingWindowEvent and implement handler
-        _logger.LogWarning("View clip in floating window not yet implemented");
+        _messenger.Send(new ViewClipRequestedEvent());
     }
 
     private void OnPopupClipBarRequested()
