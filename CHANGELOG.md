@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Check Spelling** - **Edit** > **Check Spelling** (F7) and the new **Check Spelling** button on the text editor's toolbar check the clip being edited, as in ClipMate 7. Each misspelling is highlighted in the editor, with suggestions, and you can **Change**, **Change All**, **Ignore**, **Ignore All** or **Add to Dictionary**. Repeated words are offered for deletion. ClipMate uses the spell checker built into Windows, so it checks in your Windows language and shares Windows' custom dictionary; other languages can be added in Windows Settings. Changes can be undone in the editor.
 
+### Fixed
+- **Print on the Tray Menu** - **Print...** on the tray icon's menu now prints the selected clips, as the toolbar, **File** menu and Ctrl+P do. It was still greyed out with a "not yet implemented" note.
+
 ## [1.3.0-beta] - 2026-12-05
 
 ### Added
