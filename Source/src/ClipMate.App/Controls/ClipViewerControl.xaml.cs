@@ -1749,6 +1749,10 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     {
         try
         {
+            // F7 can arrive inside an input-synchronous call, where Windows refuses the spell checker's COM calls
+            // (RPC_E_CANTCALLOUT_ININPUTSYNCCALL), so let that call return first
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+
             var spellCheckService = ((App)Application.Current).ServiceProvider.GetRequiredService<ISpellCheckService>();
             if (!spellCheckService.IsAvailable)
             {
