@@ -662,8 +662,9 @@ public partial class MainMenuViewModel : ObservableObject,
     [RelayCommand]
     private void AppProfile() => _messenger.Send(new OpenOptionsDialogEvent("AppProfiles"));
 
+    // ClipMate 7's Tools > Language opened its Font/Language page; ClipMate has no translations yet, so the Fonts tab
     [RelayCommand]
-    private void Language() => _messenger.Send(new OpenOptionsDialogEvent("FontLanguage"));
+    private void Language() => _messenger.Send(new OpenOptionsDialogEvent("Fonts"));
 
     [RelayCommand]
     private void ClipboardDiagnostics()

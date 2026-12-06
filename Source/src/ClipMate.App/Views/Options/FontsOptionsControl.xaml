@@ -1,0 +1,69 @@
+<UserControl x:Class="ClipMate.App.Views.Options.FontsOptionsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
+             xmlns:dxlc="http://schemas.devexpress.com/winfx/2008/xaml/layoutcontrol"
+             xmlns:vm="clr-namespace:ClipMate.App.ViewModels"
+             d:DataContext="{d:DesignInstance Type=vm:FontsOptionsViewModel}"
+             mc:Ignorable="d"
+             d:DesignWidth="700">
+
+    <dxlc:LayoutControl Orientation="Vertical" Padding="0">
+
+        <!-- ClipList Font -->
+        <dxlc:LayoutGroup View="GroupBox" Header="ClipList" Orientation="Vertical">
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="Use this font for the ClipList"
+                               IsChecked="{Binding UseClipListFont}"
+                               ToolTip="Off: the ClipList uses the same font as the other controls." />
+            </dxlc:LayoutItem>
+            <dxlc:LayoutGroup Orientation="Horizontal" IsEnabled="{Binding UseClipListFont}">
+                <dxlc:LayoutItem Label="Font:" LabelPosition="Left">
+                    <dxe:ComboBoxEdit ItemsSource="{Binding AvailableFonts}"
+                                      EditValue="{Binding ClipListFontFamily}"
+                                      IsTextEditable="False" />
+                </dxlc:LayoutItem>
+                <dxlc:LayoutItem Label="Size:" LabelPosition="Left" HorizontalAlignment="Left">
+                    <dxe:SpinEdit Value="{Binding ClipListFontSize}"
+                                  MinValue="6"
+                                  MaxValue="36"
+                                  Increment="1"
+                                  IsFloatValue="False"
+                                  Width="60" />
+                </dxlc:LayoutItem>
+            </dxlc:LayoutGroup>
+        </dxlc:LayoutGroup>
+
+        <!-- All Other Controls Font -->
+        <dxlc:LayoutGroup View="GroupBox" Header="All other controls" Orientation="Vertical">
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="Use this font for menus, trees, toolbars and dialogs"
+                               IsChecked="{Binding UseControlsFont}"
+                               ToolTip="Off: the theme's font." />
+            </dxlc:LayoutItem>
+            <dxlc:LayoutGroup Orientation="Horizontal" IsEnabled="{Binding UseControlsFont}">
+                <dxlc:LayoutItem Label="Font:" LabelPosition="Left">
+                    <dxe:ComboBoxEdit ItemsSource="{Binding AvailableFonts}"
+                                      EditValue="{Binding ControlsFontFamily}"
+                                      IsTextEditable="False" />
+                </dxlc:LayoutItem>
+                <dxlc:LayoutItem Label="Size:" LabelPosition="Left" HorizontalAlignment="Left">
+                    <dxe:SpinEdit Value="{Binding ControlsFontSize}"
+                                  MinValue="6"
+                                  MaxValue="24"
+                                  Increment="1"
+                                  IsFloatValue="False"
+                                  Width="60" />
+                </dxlc:LayoutItem>
+            </dxlc:LayoutGroup>
+        </dxlc:LayoutGroup>
+
+        <dxlc:LayoutItem>
+            <TextBlock TextWrapping="Wrap"
+                       Text="The clip editor's font is on the Editor tab, and the printing font is on the Printing tab." />
+        </dxlc:LayoutItem>
+
+    </dxlc:LayoutControl>
+</UserControl>

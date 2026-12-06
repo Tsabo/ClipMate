@@ -165,7 +165,8 @@ public class OptionsViewModelTests
             _advancedViewModel,
             _encryptionViewModel,
             _printOptionsViewModel,
-            _devicesViewModel);
+            _devicesViewModel,
+            new FontsOptionsViewModel(_mockConfigurationService, []));
 
     [Test]
     public async Task Constructor_WithoutProfileService_ShouldInitializeWithoutProfiles()
@@ -192,7 +193,8 @@ public class OptionsViewModelTests
             _advancedViewModel,
             _encryptionViewModel,
             _printOptionsViewModel,
-            _devicesViewModel);
+            _devicesViewModel,
+            new FontsOptionsViewModel(_mockConfigurationService, []));
 
         // Assert
         await Assert.That(viewModel).IsNotNull();
@@ -412,5 +414,22 @@ public class OptionsViewModelTests
         // Assert
         await Assert.That(propertyChangedRaised).IsTrue();
         await Assert.That(_applicationProfilesViewModel.EnableApplicationProfiles).IsTrue();
+    }
+
+    [Test]
+    [Arguments("FontLanguage", 7)]
+    [Arguments("Fonts", 7)]
+    [Arguments("Sounds", 8)]
+    [Arguments("Devices", 14)]
+    public async Task SelectTab_ByName_SelectsThatTab(string tabName, int expectedIndex)
+    {
+        // Arrange
+        var viewModel = CreateViewModel();
+
+        // Act
+        viewModel.SelectTab(tabName);
+
+        // Assert
+        await Assert.That(viewModel.SelectedTabIndex).IsEqualTo(expectedIndex);
     }
 }

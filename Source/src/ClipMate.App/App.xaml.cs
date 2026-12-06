@@ -1,16 +1,19 @@
 using System.IO;
 using System.Windows.Threading;
 using ClipMate.App.DependencyInjection;
+using ClipMate.App.Helpers;
 using ClipMate.App.Logging;
 using ClipMate.App.Services;
 using ClipMate.App.Views;
 using ClipMate.Core.DependencyInjection;
 using ClipMate.Core.Helpers;
 using ClipMate.Core.Models.Configuration;
+using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data.DependencyInjection;
 using ClipMate.Data.Services;
 using ClipMate.Networking.DependencyInjection;
 using ClipMate.Platform.DependencyInjection;
+using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -123,6 +126,9 @@ public partial class App
             var forceBackupPrompt = e.Args.Any(p => p.TrimStart('-', '/').Equals("force-backup-prompt", StringComparison.OrdinalIgnoreCase));
             if (forceBackupPrompt)
                 Log.Information("Force backup prompt requested via command-line switch");
+
+            // Fonts from the Fonts options tab, applied to each window as it opens
+            AppFonts.Initialize(ServiceProvider.GetRequiredService<IConfigurationService>(), ServiceProvider.GetRequiredService<IMessenger>());
 
             var startupService = ServiceProvider.GetRequiredService<StartupOrchestrationService>();
             await startupService.RunAsync(forceBackupPrompt);

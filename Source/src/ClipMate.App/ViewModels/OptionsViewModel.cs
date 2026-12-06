@@ -38,7 +38,8 @@ public partial class OptionsViewModel : ObservableObject
         AdvancedOptionsViewModel advancedOptionsViewModel,
         EncryptionOptionsViewModel encryptionOptionsViewModel,
         PrintOptionsViewModel printOptionsViewModel,
-        DevicesOptionsViewModel devicesOptionsViewModel)
+        DevicesOptionsViewModel devicesOptionsViewModel,
+        FontsOptionsViewModel fontsOptionsViewModel)
     {
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
@@ -58,6 +59,7 @@ public partial class OptionsViewModel : ObservableObject
         Encryption = encryptionOptionsViewModel ?? throw new ArgumentNullException(nameof(encryptionOptionsViewModel));
         Print = printOptionsViewModel ?? throw new ArgumentNullException(nameof(printOptionsViewModel));
         Devices = devicesOptionsViewModel ?? throw new ArgumentNullException(nameof(devicesOptionsViewModel));
+        Fonts = fontsOptionsViewModel ?? throw new ArgumentNullException(nameof(fontsOptionsViewModel));
 
         // OK saves what each tab holds, which would undo these two resets
         Advanced.ApplicationProfilesCleared += (_, _) => ApplicationProfiles.ApplicationProfileNodes.Clear();
@@ -81,6 +83,7 @@ public partial class OptionsViewModel : ObservableObject
     public EncryptionOptionsViewModel Encryption { get; }
     public PrintOptionsViewModel Print { get; }
     public DevicesOptionsViewModel Devices { get; }
+    public FontsOptionsViewModel Fonts { get; }
 
     /// <summary>
     /// Selects a tab by name.
@@ -100,14 +103,14 @@ public partial class OptionsViewModel : ObservableObject
             "EDITOR" => 4,
             "CAPTURING" => 5,
             "APPPROFILES" => 6,
-            "FONTLANGUAGE" => 7, // Tab is currently commented out in OptionsDialog.xaml; unreachable.
-            "SOUNDS" => 7,
-            "HOTKEYS" => 8,
-            "DATABASE" => 9,
-            "ADVANCED" => 10,
-            "ENCRYPTION" => 11,
-            "PRINT" => 12,
-            "DEVICES" => 13,
+            "FONTS" or "FONTLANGUAGE" => 7,
+            "SOUNDS" => 8,
+            "HOTKEYS" => 9,
+            "DATABASE" => 10,
+            "ADVANCED" => 11,
+            "ENCRYPTION" => 12,
+            "PRINT" => 13,
+            "DEVICES" => 14,
             var _ => SelectedTabIndex,
         };
 
@@ -126,6 +129,7 @@ public partial class OptionsViewModel : ObservableObject
         Editor.LoadAsync();
         Capturing.LoadAsync();
         await ApplicationProfiles.LoadAsync();
+        Fonts.LoadAsync();
         Sounds.LoadAsync();
         await Hotkeys.LoadConfigurationAsync();
         await Database.LoadAsync();
@@ -153,6 +157,7 @@ public partial class OptionsViewModel : ObservableObject
             Editor.SaveAsync();
             Capturing.SaveAsync();
             await ApplicationProfiles.SaveAsync();
+            Fonts.SaveAsync();
             Sounds.SaveAsync();
             await Hotkeys.SaveConfigurationAsync();
             await Database.SaveAsync();

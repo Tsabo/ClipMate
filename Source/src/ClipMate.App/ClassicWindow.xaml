@@ -317,10 +317,9 @@
                         <dxb:BarButtonItem Content="Application Profile..."
                                            Command="{Binding MainMenu.AppProfileCommand}"
                                            Glyph="{helpers:EmojiIconSource Emoji='💻'}" />
-                        <!-- TODO : Re-implement Language Selection
-                        <dxb:BarButtonItem Content="Language" Command="{Binding MainMenu.LanguageCommand}"
+                        <dxb:BarButtonItem Content="Language..." Command="{Binding MainMenu.LanguageCommand}"
+                                           Hint="Choose the ClipList font and the font of the other controls"
                                            Glyph="{helpers:EmojiIconSource Emoji='🌐'}" />
-                        -->
                         <dxb:BarItemSeparator />
                         <dxb:BarButtonItem Content="Clipboard Diagnostics..."
                                            Command="{Binding MainMenu.ClipboardDiagnosticsCommand}"

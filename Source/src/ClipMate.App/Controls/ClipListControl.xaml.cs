@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Windows.Data;
 using System.Windows.Input;
+using ClipMate.App.Helpers;
 using ClipMate.App.Models;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
@@ -186,6 +187,17 @@ public partial class ClipListControl
         // Attach keyboard event handlers to the UserControl itself to capture events
         // before DevExpress GridControl can handle them
         PreviewKeyDown += ClipDataGrid_PreviewKeyDown;
+
+        Loaded += (_, _) => AppFonts.ApplyClipList(this);
+    }
+
+    /// <summary>
+    /// Shows the clips in a font, or in the window's font when no font is given (the Fonts options tab).
+    /// </summary>
+    public void ApplyFont(string? family, double sizeInPoints)
+    {
+        AppFonts.SetFont(ClipDataGrid, family, sizeInPoints);
+        AppFonts.SetFont(ShortcutsDataGrid, family, sizeInPoints);
     }
 
     /// <summary>

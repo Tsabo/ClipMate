@@ -27,4 +27,25 @@ public class AppearanceConfiguration
     /// (ClipMate 7's <c>SysTrayScrollBalloon</c>).
     /// </summary>
     public bool ShowClipWhenScrollingWithHotkeys { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the font of the ClipList, or empty for the same font as the other controls.
+    /// </summary>
+    public string ClipListFontFamily { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the ClipList font size in points, used with <see cref="ClipListFontFamily" />.
+    /// </summary>
+    public double ClipListFontSize { get; set; } = 9;
+
+    /// <summary>
+    /// Gets or sets the font of every other control (menus, trees, dialogs), or empty for the theme's font.
+    /// The clip editor and printing have fonts of their own.
+    /// </summary>
+    public string ControlsFontFamily { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the controls font size in points, used with <see cref="ControlsFontFamily" />.
+    /// </summary>
+    public double ControlsFontSize { get; set; } = 9;
 }
