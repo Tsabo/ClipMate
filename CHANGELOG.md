@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Shift Left and Shift Right** - **Edit** > **Shift Left** and **Shift Right** now work, as in ClipMate 7. Shift Right adds a space to the start of every line of the selected clips. Shift Left removes one leading space from each line; hold Ctrl while you click it to remove the first character of each line whatever it is, which strips the `>` from quoted email. The text editor's **Transform** menu has both too, and works on the selected text.
 - **View Clip Hotkey** - The **View Clip In Floating Window** hotkey (Ctrl+Alt+F2 to start with, set on the Hotkeys options page) now works from any program, as in ClipMate 7. It opens the clip viewer with the selected clip, or closes it if it is already open, as F2 does. Esc also closes the viewer.
 
 ### Removed
