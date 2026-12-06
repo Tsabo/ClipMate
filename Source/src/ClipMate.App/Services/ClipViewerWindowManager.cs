@@ -7,9 +7,10 @@ namespace ClipMate.App.Services;
 
 /// <summary>
 /// Singleton service for managing ClipViewerWindow instance.
-/// Subscribes to ClipSelectedEvent for auto-follow functionality.
+/// Subscribes to ClipSelectedEvent for auto-follow functionality, and to
+/// ViewClipRequestedEvent for the View Clip In Floating Window hotkey.
 /// </summary>
-public class ClipViewerWindowManager : IClipViewerWindowManager, IRecipient<ClipSelectedEvent>
+public class ClipViewerWindowManager : IClipViewerWindowManager, IRecipient<ClipSelectedEvent>, IRecipient<ViewClipRequestedEvent>
 {
     private readonly IMessenger _messenger;
     private readonly Func<ClipViewerViewModel> _viewModelFactory;
@@ -26,8 +27,9 @@ public class ClipViewerWindowManager : IClipViewerWindowManager, IRecipient<Clip
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
         _visibilityFactory = visibilityFactory ?? throw new ArgumentNullException(nameof(visibilityFactory));
 
-        // Register to receive clip selection events
-        _messenger.Register(this);
+        // Register to receive clip selection events and the View Clip hotkey
+        _messenger.Register<ClipSelectedEvent>(this);
+        _messenger.Register<ViewClipRequestedEvent>(this);
     }
 
     /// <inheritdoc />
@@ -94,6 +96,12 @@ public class ClipViewerWindowManager : IClipViewerWindowManager, IRecipient<Clip
         // Use UpdateClipViewer to avoid stealing focus during auto-follow
         UpdateClipViewer(message.SelectedClip.Id, message.DatabaseKey);
     }
+
+    /// <summary>
+    /// Handles the View Clip In Floating Window hotkey, which works like F2:
+    /// opens the viewer with the selected clip, or closes it if it is open.
+    /// </summary>
+    public void Receive(ViewClipRequestedEvent message) => ToggleVisibility();
 
     private void EnsureWindow()
     {

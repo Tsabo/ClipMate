@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **View Clip Hotkey** - The **View Clip In Floating Window** hotkey (Ctrl+Alt+F2 to start with, set on the Hotkeys options page) now works from any program, as in ClipMate 7. It opens the clip viewer with the selected clip, or closes it if it is already open, as F2 does. Esc also closes the viewer.
+
 ## [1.3.0-beta] - 2026-12-05
 
 ### Added
