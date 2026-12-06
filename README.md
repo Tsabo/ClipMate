@@ -80,7 +80,7 @@ For complete feature documentation, see the [documentation site](https://jeremy.
 The site covers getting started, a tutorial, every window and toolbar button, all the Options pages but two, Devices, screen capture, printing, window visibility, and moving from ClipMate 7. Most screenshots are now taken by a build script.
 
 **Remaining Work**:
-- About 20 screenshots still to add, some of which must be taken by hand
+- About 20 screenshots still to add
 - Pages for the Encryption and Printing options
 - Video tutorials or animated GIFs for key workflows
 
