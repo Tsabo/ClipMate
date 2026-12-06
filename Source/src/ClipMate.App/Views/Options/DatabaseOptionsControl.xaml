@@ -114,8 +114,23 @@
 
             <!-- Set Database Offline Daily -->
             <dxlc:LayoutItem>
-                <dxe:CheckEdit Content="Set Database Offline Daily At: 12:01 AM"
-                               ToolTip="Automatically close databases daily to allow external backup tools to access files (feature not yet implemented)" />
+                <StackPanel Orientation="Horizontal">
+                    <dxe:CheckEdit Content="Set Database Offline Daily At:"
+                                   IsChecked="{Binding SetOfflineDaily}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,5,0"
+                                   ToolTip="Close the databases once a day so backup, antivirus and defrag programs can read the files. ClipMate opens them again the next time it uses them" />
+                    <dxe:DateEdit EditValue="{Binding SetOfflineDailyTime}"
+                                  IsEnabled="{Binding SetOfflineDaily}"
+                                  Mask="t"
+                                  MaskUseAsDisplayFormat="True"
+                                  Width="100"
+                                  ToolTip="The time of day the databases are closed">
+                        <dxe:DateEdit.StyleSettings>
+                            <dxe:DateEditTimePickerStyleSettings />
+                        </dxe:DateEdit.StyleSettings>
+                    </dxe:DateEdit>
+                </StackPanel>
             </dxlc:LayoutItem>
         </dxlc:LayoutGroup>
 

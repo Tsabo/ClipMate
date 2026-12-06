@@ -126,6 +126,18 @@ public class PreferencesConfiguration
     public int AutoConfirmBackupSeconds { get; set; } = 0;
 
     /// <summary>
+    /// Gets or sets whether ClipMate closes its databases once a day, at <see cref="SetOfflineDailyAt" />, so backup and
+    /// other disk tools can read the files (ClipMate 7's Set Offline Daily). They open again the next time ClipMate uses them.
+    /// </summary>
+    public bool SetOfflineDaily { get; set; }
+
+    /// <summary>
+    /// Gets or sets the time of day ClipMate closes its databases when <see cref="SetOfflineDaily" /> is on.
+    /// 12:01 AM by default, as in ClipMate 7.
+    /// </summary>
+    public TimeSpan SetOfflineDailyAt { get; set; } = new(0, 1, 0);
+
+    /// <summary>
     /// Gets or sets the hint hide pause duration (in milliseconds).
     /// </summary>
     public int HintHidePause { get; set; } = 4500;
