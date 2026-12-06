@@ -39,7 +39,7 @@ Each database is a single file named `clipmate.db`, in its own folder.
 | Setting | Purpose |
 |---------|---------|
 | **Internal Backup Interval** | How often to invoke built-in backup |
-| **Set Offline Daily** | Close databases for external utilities (backup, antivirus, defrag) |
+| **Set Database Offline Daily At** | Once a day, at the time you set (12:01 AM to start with), ClipMate closes its databases so backup, antivirus and defrag programs can read the files without "file in use" errors. ClipMate opens them again the next time it uses them, such as when you copy something. Until you are back at the computer, scheduled maintenance leaves them closed |
 
 ## Individual Database Properties
 

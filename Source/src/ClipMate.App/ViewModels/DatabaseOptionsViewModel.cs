@@ -47,6 +47,15 @@ public partial class DatabaseOptionsViewModel : ObservableObject
     [ObservableProperty]
     private int _selectedDatabaseIndex = -1;
 
+    [ObservableProperty]
+    private bool _setOfflineDaily;
+
+    /// <summary>
+    /// The daily offline time, as today's date at that time for the time editor; only the time is saved.
+    /// </summary>
+    [ObservableProperty]
+    private DateTime _setOfflineDailyTime = DateTime.Today.AddMinutes(1);
+
     public DatabaseOptionsViewModel(IConfigurationService configurationService,
         IClipMate7ImportService clipMate7ImportService,
         IDatabaseManager databaseManager,
@@ -82,6 +91,8 @@ public partial class DatabaseOptionsViewModel : ObservableObject
             // Load global backup settings
             BackupIntervalDays = config.Preferences.BackupIntervalDays;
             AutoConfirmBackupSeconds = config.Preferences.AutoConfirmBackupSeconds;
+            SetOfflineDaily = config.Preferences.SetOfflineDaily;
+            SetOfflineDailyTime = DateTime.Today + config.Preferences.SetOfflineDailyAt;
 
             _logger.LogInformation("Database configuration loaded. {Count} databases found: {DatabaseKeys}",
                 Databases.Count,
@@ -119,6 +130,8 @@ public partial class DatabaseOptionsViewModel : ObservableObject
             // Save global backup settings
             config.Preferences.BackupIntervalDays = BackupIntervalDays;
             config.Preferences.AutoConfirmBackupSeconds = AutoConfirmBackupSeconds;
+            config.Preferences.SetOfflineDaily = SetOfflineDaily;
+            config.Preferences.SetOfflineDailyAt = new TimeSpan(SetOfflineDailyTime.Hour, SetOfflineDailyTime.Minute, 0);
 
             _logger.LogDebug("Database configuration saved. {Count} databases", Databases.Count);
         });
