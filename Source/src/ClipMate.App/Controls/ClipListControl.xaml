@@ -91,6 +91,8 @@
                                     <MenuItem.Icon>
                                         <emoji:TextBlock Text="📝" FontSize="14" />
                                     </MenuItem.Icon>
+                                    <!-- Replaced with the formatting strings as the menu opens -->
+                                    <MenuItem Header="(No formatting strings)" IsEnabled="False" />
                                 </MenuItem>
                                 <MenuItem Header="Reset Sequence" Click="QuickPasteResetSequence_Click">
                                     <MenuItem.Icon>
@@ -332,6 +334,8 @@
                                     <MenuItem.Icon>
                                         <emoji:TextBlock Text="📝" FontSize="14" />
                                     </MenuItem.Icon>
+                                    <!-- Replaced with the formatting strings as the menu opens -->
+                                    <MenuItem Header="(No formatting strings)" IsEnabled="False" />
                                 </MenuItem>
                                 <MenuItem Header="Reset Sequence" Click="QuickPasteResetSequence_Click">
                                     <MenuItem.Icon>
