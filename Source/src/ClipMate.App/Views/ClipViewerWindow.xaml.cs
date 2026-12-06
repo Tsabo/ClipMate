@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace ClipMate.App.Views;
 
