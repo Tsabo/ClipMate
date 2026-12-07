@@ -87,7 +87,7 @@
                                 Visibility="{Binding HasShareConflict, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Text="{Binding ShareConflictMessage}"
                                    TextWrapping="Wrap"
-                                   Foreground="Maroon" />
+                                   Foreground="{DynamicResource WarningForegroundBrush}" />
                         <Button Content="Give this Database a new ID"
                                 Command="{Binding GiveNewDatabaseIdCommand}"
                                 HorizontalAlignment="Left"

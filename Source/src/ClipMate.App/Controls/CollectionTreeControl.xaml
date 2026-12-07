@@ -37,10 +37,10 @@
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Style.Triggers>
-                                <!-- ReadOnly collections: Red foreground (only for CollectionTreeNode) -->
+                                <!-- ReadOnly collections: red foreground, a lighter red in the dark theme (only for CollectionTreeNode) -->
                                 <DataTrigger Binding="{Binding Row.Collection.IsReadOnly, FallbackValue=False}"
                                              Value="True">
-                                    <Setter Property="Foreground" Value="Maroon" />
+                                    <Setter Property="Foreground" Value="{DynamicResource ReadOnlyCollectionForegroundBrush}" />
                                 </DataTrigger>
                                 <!-- Unavailable nodes, e.g. a Remote Database whose Peer is offline: greyed out -->
                                 <DataTrigger Binding="{Binding Row.IsUnavailable, FallbackValue=False}"
