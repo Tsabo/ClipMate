@@ -367,14 +367,20 @@ public partial class App
     }
 
     /// <summary>
-    /// Applies the DevExpress application theme corresponding to the configured <see cref="AppTheme"/>.
-    /// Must run before any <c>ThemedWindow</c> is constructed.
+    /// Applies the DevExpress application theme corresponding to the configured <see cref="AppTheme"/>, and ClipMate's
+    /// own colors for it. Must run before any <c>ThemedWindow</c> is constructed.
     /// </summary>
+    /// <remarks>
+    /// The dark theme is Visual Studio 2019 Dark, whose grays match the clip editor's dark theme (vs-dark).
+    /// </remarks>
     internal static void ApplyApplicationTheme(AppTheme appTheme)
     {
         ApplicationThemeHelper.ApplicationThemeName = appTheme == AppTheme.Dark
-            ? Theme.Office2019BlackName
+            ? Theme.VS2019DarkName
             : Theme.Office2019ColorfulName;
+
+        if (Current != null)
+            AppColors.Apply(Current.Resources, appTheme);
     }
 
     /// <summary>

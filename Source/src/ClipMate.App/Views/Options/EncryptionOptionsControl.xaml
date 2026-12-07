@@ -110,10 +110,10 @@
                     <Run
                         Text="The encryption key is stored securely in memory and automatically forgotten based on your retention settings." />
                     <LineBreak /><LineBreak />
-                    <Run Text="Important: " FontWeight="Bold" Foreground="Red" />
+                    <Run Text="Important: " FontWeight="Bold" Foreground="{DynamicResource WarningForegroundBrush}" />
                     <Run
                         Text="If you forget your encryption password, there is no way to recover encrypted clips. Choose a strong, memorable password."
-                        Foreground="Red" />
+                        Foreground="{DynamicResource WarningForegroundBrush}" />
                 </TextBlock>
             </dxlc:LayoutGroup>
 
