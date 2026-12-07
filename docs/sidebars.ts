@@ -126,6 +126,7 @@ const sidebars: SidebarsConfig = {
             'options/editor',
             'options/capturing',
             'options/application-profile',
+            'options/fonts',
             'options/pasting',
             'options/quickpaste',
             'options/hotkeys',

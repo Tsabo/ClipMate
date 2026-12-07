@@ -106,7 +106,7 @@
                                   View="GroupBox"
                                   Orientation="Vertical">
                     <dxlc:LayoutItem Label="Backup Interval (Days):">
-                        <dxe:SpinEdit Value="{Binding SharedBackupIntervalDays, UpdateSourceTrigger=PropertyChanged}"
+                        <dxe:SpinEdit Value="{Binding SharedBackupIntervalDays, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       MinValue="0"
                                       MaxValue="9999"
                                       Increment="1"
@@ -137,7 +137,7 @@
                         </Grid.ColumnDefinitions>
                         <dxe:SpinEdit Grid.Column="0"
                                       Width="80"
-                                      Value="{Binding AutoConfirmSeconds, UpdateSourceTrigger=PropertyChanged}"
+                                      Value="{Binding AutoConfirmSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                       MinValue="1"
                                       MaxValue="60"
                                       Increment="1"

@@ -120,6 +120,7 @@ public static class ServiceCollectionExtensions
         // Register Options dialog components
         services.AddTransient<GeneralOptionsViewModel>();
         services.AddTransient<AppearanceOptionsViewModel>();
+        services.AddTransient<FontsOptionsViewModel>();
         services.AddTransient<PowerPasteOptionsViewModel>();
         services.AddTransient<OutboundFilterOptionsViewModel>();
         services.AddTransient<QuickPasteOptionsViewModel>();

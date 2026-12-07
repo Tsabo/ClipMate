@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Fonts Options** - A new **Fonts** tab in Options sets the ClipList font and the font of every other control, as ClipMate 7's Font/Language page did. **Tools** > **Language** opens it. The controls font and size reach menus, toolbars and status bars too (after a restart), so the text size of the whole interface can now be changed (#28).
 - **Select Formatting String** - **Edit** > **QuickPaste** > **Select Formatting String**, and the same item on the ClipList's right-click menu, now list your QuickPaste formatting strings with a check beside the one in use. Pick one to use it for the next QuickPaste, as the QuickPaste toolbar's dropdown does. The toolbar shows the choice, and now also picks up changes to the formatting strings in Options without a restart.
 - **Check Spelling** - **Edit** > **Check Spelling** (F7) and the new **Check Spelling** button on the text editor's toolbar check the clip being edited, as in ClipMate 7. Each misspelling is highlighted in the editor, with suggestions, and you can **Change**, **Change All**, **Ignore**, **Ignore All** or **Add to Dictionary**. Repeated words are offered for deletion. ClipMate uses the spell checker built into Windows, so it checks in your Windows language and shares Windows' custom dictionary; other languages can be added in Windows Settings. Changes can be undone in the editor.
 - **Set Database Offline Daily** - On the Databases options page, **Set Database Offline Daily At** now works, as in ClipMate 7. Once a day, at the time you choose (12:01 AM to start with), ClipMate closes its databases so backup, antivirus and defrag programs can read the files. ClipMate opens them again the next time it uses them, such as when you copy something, and scheduled maintenance leaves them closed until you are back at the computer.
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unicode To Ansi** - The **Edit** menu item is gone. It never did anything, and ClipMate doesn't need it: ClipMate 7 kept text as ANSI, so it needed a way to rebuild that text from Unicode with the right code page. ClipMate keeps text as Unicode, and Windows converts it for older programs that ask for ANSI text.
 
 ### Fixed
+- **Options Number Boxes** - Changes to number settings in Options (font sizes, margins, delays, backup days and others) are saved again; they were shown but never saved. The same goes for the number boxes in the Add Device, Collection Properties and backup dialogs.
 - **Print on the Tray Menu** - **Print...** on the tray icon's menu now prints the selected clips, as the toolbar, **File** menu and Ctrl+P do. It was still greyed out with a "not yet implemented" note.
 
 ## [1.3.0-beta] - 2026-12-05

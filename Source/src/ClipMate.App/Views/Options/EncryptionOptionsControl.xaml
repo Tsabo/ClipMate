@@ -18,7 +18,7 @@
                 <!-- PBKDF2 Iterations -->
                 <dxlc:LayoutItem Label="PBKDF2 Iterations:">
                     <StackPanel>
-                        <dxe:SpinEdit Value="{Binding PbkdfIterations}"
+                        <dxe:SpinEdit Value="{Binding PbkdfIterations, Mode=TwoWay}"
                                       MinValue="100000"
                                       MaxValue="2000000"
                                       Increment="100000"
@@ -37,7 +37,7 @@
                 <!-- Default Key Retention -->
                 <dxlc:LayoutItem Label="Default key retention (minutes):">
                     <StackPanel>
-                        <dxe:SpinEdit Value="{Binding DefaultKeyRetentionMinutes}"
+                        <dxe:SpinEdit Value="{Binding DefaultKeyRetentionMinutes, Mode=TwoWay}"
                                       MinValue="1"
                                       MaxValue="60"
                                       Increment="1"

@@ -33,7 +33,7 @@ The Options Dialog contains settings organized into tabs:
 | [Editor](editor.md) | Text editor behavior |
 | [Capturing](capturing.md) | What and how to capture |
 | [App Profiles](application-profile.md) | Per-application settings |
-| Font/Language | Not available yet |
+| [Fonts](fonts.md) | ClipList font and the font of the other controls |
 | [Sounds](sounds.md) | Audio feedback |
 | [Hotkeys](hotkeys.md) | Keyboard shortcuts |
 | [Database](databases.md) | Data storage settings |

@@ -87,7 +87,7 @@
             <!-- Backup Interval -->
             <dxlc:LayoutItem Label="Database Backup Interval:" LabelPosition="Left">
                 <StackPanel Orientation="Horizontal">
-                    <dxe:SpinEdit Value="{Binding BackupIntervalDays}"
+                    <dxe:SpinEdit Value="{Binding BackupIntervalDays, Mode=TwoWay}"
                                   MinValue="0"
                                   MaxValue="9999"
                                   Increment="1"
@@ -103,7 +103,7 @@
 
             <!-- Auto-Confirm Backup -->
             <dxlc:LayoutItem Label="Auto-Confirm Countdown (seconds):" LabelPosition="Left">
-                <dxe:SpinEdit Value="{Binding AutoConfirmBackupSeconds}"
+                <dxe:SpinEdit Value="{Binding AutoConfirmBackupSeconds, Mode=TwoWay}"
                               MinValue="0"
                               MaxValue="60"
                               Increment="1"

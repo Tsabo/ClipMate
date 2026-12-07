@@ -67,7 +67,7 @@
                               View="GroupBox"
                               Orientation="Vertical">
                 <dxlc:LayoutItem Label="Backup Interval (Days):">
-                    <dxe:SpinEdit Value="{Binding BackupIntervalDays, UpdateSourceTrigger=PropertyChanged}"
+                    <dxe:SpinEdit Value="{Binding BackupIntervalDays, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                   MinValue="0"
                                   MaxValue="9999"
                                   Increment="1"
@@ -98,7 +98,7 @@
                 </dxlc:LayoutItem>
                 <dxlc:LayoutItem>
                     <dxe:SpinEdit Width="80"
-                                  Value="{Binding AutoConfirmSeconds, UpdateSourceTrigger=PropertyChanged}"
+                                  Value="{Binding AutoConfirmSeconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                   MinValue="1"
                                   MaxValue="60"
                                   Increment="1"

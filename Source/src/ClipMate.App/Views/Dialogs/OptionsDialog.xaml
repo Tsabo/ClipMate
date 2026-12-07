@@ -67,14 +67,10 @@
             <options:ApplicationProfilesOptionsControl DataContext="{Binding ApplicationProfiles}" />
         </dx:DXTabItem>
 
-        <!-- Font/Language Tab (stub)
-        <dx:DXTabItem Header="Font/Language">
-            <StackPanel Margin="20">
-                <TextBlock Text="Font/Language Settings" FontSize="18" FontWeight="Bold" Margin="0,0,0,20" />
-                <TextBlock Text="This feature is coming in a future update." FontStyle="Italic" />
-            </StackPanel>
+        <!-- Fonts Tab -->
+        <dx:DXTabItem Header="Fonts">
+            <options:FontsOptionsControl DataContext="{Binding Fonts}" />
         </dx:DXTabItem>
-        -->
 
         <!-- Sounds Tab -->
         <dx:DXTabItem Header="Sounds">
