@@ -26,7 +26,7 @@
                                       IsTextEditable="False" />
                 </dxlc:LayoutItem>
                 <dxlc:LayoutItem Label="Size:" LabelPosition="Left" HorizontalAlignment="Left">
-                    <dxe:SpinEdit Value="{Binding ClipListFontSize}"
+                    <dxe:SpinEdit Value="{Binding ClipListFontSize, Mode=TwoWay}"
                                   MinValue="6"
                                   MaxValue="36"
                                   Increment="1"
@@ -50,7 +50,7 @@
                                       IsTextEditable="False" />
                 </dxlc:LayoutItem>
                 <dxlc:LayoutItem Label="Size:" LabelPosition="Left" HorizontalAlignment="Left">
-                    <dxe:SpinEdit Value="{Binding ControlsFontSize}"
+                    <dxe:SpinEdit Value="{Binding ControlsFontSize, Mode=TwoWay}"
                                   MinValue="6"
                                   MaxValue="24"
                                   Increment="1"
@@ -58,6 +58,10 @@
                                   Width="60" />
                 </dxlc:LayoutItem>
             </dxlc:LayoutGroup>
+            <dxlc:LayoutItem>
+                <TextBlock TextWrapping="Wrap"
+                           Text="Menus, toolbars and status bars change when ClipMate restarts." />
+            </dxlc:LayoutItem>
         </dxlc:LayoutGroup>
 
         <dxlc:LayoutItem>

@@ -17,7 +17,7 @@
             <!-- Startup Delay -->
             <dxlc:LayoutItem Label="Startup Delay:" LabelPosition="Left">
                 <StackPanel Orientation="Horizontal">
-                    <dxe:SpinEdit Value="{Binding StartupDelaySeconds}"
+                    <dxe:SpinEdit Value="{Binding StartupDelaySeconds, Mode=TwoWay}"
                                   MinValue="0"
                                   MaxValue="60"
                                   Increment="1"
@@ -31,7 +31,7 @@
             <!-- Capture Delay -->
             <dxlc:LayoutItem Label="Capture Delay:" LabelPosition="Left">
                 <StackPanel Orientation="Horizontal">
-                    <dxe:SpinEdit Value="{Binding DelayOnClipboardUpdateMs}"
+                    <dxe:SpinEdit Value="{Binding DelayOnClipboardUpdateMs, Mode=TwoWay}"
                                   MinValue="0"
                                   MaxValue="5000"
                                   Increment="50"
@@ -45,7 +45,7 @@
             <!-- Settle Time Between Captures -->
             <dxlc:LayoutItem Label="Settle Time Between Captures:" LabelPosition="Left">
                 <StackPanel Orientation="Horizontal">
-                    <dxe:SpinEdit Value="{Binding SettleTimeMs}"
+                    <dxe:SpinEdit Value="{Binding SettleTimeMs, Mode=TwoWay}"
                                   MinValue="0"
                                   MaxValue="5000"
                                   Increment="50"
@@ -59,7 +59,7 @@
             <!-- PowerPaste Delay -->
             <dxlc:LayoutItem Label="PowerPaste Delay:" LabelPosition="Left">
                 <StackPanel Orientation="Horizontal">
-                    <dxe:SpinEdit Value="{Binding PowerPasteDelay}"
+                    <dxe:SpinEdit Value="{Binding PowerPasteDelay, Mode=TwoWay}"
                                   MinValue="0"
                                   MaxValue="5000"
                                   Increment="50"

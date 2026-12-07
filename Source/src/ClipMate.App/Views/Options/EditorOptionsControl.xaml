@@ -68,7 +68,7 @@
 
             <!-- Tab Stops -->
             <dxlc:LayoutItem Label="Tab stops:" LabelPosition="Left">
-                <dxe:SpinEdit Value="{Binding TabStops}"
+                <dxe:SpinEdit Value="{Binding TabStops, Mode=TwoWay}"
                               MinValue="1"
                               MaxValue="16"
                               Increment="1"
@@ -95,7 +95,7 @@
 
             <!-- Font Size -->
             <dxlc:LayoutItem Label="Font size:" LabelPosition="Left">
-                <dxe:SpinEdit Value="{Binding EditorFontSize}"
+                <dxe:SpinEdit Value="{Binding EditorFontSize, Mode=TwoWay}"
                               MinValue="8"
                               MaxValue="72"
                               Increment="1"

@@ -112,7 +112,7 @@
             </dxlc:LayoutItem>
 
             <dxlc:LayoutItem Label="Large picture threshold (pixels):" LabelPosition="Left">
-                <dxe:SpinEdit Value="{Binding LargePictureThreshold}"
+                <dxe:SpinEdit Value="{Binding LargePictureThreshold, Mode=TwoWay}"
                               MinValue="0"
                               MaxValue="9999"
                               Increment="10"
@@ -134,7 +134,7 @@
             </dxlc:LayoutItem>
 
             <dxlc:LayoutItem Label="Size:" LabelPosition="Left" HorizontalAlignment="Left">
-                <dxe:SpinEdit Value="{Binding FontSize}"
+                <dxe:SpinEdit Value="{Binding FontSize, Mode=TwoWay}"
                               MinValue="6"
                               MaxValue="72"
                               Increment="1"
@@ -167,7 +167,7 @@
             <dxlc:LayoutGroup Orientation="Horizontal">
                 <dxlc:LayoutGroup Orientation="Vertical">
                     <dxlc:LayoutItem Label="Left:" LabelPosition="Left">
-                        <dxe:SpinEdit Value="{Binding LeftMargin}"
+                        <dxe:SpinEdit Value="{Binding LeftMargin, Mode=TwoWay}"
                                       MinValue="0"
                                       MaxValue="10"
                                       Increment="0.1"
@@ -176,7 +176,7 @@
                                       HorizontalAlignment="Left" />
                     </dxlc:LayoutItem>
                     <dxlc:LayoutItem Label="Top:" LabelPosition="Left">
-                        <dxe:SpinEdit Value="{Binding TopMargin}"
+                        <dxe:SpinEdit Value="{Binding TopMargin, Mode=TwoWay}"
                                       MinValue="0"
                                       MaxValue="10"
                                       Increment="0.1"
@@ -187,7 +187,7 @@
                 </dxlc:LayoutGroup>
                 <dxlc:LayoutGroup Orientation="Vertical">
                     <dxlc:LayoutItem Label="Right:" LabelPosition="Left">
-                        <dxe:SpinEdit Value="{Binding RightMargin}"
+                        <dxe:SpinEdit Value="{Binding RightMargin, Mode=TwoWay}"
                                       MinValue="0"
                                       MaxValue="10"
                                       Increment="0.1"
@@ -196,7 +196,7 @@
                                       HorizontalAlignment="Left" />
                     </dxlc:LayoutItem>
                     <dxlc:LayoutItem Label="Bottom:" LabelPosition="Left">
-                        <dxe:SpinEdit Value="{Binding BottomMargin}"
+                        <dxe:SpinEdit Value="{Binding BottomMargin, Mode=TwoWay}"
                                       MinValue="0"
                                       MaxValue="10"
                                       Increment="0.1"

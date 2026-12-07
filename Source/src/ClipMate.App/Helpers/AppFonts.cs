@@ -1,8 +1,12 @@
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using ClipMate.App.Controls;
 using ClipMate.Core.Events;
+using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
 using CommunityToolkit.Mvvm.Messaging;
+using DevExpress.Xpf.Bars.Themes;
 using Application = System.Windows.Application;
 using Control = System.Windows.Controls.Control;
 using FontFamily = System.Windows.Media.FontFamily;
@@ -40,6 +44,36 @@ public static class AppFonts
                     Apply(window);
             });
         });
+    }
+
+    /// <summary>
+    /// Makes the controls font WPF's default font, before any window opens. This reaches what a window's font doesn't:
+    /// popups such as menus, which have visual trees of their own, and DevExpress bars, whose text uses the default
+    /// font. A change takes full effect at the next start, since a default can only be set once.
+    /// </summary>
+    public static void ApplyDefaults(AppearanceConfiguration appearance)
+    {
+        if (string.IsNullOrWhiteSpace(appearance.ControlsFontFamily))
+            return;
+
+        // DevExpress themes give bars, the main menu, the status bar and menus a font of their own. Empty styles under
+        // the same keys let them take the default font instead.
+        foreach (var key in new[] { BarControlThemeKeys.BarContentStyle, BarControlThemeKeys.MainMenuContentStyle, BarControlThemeKeys.StatusBarContentStyle, BarControlThemeKeys.MenuContentStyle })
+        {
+            Application.Current.Resources[new BarControlThemeKeyExtension { ResourceKey = key, IsThemeIndependent = true }] =
+                new Style(typeof(ContentControl));
+        }
+
+        // Control registers its own FontFamily and FontSize, so they can't be overridden for it, but its default comes
+        // from these
+        const FrameworkPropertyMetadataOptions options = FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.Inherits;
+        var family = new FontFamily(appearance.ControlsFontFamily);
+        foreach (var type in new[] { typeof(TextElement), typeof(TextBlock), typeof(AccessText) })
+        {
+            TextElement.FontFamilyProperty.OverrideMetadata(type, new FrameworkPropertyMetadata(family, options));
+            if (appearance.ControlsFontSize > 0)
+                TextElement.FontSizeProperty.OverrideMetadata(type, new FrameworkPropertyMetadata(PointsToUnits(appearance.ControlsFontSize), options));
+        }
     }
 
     /// <summary>

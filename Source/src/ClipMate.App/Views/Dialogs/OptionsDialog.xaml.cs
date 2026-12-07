@@ -1,6 +1,4 @@
-using System.Windows.Input;
 using ClipMate.App.ViewModels;
-using DevExpress.Xpf.Editors;
 
 namespace ClipMate.App.Views.Dialogs;
 
@@ -14,15 +12,6 @@ public partial class OptionsDialog
         InitializeComponent();
         DataContext = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         Loaded += OnLoaded;
-        PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
-    }
-
-    // An editor keeps typed text to itself until it loses focus, and the OK button doesn't take focus, so a number
-    // typed into a box and followed straight by OK was never saved. Commit the editor being typed in before any click.
-    private void OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (Keyboard.FocusedElement is DependencyObject focused && BaseEdit.GetOwnerEdit(focused) is { } editor)
-            editor.DoValidate();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

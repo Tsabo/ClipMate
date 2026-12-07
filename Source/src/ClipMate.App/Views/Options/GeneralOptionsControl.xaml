@@ -65,7 +65,7 @@
 
             <!-- Update Check Interval -->
             <dxlc:LayoutItem Label="Check interval (days):" LabelPosition="Left">
-                <dxe:SpinEdit Value="{Binding UpdateCheckIntervalDays}"
+                <dxe:SpinEdit Value="{Binding UpdateCheckIntervalDays, Mode=TwoWay}"
                               MinValue="1"
                               MaxValue="30"
                               Increment="1"

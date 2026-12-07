@@ -63,7 +63,7 @@
 
                 <dxlc:LayoutItem Label="Port:">
                     <StackPanel>
-                        <dxe:SpinEdit Value="{Binding Port}"
+                        <dxe:SpinEdit Value="{Binding Port, Mode=TwoWay}"
                                       MinValue="1"
                                       MaxValue="65535"
                                       Increment="1"

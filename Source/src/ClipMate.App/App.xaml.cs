@@ -339,6 +339,7 @@ public partial class App
         Log.Logger = SerilogConfigurationFactory.CreateConfiguredLogger(_eventLogSink, configuration);
 
         ApplyApplicationTheme(configuration.Appearance.AppTheme);
+        AppFonts.ApplyDefaults(configuration.Appearance);
 
         return Host.CreateDefaultBuilder()
             .UseSerilog() // Use Serilog for logging
