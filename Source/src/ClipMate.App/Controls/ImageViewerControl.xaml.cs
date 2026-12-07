@@ -1,14 +1,13 @@
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ClipMate.Core.Models.Configuration;
-using DevExpress.Xpf.Bars;
 using Size = System.Windows.Size;
 
 namespace ClipMate.App.Controls;
 
 /// <summary>
 /// Shows an image scaled to fit, at actual size with scroll bars, or stretched to fill, as ClipMate 7's Bitmap tab does
-/// (issue #75). Scale keeps the mouse wheel zoom and drag to pan. The user picks the mode on the control's toolbar,
+/// (issue #75). Scale keeps the mouse wheel zoom and drag to pan. The user picks the mode with the control's radio buttons,
 /// which raises <see cref="ModeChanged" />; the Bitmap and Picture tabs share the one saved choice.
 /// </summary>
 public partial class ImageViewerControl
@@ -38,7 +37,7 @@ public partial class ImageViewerControl
     }
 
     /// <summary>
-    /// Raised when the user picks another mode on the toolbar, after <see cref="Mode" /> changes.
+    /// Raised when the user picks another mode with the radio buttons, after <see cref="Mode" /> changes.
     /// </summary>
     public event EventHandler? ModeChanged;
 
@@ -76,6 +75,18 @@ public partial class ImageViewerControl
         StretchView.Source = source;
         SizeScrollImage();
         ScrollView.ScrollToHome();
+
+        // The original's size in pixels, as ClipMate 7 shows beside its view buttons
+        if (source is BitmapSource bitmap)
+        {
+            DimensionsText.Text = $"{bitmap.PixelWidth} × {bitmap.PixelHeight}";
+            DimensionsBorder.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DimensionsText.Text = null;
+            DimensionsBorder.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void SizeScrollImage()
@@ -100,7 +111,7 @@ public partial class ImageViewerControl
         ScrollView.Visibility = mode == ImageViewMode.Scroll ? Visibility.Visible : Visibility.Collapsed;
         StretchView.Visibility = mode == ImageViewMode.Stretch ? Visibility.Visible : Visibility.Collapsed;
 
-        // Exactly one item is checked; the handler ignores the changes made here
+        // The handler ignores the changes made here
         _isShowingMode = true;
         try
         {
@@ -114,20 +125,13 @@ public partial class ImageViewerControl
         }
     }
 
-    private void OnModeItemCheckedChanged(object sender, ItemClickEventArgs e)
+    private void OnModeItemChecked(object sender, RoutedEventArgs e)
     {
-        if (_isShowingMode || sender is not BarCheckItem item)
+        if (_isShowingMode)
             return;
 
-        // Clicking the checked item again leaves the mode as it is
-        if (item.IsChecked != true)
-        {
-            ShowMode();
-            return;
-        }
-
-        var mode = item == ScrollItem ? ImageViewMode.Scroll
-            : item == StretchItem ? ImageViewMode.Stretch
+        var mode = sender == ScrollItem ? ImageViewMode.Scroll
+            : sender == StretchItem ? ImageViewMode.Stretch
             : ImageViewMode.Scale;
 
         if (mode == Mode)

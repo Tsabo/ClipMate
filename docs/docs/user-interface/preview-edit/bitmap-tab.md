@@ -9,9 +9,9 @@ The Bitmap Tab displays bitmap image clips. These include screenshots, photos, a
 
 ## Viewing Options
 
-Choose how the image is shown with the buttons above it:
+Choose how the image is shown with the options above it. Point at one to see what it does.
 
-| Button | What it does |
+| Option | What it does |
 |------|-------------|
 | **Scale** | Fits the image in the space, keeping its proportions. Turn the mouse wheel to zoom in and out, drag to move around, and double-click to fit it again |
 | **Scroll** | Shows the image at actual size, one image pixel per screen pixel, with scroll bars when it doesn't fit |
@@ -21,7 +21,7 @@ Your choice is remembered, and the [Picture Tab](picture-tab.md) uses it too.
 
 ## Image Information
 
-The status bar shows the image's width × height in pixels.
+The box next to the options shows the image's width × height in pixels, as does the status bar.
 
 ## Tips
 

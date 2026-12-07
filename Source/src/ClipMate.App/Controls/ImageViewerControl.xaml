@@ -1,7 +1,6 @@
 <UserControl x:Class="ClipMate.App.Controls.ImageViewerControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:dxb="http://schemas.devexpress.com/winfx/2008/xaml/bars"
              xmlns:lmimgz="clr-namespace:LinkingMountains.ImageZoom;assembly=LinkingMountains.ImageZoom">
     <!-- An image in the Bitmap or Picture tab, shown scaled to fit (with wheel zoom), at actual size with scroll bars,
          or stretched to fill, as ClipMate 7's Bitmap tab offers -->
@@ -11,20 +10,35 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <dxb:ToolBarControl Grid.Row="0" AllowQuickCustomization="False" AllowCustomizationMenu="False">
-            <dxb:BarCheckItem x:Name="ScaleItem"
-                              Content="Scale"
-                              Hint="Fit the image in the space, keeping its proportions. The mouse wheel zooms."
-                              CheckedChanged="OnModeItemCheckedChanged" />
-            <dxb:BarCheckItem x:Name="ScrollItem"
-                              Content="Scroll"
-                              Hint="Show the image at actual size, with scroll bars when it doesn't fit"
-                              CheckedChanged="OnModeItemCheckedChanged" />
-            <dxb:BarCheckItem x:Name="StretchItem"
-                              Content="Stretch"
-                              Hint="Stretch the image to fill the space"
-                              CheckedChanged="OnModeItemCheckedChanged" />
-        </dxb:ToolBarControl>
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="4,3">
+            <RadioButton x:Name="ScaleItem"
+                         Content="Scale"
+                         Margin="0,0,12,0"
+                         VerticalAlignment="Center"
+                         ToolTip="Image is scaled to fit in the space allowed, keeping its 1:1 aspect ratio. Turn the mouse wheel to zoom and drag to move around; double-click to fit it again."
+                         Checked="OnModeItemChecked" />
+            <RadioButton x:Name="ScrollItem"
+                         Content="Scroll"
+                         Margin="0,0,12,0"
+                         VerticalAlignment="Center"
+                         ToolTip="Image is shown at actual size, with scroll bars."
+                         Checked="OnModeItemChecked" />
+            <RadioButton x:Name="StretchItem"
+                         Content="Stretch"
+                         Margin="0,0,12,0"
+                         VerticalAlignment="Center"
+                         ToolTip="Image is stretched to fill the space allowed. It may be smaller or larger than the original, and won't keep its 1:1 aspect ratio."
+                         Checked="OnModeItemChecked" />
+            <Border x:Name="DimensionsBorder"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}"
+                    Padding="4,0"
+                    VerticalAlignment="Center"
+                    Visibility="Collapsed"
+                    ToolTip="The image's size in pixels">
+                <TextBlock x:Name="DimensionsText" />
+            </Border>
+        </StackPanel>
 
         <lmimgz:ImageZoom x:Name="ScaleView" Grid.Row="1" />
 

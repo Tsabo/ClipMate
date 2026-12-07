@@ -30,9 +30,9 @@ public class ImageViewerControlTests
             await Assert.That(viewer.ScaleView.Visibility == Visibility.Visible).IsEqualTo(mode == ImageViewMode.Scale);
             await Assert.That(viewer.ScrollView.Visibility == Visibility.Visible).IsEqualTo(mode == ImageViewMode.Scroll);
             await Assert.That(viewer.StretchView.Visibility == Visibility.Visible).IsEqualTo(mode == ImageViewMode.Stretch);
-            await Assert.That(viewer.ScaleItem.IsChecked).IsEqualTo(mode == ImageViewMode.Scale);
-            await Assert.That(viewer.ScrollItem.IsChecked).IsEqualTo(mode == ImageViewMode.Scroll);
-            await Assert.That(viewer.StretchItem.IsChecked).IsEqualTo(mode == ImageViewMode.Stretch);
+            await Assert.That(viewer.ScaleItem.IsChecked == true).IsEqualTo(mode == ImageViewMode.Scale);
+            await Assert.That(viewer.ScrollItem.IsChecked == true).IsEqualTo(mode == ImageViewMode.Scroll);
+            await Assert.That(viewer.StretchItem.IsChecked == true).IsEqualTo(mode == ImageViewMode.Stretch);
         }
     }
 
@@ -55,7 +55,7 @@ public class ImageViewerControlTests
 
     [Test]
     [TestExecutor<STAThreadExecutor>]
-    public async Task ToolbarItem_Checked_SetsModeAndRaisesModeChanged()
+    public async Task RadioButton_Checked_SetsModeAndRaisesModeChanged()
     {
         // Arrange
         var viewer = new ImageViewerControl();
@@ -69,12 +69,12 @@ public class ImageViewerControlTests
         await Assert.That(viewer.Mode).IsEqualTo(ImageViewMode.Scroll);
         await Assert.That(raised).IsEqualTo(1);
         await Assert.That(viewer.ScrollView.Visibility).IsEqualTo(Visibility.Visible);
-        await Assert.That(viewer.ScaleItem.IsChecked).IsFalse();
+        await Assert.That(viewer.ScaleItem.IsChecked == true).IsFalse();
     }
 
     [Test]
     [TestExecutor<STAThreadExecutor>]
-    public async Task Source_Set_ShowsItInEveryView()
+    public async Task Source_Set_ShowsItInEveryViewWithItsSize()
     {
         // Arrange
         var viewer = new ImageViewerControl();
@@ -87,6 +87,8 @@ public class ImageViewerControlTests
         await Assert.That(viewer.ScaleView.Source).IsSameReferenceAs(bitmap);
         await Assert.That(viewer.ScrollImage.Source).IsSameReferenceAs(bitmap);
         await Assert.That(viewer.StretchView.Source).IsSameReferenceAs(bitmap);
+        await Assert.That(viewer.DimensionsText.Text).IsEqualTo("40 × 30");
+        await Assert.That(viewer.DimensionsBorder.Visibility).IsEqualTo(Visibility.Visible);
     }
 
     [Test]
