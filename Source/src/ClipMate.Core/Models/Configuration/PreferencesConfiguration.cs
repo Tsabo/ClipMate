@@ -415,6 +415,12 @@ public class PreferencesConfiguration
     /// </summary>
     public EditorViewType DefaultEditorView { get; set; } = EditorViewType.Text;
 
+    /// <summary>
+    /// Gets or sets how the Bitmap and Picture tabs show an image: scaled to fit, at actual size with scroll bars, or
+    /// stretched to fill. Chosen on those tabs (ClipMate 7's <c>BmpScroll</c>, default Scale).
+    /// </summary>
+    public ImageViewMode ImageViewMode { get; set; } = ImageViewMode.Scale;
+
     // ==================== QuickPaste Tab Settings ====================
 
     /// <summary>

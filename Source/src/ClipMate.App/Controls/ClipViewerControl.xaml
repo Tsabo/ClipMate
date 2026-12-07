@@ -8,7 +8,6 @@
              xmlns:dxb="http://schemas.devexpress.com/winfx/2008/xaml/bars"
              xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
              xmlns:wpfHex="clr-namespace:WpfHexaEditor;assembly=WpfHexaEditor"
-             xmlns:lmimgz="clr-namespace:LinkingMountains.ImageZoom;assembly=LinkingMountains.ImageZoom"
              xmlns:htmlRenderer="clr-namespace:TheArtOfDev.HtmlRenderer.WPF;assembly=HtmlRenderer.WPF"
              xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
              xmlns:dxre="http://schemas.devexpress.com/winfx/2008/xaml/richedit"
@@ -171,7 +170,7 @@
                 </DataTemplate>
             </dx:DXTabItem.HeaderTemplate>
             <Grid>
-                <lmimgz:ImageZoom x:Name="BitmapViewer" />
+                <controls:ImageViewerControl x:Name="BitmapViewer" ModeChanged="OnImageViewModeChanged" />
                 <TextBlock x:Name="NoBitmapMessage"
                            Text="No bitmap format available"
                            HorizontalAlignment="Center"
@@ -190,7 +189,7 @@
                 </DataTemplate>
             </dx:DXTabItem.HeaderTemplate>
             <Grid>
-                <lmimgz:ImageZoom x:Name="PictureViewer" />
+                <controls:ImageViewerControl x:Name="PictureViewer" ModeChanged="OnImageViewModeChanged" />
                 <TextBlock x:Name="NoPictureMessage"
                            Text="No picture format available"
                            HorizontalAlignment="Center"

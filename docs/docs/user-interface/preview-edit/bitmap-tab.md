@@ -9,17 +9,19 @@ The Bitmap Tab displays bitmap image clips. These include screenshots, photos, a
 
 ## Viewing Options
 
-The Bitmap Tab offers several viewing modes:
+Choose how the image is shown with the options above it. Point at one to see what it does.
 
-| Mode | Description |
+| Option | What it does |
 |------|-------------|
-| **Full Size** | Shows the image at 100% in a scrolling window |
-| **Fit** | Scales the image to fit the available space while maintaining aspect ratio |
-| **Stretch** | Stretches the image to fill all available space |
+| **Scale** | Fits the image in the space, keeping its proportions. Turn the mouse wheel to zoom in and out, drag to move around, and double-click to fit it again |
+| **Scroll** | Shows the image at actual size, one image pixel per screen pixel, with scroll bars when it doesn't fit |
+| **Stretch** | Stretches the image to fill the space, even if that changes its proportions |
+
+Your choice is remembered, and the [Picture Tab](picture-tab.md) uses it too.
 
 ## Image Information
 
-The tab displays the X,Y dimensions (width × height in pixels) of the image.
+The box next to the options shows the image's width × height in pixels, as does the status bar.
 
 ## Tips
 

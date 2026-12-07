@@ -28,7 +28,7 @@ These are better represented as Bitmap data.
 
 ## Viewing
 
-The Picture Tab displays the metafile at its natural size within the available space. Unlike bitmaps, vector images can be scaled without losing quality.
+Like the [Bitmap Tab](bitmap-tab.md#viewing-options), the Picture Tab has **Scale**, **Scroll** and **Stretch** options above the image, with its size in pixels. The two tabs share your choice.
 
 ## See Also
 
