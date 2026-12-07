@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace ClipMate.App;
 
@@ -61,12 +62,20 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         Activated += ClassicWindow_Activated;
         Loaded += ClassicWindow_Loaded;
         KeyDown += (_, e) => ClipDeleteKey.Handle(e, _viewModel.MainMenu.DeleteSelectedCommand);
+        KeyDown += ClassicWindow_KeyDown;
 
         // Always On Top / Normal / Auto-Hide; Classic from the hotkey keeps its own, as it keeps its own position
         ArgumentNullException.ThrowIfNull(visibilityFactory);
         _viewModel.WindowVisibility = isHotkeyTriggered
             ? visibilityFactory.Create(this, p => p.ClassicHotkeyVisibility, "ClipMate Classic")
             : visibilityFactory.Create(this, p => p.ClassicVisibility, "ClipMate Classic");
+    }
+
+    private void ClassicWindow_KeyDown(object sender, KeyEventArgs e)
+    {
+        // Esc closes Classic, saving its position, as the close button does
+        if (WindowEscapeKey.Handle(e, Close))
+            _logger?.LogDebug("ClassicWindow closed with Esc");
     }
 
     private void ClassicWindow_Loaded(object sender, RoutedEventArgs e)

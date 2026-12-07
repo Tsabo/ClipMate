@@ -45,6 +45,8 @@ You can choose between two Explorer layouts in the Options dialog (General tab):
 
 - **QuickPaste Toolbar**: Located at the bottom, showing the current QuickPaste target application.
 
+- **Hide with Esc**: Press **Esc** to put Explorer away, as closing it does. ClipMate keeps running in the system tray. Esc first cancels whatever it's in the middle of, such as a shortcut search or a find box in the editor.
+
 ## Accessing ClipMate Explorer
 
 If you're in Classic:

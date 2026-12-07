@@ -81,6 +81,7 @@ public partial class ExplorerWindow : IWindow,
         Closing += ExplorerWindow_Closing;
         PreviewKeyDown += ExplorerWindow_PreviewKeyDown;
         KeyDown += (_, e) => ClipDeleteKey.Handle(e, _viewModel.MainMenu.DeleteSelectedCommand);
+        KeyDown += ExplorerWindow_KeyDown;
         Activated += ExplorerWindow_Activated;
 
         // Subscribe to events
@@ -149,6 +150,13 @@ public partial class ExplorerWindow : IWindow,
 
         ShowTextTools();
         e.Handled = true;
+    }
+
+    private void ExplorerWindow_KeyDown(object sender, KeyEventArgs e)
+    {
+        // Esc puts Explorer in the tray, as closing it does
+        if (WindowEscapeKey.Handle(e, Hide))
+            _logger?.LogDebug("ExplorerWindow hidden with Esc");
     }
 
     private void ExplorerWindow_Activated(object? sender, EventArgs e)
