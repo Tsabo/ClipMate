@@ -53,7 +53,10 @@ public static class ClipDeleteKey
         return false;
     }
 
-    private static DependencyObject? GetParent(DependencyObject element) =>
+    /// <summary>
+    /// The element's parent in the visual tree, or in the logical tree where it has no visual parent.
+    /// </summary>
+    internal static DependencyObject? GetParent(DependencyObject element) =>
         element is Visual or System.Windows.Media.Media3D.Visual3D
             ? VisualTreeHelper.GetParent(element) ?? LogicalTreeHelper.GetParent(element)
             : LogicalTreeHelper.GetParent(element);
