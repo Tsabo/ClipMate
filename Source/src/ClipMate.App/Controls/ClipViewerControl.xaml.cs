@@ -785,6 +785,23 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     }
 
     /// <summary>
+    /// Saves the Scale / Scroll / Stretch choice made on the Bitmap or Picture tab, and shows the other tab the same way.
+    /// </summary>
+    private void OnImageViewModeChanged(object? sender, EventArgs e)
+    {
+        if (sender is not ImageViewerControl viewer)
+            return;
+
+        var mode = viewer.Mode;
+        BitmapViewer.Mode = mode;
+        PictureViewer.Mode = mode;
+
+        _configurationService.Configuration.Preferences.ImageViewMode = mode;
+        _ = _configurationService.SaveAsync();
+        _logger.LogInformation("[ClipViewer] Image view mode set to {Mode}", mode);
+    }
+
+    /// <summary>
     /// Handler for HTML viewer option checkbox changes
     /// </summary>
     private void OnHtmlOptionChanged(object sender, ItemClickEventArgs e)
@@ -901,6 +918,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             try
             {
                 var bitmap = BytesToBitmapImage(blobData.Data);
+                BitmapViewer.Mode = _configurationService.Configuration.Preferences.ImageViewMode;
                 BitmapViewer.Source = bitmap;
                 BitmapViewer.Visibility = Visibility.Visible;
                 NoBitmapMessage.Visibility = Visibility.Collapsed;
@@ -964,8 +982,8 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
                 _logger.LogDebug("[LoadPicture] BitmapImage created successfully: {Width}x{Height}",
                     bitmap.PixelWidth, bitmap.PixelHeight);
 
+                PictureViewer.Mode = _configurationService.Configuration.Preferences.ImageViewMode;
                 PictureViewer.Source = bitmap;
-                PictureViewer.ZoomRatio = 1;
                 PictureViewer.Visibility = Visibility.Visible;
                 NoPictureMessage.Visibility = Visibility.Collapsed;
                 PictureTab.Visibility = Visibility.Visible;
