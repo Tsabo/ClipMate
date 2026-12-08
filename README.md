@@ -14,7 +14,7 @@ A modern recreation of the classic ClipMate clipboard manager built with .NET 10
 
 ![ClipMate Explorer Window](Resources/Images/explorer-window.png)
 
-> 🧪 **Beta Software** - ClipMate does nearly everything the original ClipMate 7 does and is in beta testing. You may still find bugs, and a few smaller ClipMate 7 features are still to come (see [Status](#status)). Please [report any issues](https://github.com/Tsabo/ClipMate/issues) you find!
+> 🧪 **Beta Software** - ClipMate does nearly everything the original ClipMate 7 does and is in beta testing. You may still find bugs (see [Status](#status)). Please [report any issues](https://github.com/Tsabo/ClipMate/issues) you find!
 
 ## Install via WinGet
 
@@ -103,4 +103,4 @@ Development in any way. All trademarks and copyrights for the original ClipMate�
 **Built with .NET 10, WPF, and DevExpress**  
 *A modern recreation of the classic ClipMate clipboard manager*
 
-Status: **Beta** | Version: v1.3.0-beta | Last Updated: December 6, 2026
+Status: **Beta** | Version: v1.4.0-beta | Last Updated: December 7, 2026
