@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0-beta] - 2026-12-07
+
 ### Added
-- **Fonts Options** - A new **Fonts** tab in Options sets the ClipList font and the font of every other control, as ClipMate 7's Font/Language page did. **Tools** > **Language** opens it. The controls font and size reach menus, toolbars and status bars too (after a restart), so the text size of the whole interface can now be changed (#28).
+- **Fonts Options** - A new **Fonts** tab in Options sets the ClipList font and the font of every other control, as ClipMate 7's Font/Language page did. **Tools** > **Language** opens it. The controls font and size reach menus, toolbars and status bars too (after a restart), so the text size of the whole interface can now be changed. ([#28](https://github.com/Tsabo/ClipMate/issues/28)) Thanks @martoiu
+- **Esc Puts ClipMate Away** - As in ClipMate 7, pressing Esc in ClipMate Explorer hides it to the system tray, as its close button does, and pressing Esc in ClipMate Classic closes it. Wherever Esc already does something, it still does that first: leaving shortcut mode in the ClipList, canceling an edit, or closing a dropdown or the clip editor's find box. ([#75](https://github.com/Tsabo/ClipMate/issues/75)) Thanks @roaminghawk
+- **Scale, Scroll and Stretch on the Image Tabs** - The Bitmap and Picture tabs offer ClipMate 7's three ways to show a picture. **Scale** fits it in the space and keeps its proportions, and the mouse wheel still zooms. **Scroll** shows it at actual size with scroll bars. **Stretch** fills the space. Each option has a tooltip, and the tabs now show the picture's size in pixels. ClipMate remembers the choice, and it applies to both tabs. ([#75](https://github.com/Tsabo/ClipMate/issues/75)) Thanks @roaminghawk
 - **Select Formatting String** - **Edit** > **QuickPaste** > **Select Formatting String**, and the same item on the ClipList's right-click menu, now list your QuickPaste formatting strings with a check beside the one in use. Pick one to use it for the next QuickPaste, as the QuickPaste toolbar's dropdown does. The toolbar shows the choice, and now also picks up changes to the formatting strings in Options without a restart.
 - **Check Spelling** - **Edit** > **Check Spelling** (F7) and the new **Check Spelling** button on the text editor's toolbar check the clip being edited, as in ClipMate 7. Each misspelling is highlighted in the editor, with suggestions, and you can **Change**, **Change All**, **Ignore**, **Ignore All** or **Add to Dictionary**. Repeated words are offered for deletion. ClipMate uses the spell checker built into Windows, so it checks in your Windows language and shares Windows' custom dictionary; other languages can be added in Windows Settings. Changes can be undone in the editor.
 - **Set Database Offline Daily** - On the Databases options page, **Set Database Offline Daily At** now works, as in ClipMate 7. Once a day, at the time you choose (12:01 AM to start with), ClipMate closes its databases so backup, antivirus and defrag programs can read the files. ClipMate opens them again the next time it uses them, such as when you copy something, and scheduled maintenance leaves them closed until you are back at the computer.
@@ -18,9 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - **Unicode To Ansi** - The **Edit** menu item is gone. It never did anything, and ClipMate doesn't need it: ClipMate 7 kept text as ANSI, so it needed a way to rebuild that text from Unicode with the right code page. ClipMate keeps text as Unicode, and Windows converts it for older programs that ask for ANSI text.
 
+### Changed
+- **Dark Theme** - The dark theme is darker and easier on the eyes, and matches the clip editor's dark theme. The ClipList background is now near black instead of mid gray. Collections that take no new clips (Safe, Overflow, Samples, Trashcan and Search Results) are shown in a soft red you can read on the dark background, and so are the encryption password warning and the warning shown when a database can't be shared with your Devices. ([#75](https://github.com/Tsabo/ClipMate/issues/75)) Thanks @roaminghawk
+
 ### Fixed
 - **Options Number Boxes** - Changes to number settings in Options (font sizes, margins, delays, backup days and others) are saved again; they were shown but never saved. The same goes for the number boxes in the Add Device, Collection Properties and backup dialogs.
-- **Print on the Tray Menu** - **Print...** on the tray icon's menu now prints the selected clips, as the toolbar, **File** menu and Ctrl+P do. It was still greyed out with a "not yet implemented" note.
+- **Print on the Tray Menu** - **Print...** on the tray icon's menu now prints the selected clips, as the toolbar, **File** menu and Ctrl+P do. It was still grayed out with a "not yet implemented" note.
 
 ## [1.3.0-beta] - 2026-12-05
 
