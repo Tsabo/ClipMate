@@ -4,7 +4,6 @@ using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.DependencyInjection;
 using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 
@@ -66,11 +65,11 @@ public partial class CollectionPropertiesViewModel : ObservableObject
     [ObservableProperty]
     private string _title = string.Empty;
 
-    public CollectionPropertiesViewModel(Collection collection, IConfigurationService configurationService, IServiceProvider? serviceProvider = null, string? databaseKey = null)
+    public CollectionPropertiesViewModel(Collection collection, IConfigurationService configurationService, ICollectionService? collectionService = null, string? databaseKey = null)
     {
         _collection = collection;
         _configurationService = configurationService;
-        _collectionService = serviceProvider?.GetService<ICollectionService>();
+        _collectionService = collectionService;
         _databaseKey = databaseKey;
 
         LoadFromModel();
@@ -124,47 +123,51 @@ public partial class CollectionPropertiesViewModel : ObservableObject
             CollectionType = UiCollectionType.Virtual;
         else if (_collection.IsFolder)
             CollectionType = UiCollectionType.Folder;
-        else if (_collection.Title.Contains("Trash", StringComparison.OrdinalIgnoreCase))
+        else if (_collection.Role == CollectionRole.Trashcan)
             CollectionType = UiCollectionType.Trashcan;
         else
             CollectionType = UiCollectionType.Normal;
 
-        // Determine purging rule
-        if (_collection.RetentionLimit == 0)
+        // Determine purging rule: an age limit (MaxAgeDays) or an item limit (RetentionLimit), else never
+        if (_collection.MaxAgeDays > 0)
+        {
+            SelectedPurgingRule = PurgingRule.ByAge;
+            PurgingValue = _collection.MaxAgeDays;
+        }
+        else if (_collection.RetentionLimit > 0)
+        {
+            SelectedPurgingRule = PurgingRule.ByNumberOfItems;
+            PurgingValue = _collection.RetentionLimit;
+        }
+        else
         {
             SelectedPurgingRule = PurgingRule.Never;
             PurgingValue = 200; // Default value
         }
-        else
-        {
-            // For now, we'll assume ByNumberOfItems
-            // In ClipMate 7.5, there might be additional fields to distinguish between ByAge and ByNumberOfItems
-            SelectedPurgingRule = PurgingRule.ByNumberOfItems;
-            PurgingValue = _collection.RetentionLimit;
-        }
 
-        // Load item count from the actual database
-        ItemCount = LoadItemCountAsync().GetAwaiter().GetResult();
+        // Cached count until LoadItemCountAsync reads the real one
+        ItemCount = _collection.LastKnownCount ?? 0;
 
         // Load database info from configuration
         DatabaseInfo = LoadDatabaseInfo();
     }
 
     /// <summary>
-    /// Loads the actual item count from the database for this collection.
+    /// Loads the actual item count from the database for this collection. Call before showing the dialog.
+    /// Virtual collections have no clips of their own, so they keep the cached count.
     /// </summary>
-    private async Task<int> LoadItemCountAsync()
+    public async Task LoadItemCountAsync()
     {
-        if (_collectionService == null || string.IsNullOrEmpty(_databaseKey))
-            return _collection.LastKnownCount ?? 0;
+        if (_collectionService == null || string.IsNullOrEmpty(_databaseKey) || _collection.IsVirtual)
+            return;
 
         try
         {
-            return await _collectionService.GetCollectionItemCountAsync(_collection.Id, _databaseKey);
+            ItemCount = await _collectionService.GetCollectionItemCountAsync(_collection.Id, _databaseKey);
         }
         catch
         {
-            return _collection.LastKnownCount ?? 0;
+            // Keep the cached count
         }
     }
 
@@ -174,20 +177,20 @@ public partial class CollectionPropertiesViewModel : ObservableObject
     private string LoadDatabaseInfo()
     {
         if (string.IsNullOrEmpty(_databaseKey))
-            return "Database: [Unknown]";
+            return "[Unknown]";
 
         try
         {
             var config = _configurationService.Configuration;
             if (config.Databases.TryGetValue(_databaseKey, out var dbConfig))
-                return $"Database: DBName: [{dbConfig.Name}], Version: [4.34 Build 2], User: [0]";
+                return $"[{dbConfig.Name}]  {dbConfig.FilePath}";
         }
         catch
         {
             // Ignore errors
         }
 
-        return "Database: [Unknown]";
+        return "[Unknown]";
     }
 
     /// <summary>
@@ -223,10 +226,9 @@ public partial class CollectionPropertiesViewModel : ObservableObject
             _collection.Sql = null;
         }
 
-        // Set retention limit based on purging rule
-        _collection.RetentionLimit = SelectedPurgingRule == PurgingRule.Never
-            ? 0
-            : PurgingValue;
+        // Purging rule: only one limit applies at a time
+        _collection.RetentionLimit = SelectedPurgingRule == PurgingRule.ByNumberOfItems ? PurgingValue : 0;
+        _collection.MaxAgeDays = SelectedPurgingRule == PurgingRule.ByAge ? PurgingValue : 0;
 
         _collection.LastUpdateTime = DateTime.UtcNow;
     }

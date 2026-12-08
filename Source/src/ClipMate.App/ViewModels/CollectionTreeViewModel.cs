@@ -92,6 +92,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
                 return;
 
             RenameRemoteDatabaseCommand.NotifyCanExecuteChanged();
+            ShowPropertiesCommand.NotifyCanExecuteChanged();
             OnSelectedNodeChanged(value);
         }
     }
@@ -631,14 +632,12 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
     }
 
     /// <summary>
-    /// Shows properties dialog for the selected collection or folder.
+    /// Shows the properties dialog for the selected database, collection or virtual collection.
+    /// Used by both the tree's context menu and the main menu's Properties item.
     /// </summary>
-    [RelayCommand]
-    private async Task ShowPropertiesAsync()
+    [RelayCommand(CanExecute = nameof(CanShowProperties))]
+    public async Task ShowPropertiesAsync()
     {
-        if (SelectedNode == null)
-            return;
-
         switch (SelectedNode)
         {
             case DatabaseTreeNode databaseNode:
@@ -646,59 +645,56 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
                 break;
 
             case CollectionTreeNode collectionNode:
-                await ShowCollectionPropertiesAsync(collectionNode.Collection.Id);
-
+                await ShowCollectionPropertiesAsync(collectionNode.Collection.Id, collectionNode);
                 break;
 
             case VirtualCollectionTreeNode virtualNode:
-                await ShowCollectionPropertiesAsync(virtualNode.VirtualCollection.Id);
-
-                break;
-
-            // Folders don't have properties yet, but could be added in the future
-            case FolderTreeNode folderNode:
-                _logger.LogInformation("Folder properties not yet implemented for: {FolderName}", folderNode.Name);
-
+                await ShowCollectionPropertiesAsync(virtualNode.VirtualCollection.Id, virtualNode);
                 break;
         }
     }
 
     /// <summary>
+    /// Whether the selected node has a properties dialog (local databases, collections and virtual collections).
+    /// </summary>
+    public bool CanShowProperties() => SelectedNode is DatabaseTreeNode or CollectionTreeNode or VirtualCollectionTreeNode;
+
+    /// <summary>
     /// Shows the collection properties dialog.
     /// </summary>
-    private async Task ShowCollectionPropertiesAsync(Guid collectionId)
+    private async Task ShowCollectionPropertiesAsync(Guid collectionId, TreeNodeBase node)
     {
-        var collection = await _collectionService.GetByIdAsync(collectionId);
-        if (collection == null)
+        try
         {
-            _logger.LogWarning("Collection not found: {CollectionId}", collectionId);
+            var collection = await _collectionService.GetByIdAsync(collectionId);
+            if (collection == null)
+            {
+                _logger.LogWarning("Collection not found: {CollectionId}", collectionId);
+                return;
+            }
 
-            return;
-        }
+            var databaseKey = GetDatabaseKeyForNode(node) ?? _collectionService.GetActiveDatabaseKey();
 
-        // Get the active database key
-        var activeDatabaseKey = _collectionService.GetActiveDatabaseKey();
+            var viewModel = new CollectionPropertiesViewModel(collection, _configurationService, _collectionService, databaseKey);
+            await viewModel.LoadItemCountAsync();
 
-        var viewModel = new CollectionPropertiesViewModel(
-            collection,
-            _configurationService,
-            null!,
-            activeDatabaseKey);
+            var window = new CollectionPropertiesDialog(viewModel, _configurationService)
+            {
+                Owner = Application.Current.GetDialogOwner(),
+            };
 
-        var window = new CollectionPropertiesDialog(viewModel, _configurationService)
-        {
-            Owner = Application.Current.GetDialogOwner(),
-        };
+            if (window.ShowDialog() != true)
+                return;
 
-        if (window.ShowDialog() == true)
-        {
-            // Sync SQL editor text to ViewModel before saving
-            window.SyncSqlEditorToViewModel();
             viewModel.SaveToModel();
 
-            // Save changes to database
             await _collectionService.UpdateAsync(collection);
             await LoadAsync(); // Reload tree to reflect changes
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to show collection properties for {CollectionId}", collectionId);
+            _messenger.Send(new StatusUpdateEvent($"Failed to show collection properties: {ex.Message}", true));
         }
     }
 
