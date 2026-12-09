@@ -28,7 +28,7 @@ These are better represented as Bitmap data.
 
 ## Viewing
 
-Like the [Bitmap Tab](bitmap-tab.md#viewing-options), the Picture Tab has **Scale**, **Scroll** and **Stretch** options above the image, with its size in pixels. The two tabs share your choice.
+Like the [Bitmap Tab](bitmap-tab.md#viewing-options), the Picture Tab has **Scale**, **Scroll** and **Stretch** options above the image, with its size in pixels. The two tabs share your choice. It also has the Bitmap Tab's [Tack](bitmap-tab.md#tack) button and right-click menu.
 
 ## See Also
 
