@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media.Imaging;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
@@ -25,6 +26,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ThrottleDebounce;
 using Application = System.Windows.Application;
+using Binding = System.Windows.Data.Binding;
 using Clipboard = System.Windows.Clipboard;
 using MessageBox = System.Windows.MessageBox;
 using PrintPreviewDialog = ClipMate.App.Views.Dialogs.PrintPreviewDialog;
@@ -61,6 +63,11 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         // Initialize toolbar ViewModel
         _toolbarViewModel = serviceProvider.GetRequiredService<ClipViewerToolbarViewModel>();
         TextEditorToolbar.DataContext = _toolbarViewModel;
+
+        // The Bitmap and Picture tabs' Tack is the Text tab's, as in ClipMate 7, where they share one action
+        var tackBinding = new Binding(nameof(ClipViewerToolbarViewModel.IsTacked)) { Source = _toolbarViewModel, Mode = BindingMode.TwoWay };
+        BitmapViewer.SetBinding(ImageViewerControl.IsTackedProperty, tackBinding);
+        PictureViewer.SetBinding(ImageViewerControl.IsTackedProperty, tackBinding);
 
         // Wire up toolbar command handlers
         WireToolbarCommands();

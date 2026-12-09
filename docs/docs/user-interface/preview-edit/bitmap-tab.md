@@ -17,7 +17,11 @@ Choose how the image is shown with the options above it. Point at one to see wha
 | **Scroll** | Shows the image at actual size, one image pixel per screen pixel, with scroll bars when it doesn't fit |
 | **Stretch** | Stretches the image to fill the space, even if that changes its proportions |
 
-Your choice is remembered, and the [Picture Tab](picture-tab.md) uses it too.
+Your choice is remembered, and the [Picture Tab](picture-tab.md) uses it too. You can also pick an option from the image's right-click menu.
+
+## Tack
+
+The **Tack** button (📌) before the options keeps the viewer on this clip. While it's pressed, the Preview/Edit window stays on this image when you select another clip or copy something new. Press it again to go back to following the selected clip. It's the same Tack as on the [Text Tab](text-tab.md), so tacking on one tab tacks them all. **Tack To Clip** on the right-click menu does the same.
 
 ## Image Information
 

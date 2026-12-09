@@ -1,16 +1,37 @@
 <UserControl x:Class="ClipMate.App.Controls.ImageViewerControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:lmimgz="clr-namespace:LinkingMountains.ImageZoom;assembly=LinkingMountains.ImageZoom">
+             xmlns:lmimgz="clr-namespace:LinkingMountains.ImageZoom;assembly=LinkingMountains.ImageZoom"
+             xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf">
     <!-- An image in the Bitmap or Picture tab, shown scaled to fit (with wheel zoom), at actual size with scroll bars,
-         or stretched to fill, as ClipMate 7's Bitmap tab offers -->
+         or stretched to fill, as ClipMate 7's Bitmap tab offers. Its toolbar and right-click menu start with the Tack,
+         as ClipMate 7's do -->
     <Grid>
+        <Grid.ContextMenu>
+            <ContextMenu x:Name="ViewMenu" Opened="OnViewMenuOpened">
+                <MenuItem x:Name="TackMenuItem" Header="_Tack To Clip" IsCheckable="True" Click="OnTackMenuItemClick" />
+                <Separator />
+                <MenuItem x:Name="ScaleMenuItem" Header="S_cale" IsCheckable="True" Click="OnModeMenuItemClick" />
+                <MenuItem x:Name="ScrollMenuItem" Header="_Scroll" IsCheckable="True" Click="OnModeMenuItemClick" />
+                <MenuItem x:Name="StretchMenuItem" Header="S_tretch" IsCheckable="True" Click="OnModeMenuItemClick" />
+            </ContextMenu>
+        </Grid.ContextMenu>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="4,3">
+            <ToggleButton x:Name="TackItem"
+                          Padding="3,1"
+                          Margin="0,0,8,0"
+                          VerticalAlignment="Center"
+                          ToolTip="Tack Viewer: Pin to current clip, preventing automatic switching to clipboard contents"
+                          Checked="OnTackItemToggled"
+                          Unchecked="OnTackItemToggled">
+                <emoji:TextBlock Text="📌" />
+            </ToggleButton>
+            <Separator Margin="0,0,8,0" Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" />
             <RadioButton x:Name="ScaleItem"
                          Content="Scale"
                          Margin="0,0,12,0"
