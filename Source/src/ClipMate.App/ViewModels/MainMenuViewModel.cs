@@ -127,6 +127,7 @@ public partial class MainMenuViewModel : ObservableObject,
 
                 AddCollectionCommand.NotifyCanExecuteChanged();
                 DeleteCollectionCommand.NotifyCanExecuteChanged();
+                ShowPropertiesCommand.NotifyCanExecuteChanged();
             };
         }
 
@@ -356,8 +357,10 @@ public partial class MainMenuViewModel : ObservableObject,
     [RelayCommand]
     private void ForgetEncryptionKey() => _messenger.Send(new ForgetEncryptionKeyRequestedEvent());
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanShowProperties))]
     private void ShowProperties() => _messenger.Send(new ShowCollectionPropertiesRequestedEvent());
+
+    private bool CanShowProperties() => _collectionTreeViewModel?.CanShowProperties() ?? true;
 
     [RelayCommand(CanExecute = nameof(CanAddCollection))]
     private void AddCollection() => _messenger.Send(new AddCollectionRequestedEvent());

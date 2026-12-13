@@ -9,7 +9,6 @@ using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Application = System.Windows.Application;
 
 namespace ClipMate.App.Services;
 
@@ -640,56 +639,25 @@ public class CollectionOperationsCoordinator :
     }
 
     /// <summary>
-    /// Handles the request to show the collection properties dialog for the selected collection.
+    /// Handles the main menu's Properties item by showing the same dialog as the tree's context menu.
     /// </summary>
     public async void Receive(ShowCollectionPropertiesRequestedEvent message)
     {
-        var selectedNode = _collectionTreeViewModel.SelectedNode;
-
-        if (selectedNode is not CollectionTreeNode collectionNode)
+        var tree = _collectionTreeViewModel;
+        if (!tree.CanShowProperties())
         {
-            _logger.LogDebug("ShowCollectionProperties: No collection selected");
+            SendStatus("Select a database or collection to see its properties");
             return;
         }
 
         try
         {
-            var collection = await _collectionService.GetByIdAsync(collectionNode.Collection.Id);
-            if (collection == null)
-            {
-                _logger.LogWarning("Collection not found: {CollectionId}", collectionNode.Collection.Id);
-                return;
-            }
-
-            // Get the active database key
-            var activeDatabaseKey = _collectionService.GetActiveDatabaseKey();
-
-            var viewModel = new CollectionPropertiesViewModel(
-                collection,
-                _configurationService,
-                null!,
-                activeDatabaseKey);
-
-            var window = new CollectionPropertiesDialog(viewModel, _configurationService)
-            {
-                Owner = Application.Current.GetDialogOwner(),
-            };
-
-            if (window.ShowDialog() != true)
-                return;
-
-            // Sync SQL editor text to ViewModel before saving
-            window.SyncSqlEditorToViewModel();
-            viewModel.SaveToModel();
-
-            // Save changes to database
-            await _collectionService.UpdateAsync(collection);
-            await _collectionTreeViewModel.LoadAsync(); // Reload tree to reflect changes
+            await tree.ShowPropertiesAsync();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to show collection properties for {CollectionId}", collectionNode.Collection.Id);
-            SendStatus($"Failed to show collection properties: {ex.Message}", true);
+            _logger.LogError(ex, "Failed to show properties");
+            SendStatus($"Failed to show properties: {ex.Message}", true);
         }
     }
 
