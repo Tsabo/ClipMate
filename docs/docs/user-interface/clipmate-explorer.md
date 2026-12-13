@@ -56,6 +56,8 @@ If you're in Classic:
 
 If Explorer is already loaded but hidden, it appears instantly. Otherwise, there's a slight delay while the window loads. You can opt to pre-load Explorer at startup in the General tab of the Options dialog.
 
+Explorer opens where you left it, at the same size, and maximized if it was. If that place was on a monitor that is no longer connected, it opens in the middle of the screen instead.
+
 ## Toolbar
 
 The Explorer toolbar provides quick access to common operations. You can customize which buttons appear by right-clicking on the toolbar and selecting **Customize**.
