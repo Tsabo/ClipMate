@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0-beta] - 2026-12-13
+
 ### Added
-- **Automatic Database Compacting** - During idle maintenance, ClipMate now compacts a database when at least a quarter of its file, and at least 10 MB, is space left over from deleted clips, so the file shrinks without running **Simple Repair** yourself. A database is compacted at most once a week, and **Simple Repair** and **Comprehensive Repair** count too. Idle maintenance also keeps each database's search statistics up to date and stops its write-ahead log file from growing. ([#](https://github.com/Tsabo/ClipMate/issues/3#issuecomment-7667936321)) Thanks @jo99jo
+- **Automatic Database Compacting** - During idle maintenance, ClipMate now compacts a database when at least a quarter of its file, and at least 10 MB, is space left over from deleted clips, so the file shrinks without running **Simple Repair** yourself. A database is compacted at most once a week, and **Simple Repair** and **Comprehensive Repair** count too. Idle maintenance also keeps each database's search statistics up to date and stops its write-ahead log file from growing. ([#3](https://github.com/Tsabo/ClipMate/issues/3#issuecomment-7667936321)) Thanks @jo99jo
 
 ### Changed
-- **Faster Startup Check** - The corruption check ClipMate runs on every database at startup is now SQLite's quick check, which skips cross-checking the indexes, so starting ClipMate with a large database takes less time. ([#](https://github.com/Tsabo/ClipMate/issues/3#issuecomment-7667936321)) Thanks @jo99jo
+- **Faster Startup Check** - The corruption check ClipMate runs on every database at startup is now SQLite's quick check, which skips cross-checking the indexes, so starting ClipMate with a large database takes less time. ([#3](https://github.com/Tsabo/ClipMate/issues/3#issuecomment-7667936321)) Thanks @jo99jo
 - **Clip Editor Update** - The clip editor is updated from Monaco 0.52.0 to 0.58.0. It now loads from a private address inside ClipMate instead of straight from its files, which lets it do work such as finding errors in JSON in the background, so typing stays smooth. It also includes a newer DOMPurify, which fixes two cross-site scripting issues (CVE-2025-15599, CVE-2026-0540).
 - **Library Updates** - The libraries ClipMate is built on are updated to their latest versions, including the SQLite engine that stores your databases, which fixes a high severity vulnerability in it (GHSA-2m69-gcr7-jv3q).
 
