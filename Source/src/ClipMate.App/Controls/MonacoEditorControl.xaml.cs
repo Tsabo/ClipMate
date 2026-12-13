@@ -20,6 +20,12 @@ public partial class MonacoEditorControl
 {
     private const int _maxTextLength = 10_000_000; // 10MB limit. Windows clipboard ~2GB max but Monaco performs well to 10MB
 
+    /// <summary>
+    /// Virtual host the Monaco assets folder is served from. The .example top-level domain is reserved, so it never
+    /// resolves to a real site.
+    /// </summary>
+    private const string _monacoHostName = "clipmate-monaco.example";
+
     public static readonly DependencyProperty EnableDebugProperty =
         DependencyProperty.Register(
             nameof(EnableDebug),
@@ -29,6 +35,8 @@ public partial class MonacoEditorControl
 
     private readonly ILogger<MonacoEditorControl> _logger;
     private TaskCompletionSource<bool>? _initializationTcs;
+    private TaskCompletionSource<bool>? _monacoReadyTcs;
+    private bool _webViewConfigured;
 #pragma warning disable CS0649 // Field is assigned via conditional access in message handlers
     private TaskCompletionSource<string>? _pendingCommandResult;
 #pragma warning restore CS0649
@@ -77,11 +85,9 @@ public partial class MonacoEditorControl
 
             _logger.LogDebug("Monaco WebView2 initialized with shared environment");
 
-            // Load Monaco Editor HTML - this triggers NavigationCompleted
             var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            var htmlPath = Path.Combine(baseDir, "Assets", "monaco", "index.html");
-
-            _logger.LogDebug("Loading Monaco Editor from: {HtmlPath}", htmlPath);
+            var monacoFolder = Path.Combine(baseDir, "Assets", "monaco");
+            var htmlPath = Path.Combine(monacoFolder, "index.html");
 
             if (!File.Exists(htmlPath))
             {
@@ -89,7 +95,19 @@ public partial class MonacoEditorControl
                 return;
             }
 
-            EditorWebView.Source = new Uri(htmlPath);
+            // Map the folder to a virtual host and subscribe to messages once, before the page can post monacoReady.
+            // Serving over https lets Monaco start its web workers, which a file:// page cannot.
+            if (!_webViewConfigured)
+            {
+                EditorWebView.CoreWebView2.SetVirtualHostNameToFolderMapping(_monacoHostName, monacoFolder, CoreWebView2HostResourceAccessKind.Allow);
+                EditorWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+                _webViewConfigured = true;
+            }
+
+            // Load Monaco Editor HTML - this triggers NavigationCompleted
+            _monacoReadyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _logger.LogDebug("Loading Monaco Editor from: {HtmlPath}", htmlPath);
+            EditorWebView.Source = new Uri($"https://{_monacoHostName}/index.html");
             _logger.LogDebug("Monaco source set, waiting for NavigationCompleted");
         }
         catch (Exception ex)
@@ -153,9 +171,14 @@ public partial class MonacoEditorControl
             // Create TaskCompletionSource to track initialization
             _initializationTcs = new TaskCompletionSource<bool>();
 
-            // Register WebMessageReceived handler
-            _logger.LogDebug("[{ControlName}] Registering WebMessageReceived handler", Name ?? "Monaco");
-            EditorWebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+            // The editor's modules load asynchronously, so the monaco global may not exist yet when navigation completes
+            var readyTask = _monacoReadyTcs?.Task ?? Task.FromResult(false);
+            var readyTimeoutTask = Task.Delay(15000);
+            if (await Task.WhenAny(readyTask, readyTimeoutTask) == readyTimeoutTask)
+                throw new TimeoutException("Monaco editor modules did not load within 15 seconds");
+
+            if (!await readyTask)
+                throw new InvalidOperationException("Monaco editor modules failed to load");
 
             // Enable debug mode if requested
             _logger.LogDebug("[{ControlName}] EnableDebug property value: {EnableDebug}", Name ?? "Monaco", EnableDebug);
@@ -259,6 +282,22 @@ public partial class MonacoEditorControl
 
             switch (messageType)
             {
+                case "monacoReady":
+                    var ready = message.RootElement.TryGetProperty("success", out var readyElement) && readyElement.GetBoolean();
+                    if (ready)
+                        _logger.LogDebug("[{ControlName}] Monaco editor modules loaded", Name ?? "Monaco");
+                    else
+                    {
+                        var loadError = message.RootElement.TryGetProperty("error", out var loadErrorElement)
+                            ? loadErrorElement.GetString()
+                            : null;
+
+                        _logger.LogError("[{ControlName}] Monaco editor modules failed to load: {Error}", Name ?? "Monaco", loadError);
+                    }
+
+                    _monacoReadyTcs?.TrySetResult(ready);
+                    break;
+
                 case "initialized":
                     var success = message.RootElement.TryGetProperty("success", out var successElement) && successElement.GetBoolean();
                     if (!success && message.RootElement.TryGetProperty("error", out var errorElement))

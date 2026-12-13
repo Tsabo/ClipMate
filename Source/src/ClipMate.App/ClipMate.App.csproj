@@ -21,7 +21,8 @@
   </ItemGroup>
 
   <ItemGroup Label="Monaco Editor Assets">
-    <Content Include="Assets\monaco\**\*.*">
+    <!-- The CDN adds a re-minified *.min.js / *.min.css copy of every file; Monaco never loads them -->
+    <Content Include="Assets\monaco\**\*.*" Exclude="Assets\monaco\**\*.min.js;Assets\monaco\**\*.min.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

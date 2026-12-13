@@ -188,7 +188,7 @@ limitations under the License.
 
 ---
 
-#### Monaco Editor (v0.52.0)
+#### Monaco Editor (v0.58.0)
 
 **License**: MIT  
 **Source**: https://github.com/microsoft/monaco-editor  
