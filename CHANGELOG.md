@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Scroll Popup Fonts** - The popup shown when scrolling with hotkeys now uses the fonts from the **Fonts** options tab: the title and collection in the font of the other controls, and the clip's text in the ClipList font. The Fonts tab also says more clearly that the clip editor's font size is set on the **Editor** tab. ([#91](https://github.com/Tsabo/ClipMate/issues/91)) Thanks @roaminghawk
+- **Explorer Position and Size** - ClipMate Explorer opens where you left it, at the same size, and maximized if it was. If that place was on a monitor that is no longer connected, it opens in the middle of the screen. ([#91](https://github.com/Tsabo/ClipMate/issues/91)) Thanks @roaminghawk
+- **Dark Theme** - Clip Properties, the About window and the icon picker no longer show light panels in the dark theme. The read-only fields and the list of data formats in Clip Properties, the notes in About and its links and title are now in colors you can read on the dark background. ([#91](https://github.com/Tsabo/ClipMate/issues/91)) Thanks @roaminghawk
+
 ## [1.4.0-beta] - 2026-12-07
 
 ### Added
