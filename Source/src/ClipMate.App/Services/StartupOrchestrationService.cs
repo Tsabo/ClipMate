@@ -84,13 +84,14 @@ public class StartupOrchestrationService
             _logger.LogDebug("Running startup maintenance tasks...");
 
             // ===== TASK 1: Database Integrity Checks =====
-            // Perform quick PRAGMA integrity_check on all databases to detect corruption early.
+            // Run PRAGMA quick_check on all databases to detect corruption early. It skips the index cross-checks of the
+            // full integrity_check, so it stays fast as databases grow.
             // If corruption is found, prompt user for automatic repair using ComprehensiveRepairDatabaseAsync.
             // A database whose file is missing or can't be opened isn't corrupt; the collection tree shows it with an error.
             _logger.LogDebug("Performing integrity checks on all databases...");
             foreach (var item in config.Databases.Values)
             {
-                var integrity = await _maintenanceService.CheckDatabaseIntegrityAsync(item);
+                var integrity = await _maintenanceService.QuickCheckDatabaseAsync(item);
                 if (integrity == DatabaseIntegrity.Unavailable)
                     _logger.LogWarning("Database '{Name}' is unavailable at startup: its file is missing or cannot be opened", item.Name);
 
@@ -116,6 +117,7 @@ public class StartupOrchestrationService
                 // Show progress dialog and run comprehensive repair (backup + empty trash + cleanup + rebuild + vacuum)
                 var progress = new Progress<string>(p => _logger.LogInformation("Repair: {Message}", p));
                 await _maintenanceService.ComprehensiveRepairDatabaseAsync(item, progress);
+                await _configService.SaveAsync(); // The repair compacted the database: remember when
 
                 MessageBox.Show(
                     $"Database '{item.Name}' has been repaired.\n\nThe application will now restart.",

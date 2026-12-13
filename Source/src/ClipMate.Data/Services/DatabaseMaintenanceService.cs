@@ -13,17 +13,33 @@ namespace ClipMate.Data.Services;
 /// </summary>
 public class DatabaseMaintenanceService : IDatabaseMaintenanceService
 {
+    // SQLITE_BUSY and SQLITE_LOCKED: another connection holds a lock the statement needs
+    private const int _sqliteBusy = 5;
+    private const int _sqliteLocked = 6;
+
     // SQLITE_CANTOPEN: the file could not be opened at all, as opposed to SQLITE_CORRUPT or SQLITE_NOTADB
     private const int _sqliteCantOpen = 14;
+
+    // Idle compaction runs only when at least this share of the file, and at least this much, is free pages
+    private const int _compactFreeFractionDenominator = 4;
+    private const long _compactMinimumFreeBytes = 10L * 1024 * 1024;
+
+    // How long a busy database is waited for during idle maintenance before trying again on the next idle run
+    private const int _maintenanceBusyTimeoutSeconds = 5;
+
+    // Idle compaction runs at most once in this long per database
+    private static readonly TimeSpan _compactMinimumInterval = TimeSpan.FromDays(7);
 
     // Every SQLite database file starts with this 16-byte header
     private static readonly byte[] _sqliteHeader = "SQLite format 3\0"u8.ToArray();
 
     private readonly ILogger<DatabaseMaintenanceService> _logger;
+    private readonly TimeProvider _timeProvider;
 
-    public DatabaseMaintenanceService(ILogger<DatabaseMaintenanceService> logger)
+    public DatabaseMaintenanceService(ILogger<DatabaseMaintenanceService> logger, TimeProvider? timeProvider = null)
     {
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -378,9 +394,8 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         await using var connection = new SqliteConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
 
-        await using var command = connection.CreateCommand();
-        command.CommandText = "VACUUM;";
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        await VacuumAsync(connection, cancellationToken);
+        databaseConfig.LastVacuumDate = _timeProvider.GetLocalNow().DateTime;
 
         progress?.Report("Database repair completed successfully.");
         _logger.LogInformation("Database repaired: {Database}", databaseConfig.Name);
@@ -611,9 +626,199 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
     }
 
     /// <inheritdoc />
-    public async Task<DatabaseIntegrity> CheckDatabaseIntegrityAsync(DatabaseConfiguration databaseConfig,
-        IProgress<string>? progress = null,
+    public async Task<bool> CompactIfNeededAsync(DatabaseConfiguration databaseConfig,
         CancellationToken cancellationToken = default)
+    {
+        if (databaseConfig.ReadOnly)
+        {
+            _logger.LogDebug("Skipping compaction of read-only database '{Name}'", databaseConfig.Name);
+            return false;
+        }
+
+        var dbFile = Environment.ExpandEnvironmentVariables(databaseConfig.FilePath);
+        if (!File.Exists(dbFile))
+        {
+            _logger.LogDebug("Skipping compaction of database '{Name}': its file is missing: {DbFile}", databaseConfig.Name, dbFile);
+            return false;
+        }
+
+        var now = _timeProvider.GetLocalNow().DateTime;
+        if (!IsCompactionDue(databaseConfig.LastVacuumDate, now))
+        {
+            _logger.LogDebug("Skipping compaction of database '{Name}': it was compacted on {LastVacuumDate}",
+                databaseConfig.Name, databaseConfig.LastVacuumDate);
+
+            return false;
+        }
+
+        try
+        {
+            await using var connection = CreateMaintenanceConnection(dbFile);
+            await connection.OpenAsync(cancellationToken);
+
+            var pageSize = await ReadPragmaAsync(connection, "page_size", cancellationToken);
+            var pageCount = await ReadPragmaAsync(connection, "page_count", cancellationToken);
+            var freelistCount = await ReadPragmaAsync(connection, "freelist_count", cancellationToken);
+
+            if (!IsWorthCompacting(pageCount, freelistCount, pageSize))
+            {
+                _logger.LogDebug("Skipping compaction of database '{Name}': {FreePages} of {Pages} pages are free",
+                    databaseConfig.Name, freelistCount, pageCount);
+
+                return false;
+            }
+
+            _logger.LogInformation("Compacting database '{Name}': {FreeMegabytes:F1} MB of {TotalMegabytes:F1} MB is free space",
+                databaseConfig.Name, ToMegabytes(freelistCount * pageSize), ToMegabytes(pageCount * pageSize));
+
+            await VacuumAsync(connection, cancellationToken);
+            databaseConfig.LastVacuumDate = now;
+
+            _logger.LogInformation("Compacted database '{Name}': the file is now {Megabytes:F1} MB",
+                databaseConfig.Name, ToMegabytes(new FileInfo(dbFile).Length));
+
+            return true;
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is _sqliteBusy or _sqliteLocked)
+        {
+            _logger.LogWarning("Database '{Name}' is busy; compaction will be tried again at the next idle maintenance: {Message}",
+                databaseConfig.Name, ex.Message);
+
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to compact database '{Name}'", databaseConfig.Name);
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task OptimizeAsync(DatabaseConfiguration databaseConfig,
+        CancellationToken cancellationToken = default)
+    {
+        if (databaseConfig.ReadOnly)
+        {
+            _logger.LogDebug("Skipping optimize of read-only database '{Name}'", databaseConfig.Name);
+            return;
+        }
+
+        var dbFile = Environment.ExpandEnvironmentVariables(databaseConfig.FilePath);
+        if (!File.Exists(dbFile))
+        {
+            _logger.LogDebug("Skipping optimize of database '{Name}': its file is missing: {DbFile}", databaseConfig.Name, dbFile);
+            return;
+        }
+
+        try
+        {
+            await using var connection = CreateMaintenanceConnection(dbFile);
+            await connection.OpenAsync(cancellationToken);
+
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "PRAGMA optimize;";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            var checkpoint = await CheckpointAsync(connection, cancellationToken);
+            _logger.LogDebug("Optimized database '{Name}' (WAL checkpoint: {Checkpoint})", databaseConfig.Name, checkpoint);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to optimize database '{Name}'", databaseConfig.Name);
+        }
+    }
+
+    /// <summary>
+    /// Whether enough of a database's file is free pages for compacting it to be worth the time and the disk writes.
+    /// </summary>
+    internal static bool IsWorthCompacting(long pageCount, long freelistCount, long pageSize) =>
+        pageCount > 0
+        && freelistCount * _compactFreeFractionDenominator >= pageCount
+        && freelistCount * pageSize >= _compactMinimumFreeBytes;
+
+    /// <summary>
+    /// Whether enough time has passed since the database was last compacted for idle maintenance to compact it again.
+    /// </summary>
+    internal static bool IsCompactionDue(DateTime? lastVacuumDate, DateTime now) =>
+        lastVacuumDate is not { } last || now - last >= _compactMinimumInterval;
+
+    /// <summary>
+    /// Creates (without opening) a connection for idle maintenance that never creates a missing file, waits only briefly
+    /// for a busy database, and is not pooled, so the file isn't held open afterwards (the daily offline time needs it
+    /// closed).
+    /// </summary>
+    private static SqliteConnection CreateMaintenanceConnection(string dbFile) =>
+        new(new SqliteConnectionStringBuilder
+        {
+            DataSource = dbFile,
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false,
+            DefaultTimeout = _maintenanceBusyTimeoutSeconds,
+        }.ToString());
+
+    /// <summary>
+    /// Rebuilds the database file without its free pages, then checkpoints the write-ahead log: in WAL mode the rebuilt
+    /// database is written to the log, and the file only shrinks once the log is copied back into it.
+    /// </summary>
+    private static async Task VacuumAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "VACUUM;";
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        await CheckpointAsync(connection, cancellationToken);
+    }
+
+    /// <summary>
+    /// Copies the write-ahead log back into the database file and empties it. Does nothing to a database that isn't in WAL
+    /// mode. Returns SQLite's result: whether a reader kept the checkpoint from finishing, the log's size in pages, and
+    /// how many of those pages were copied back.
+    /// </summary>
+    private static async Task<string> CheckpointAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+            return "no result";
+
+        return $"busy={reader.GetInt64(0)}, log={reader.GetInt64(1)}, checkpointed={reader.GetInt64(2)}";
+    }
+
+    private static async Task<long> ReadPragmaAsync(SqliteConnection connection, string pragma, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA {pragma};";
+
+        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
+    }
+
+    private static double ToMegabytes(long bytes) => bytes / (1024.0 * 1024.0);
+
+    /// <inheritdoc />
+    public Task<DatabaseIntegrity> QuickCheckDatabaseAsync(DatabaseConfiguration databaseConfig,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        CheckIntegrityAsync(databaseConfig, "quick_check", progress, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<DatabaseIntegrity> CheckDatabaseIntegrityAsync(DatabaseConfiguration databaseConfig,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        CheckIntegrityAsync(databaseConfig, "integrity_check", progress, cancellationToken);
+
+    /// <summary>
+    /// Runs an integrity-checking pragma (<c>quick_check</c> or <c>integrity_check</c>) on the database.
+    /// </summary>
+    private async Task<DatabaseIntegrity> CheckIntegrityAsync(DatabaseConfiguration databaseConfig,
+        string pragma,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
     {
         progress?.Report($"Checking integrity of database '{databaseConfig.Name}'...");
 
@@ -629,29 +834,32 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
 
         try
         {
-            // Open direct connection to run PRAGMA integrity_check
-            // This is a lightweight check that verifies database structure without full scan
             var connectionString = $"Data Source={expandedDbFile}";
             await using var connection = new SqliteConnection(connectionString);
             await connection.OpenAsync(cancellationToken);
 
             await using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA integrity_check;";
+            command.CommandText = $"PRAGMA {pragma};";
 
-            var result = await command.ExecuteScalarAsync(cancellationToken);
-            var resultString = result?.ToString() ?? string.Empty;
+            // SQLite returns a single row "ok" if the database is healthy, or one row per problem found if not
+            var results = new List<string>();
+            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                    results.Add(reader.IsDBNull(0) ? string.Empty : reader.GetString(0));
+            }
 
-            // SQLite returns "ok" if database is healthy, or error messages if corrupted
-            if (resultString.Equals("ok", StringComparison.OrdinalIgnoreCase))
+            if (results is [var only] && only.Equals("ok", StringComparison.OrdinalIgnoreCase))
             {
                 progress?.Report("Database integrity check passed.");
-                _logger.LogInformation("Database integrity check passed for: {DbFile}", expandedDbFile);
+                _logger.LogInformation("Database integrity check ({Pragma}) passed for: {DbFile}", pragma, expandedDbFile);
                 return DatabaseIntegrity.Healthy;
             }
 
+            var resultString = string.Join(Environment.NewLine, results);
             progress?.Report($"Database integrity check FAILED: {resultString}");
-            _logger.LogError("Database integrity check failed for: {DbFile}. Result: {Result}",
-                expandedDbFile, resultString);
+            _logger.LogError("Database integrity check ({Pragma}) failed for: {DbFile}. Result: {Result}",
+                pragma, expandedDbFile, resultString);
 
             return DatabaseIntegrity.Corrupt;
         }

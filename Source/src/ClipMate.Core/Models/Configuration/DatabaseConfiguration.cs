@@ -73,6 +73,11 @@ public class DatabaseConfiguration
     public DateTime? LastBackupDate { get; set; }
 
     /// <summary>
+    /// Gets or sets when the database was last compacted with VACUUM, by idle maintenance or a repair. Null if never.
+    /// </summary>
+    public DateTime? LastVacuumDate { get; set; }
+
+    /// <summary>
     /// Gets or sets the date when the user was last prompted for a backup.
     /// Used to implement a snooze period before prompting again.
     /// </summary>

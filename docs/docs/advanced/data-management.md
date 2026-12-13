@@ -72,7 +72,7 @@ If a collection has "garbage avoidance" enabled, unwanted captures "bounce" to t
 
 ## Maintenance Scheduling
 
-ClipMate runs two types of automatic maintenance:
+ClipMate runs three types of automatic maintenance:
 
 ### Retention Enforcement (Always Active)
 Automatically moves clips through the cascade (InBox → Overflow → Trashcan) during idle time. This runs every hour when your system has been idle for at least 5 minutes.
@@ -87,6 +87,13 @@ Permanently deletes clips from the Trashcan after the retention period (default:
 - **Manual** - Only when you choose "Empty Trash"
 
 Configure cleanup timing in [Database Properties](../options/databases.md).
+
+### Compacting (Always Active)
+Deleting clips leaves free space inside the database file, which the file keeps until it is compacted. During idle maintenance, ClipMate compacts a database when at least a quarter of its file, and at least 10 MB, is free space, and it wasn't compacted in the last week. **Simple Repair** and **Comprehensive Repair** compact it too, and count as its weekly compacting. Read-only databases are left alone.
+
+Idle maintenance also refreshes each database's search statistics and copies its write-ahead log (the `-wal` file beside the database) back into the database file, so that file stays small.
+
+When ClipMate starts, it runs a quick check of every database for corruption and offers to repair one that fails.
 
 ## Where ClipMate Keeps Its Data
 

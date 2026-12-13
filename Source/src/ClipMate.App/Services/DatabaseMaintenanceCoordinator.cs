@@ -201,6 +201,7 @@ public class DatabaseMaintenanceCoordinator :
 
                 var progress = new Progress<string>(p => _logger.LogInformation("Comprehensive Repair: {Message}", p));
                 await _maintenanceService.ComprehensiveRepairDatabaseAsync(currentDb, progress);
+                await _configurationService.SaveAsync(); // The repair compacted the database: remember when
 
                 ThemedMessageBox.Show("Comprehensive database repair completed successfully.", "Repair Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                 _logger.LogInformation("Comprehensive database repair completed");
@@ -339,6 +340,7 @@ public class DatabaseMaintenanceCoordinator :
 
                 var progress = new Progress<string>(p => _logger.LogInformation("Repair: {Message}", p));
                 await _maintenanceService.RepairDatabaseAsync(currentDb, progress);
+                await _configurationService.SaveAsync(); // The repair compacted the database: remember when
 
                 ThemedMessageBox.Show("Database repair completed successfully.", "Repair Complete", MessageBoxButton.OK, MessageBoxImage.Information);
                 _logger.LogInformation("Simple database repair completed");

@@ -45,7 +45,8 @@ public interface IDatabaseMaintenanceService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Performs a simple database repair using SQLite VACUUM command.
+    /// Performs a simple database repair using SQLite VACUUM command, and records it in
+    /// <see cref="DatabaseConfiguration.LastVacuumDate" />. The caller saves the configuration.
     /// </summary>
     /// <param name="databaseConfig">The database configuration.</param>
     /// <param name="progress">Optional progress reporter.</param>
@@ -100,7 +101,45 @@ public interface IDatabaseMaintenanceService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Performs a quick integrity check on the database using PRAGMA integrity_check.
+    /// Compacts the database with VACUUM when at least a quarter of its file, and at least 10 MB, is free pages, and it
+    /// was not compacted in the last 7 days. Records the compaction in <see cref="DatabaseConfiguration.LastVacuumDate" />;
+    /// the caller saves the configuration. A missing or read-only database is skipped, and so is one that is busy: the
+    /// next idle run tries again. Never throws, except when canceled.
+    /// </summary>
+    /// <param name="databaseConfig">The database configuration.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Whether the database was compacted.</returns>
+    Task<bool> CompactIfNeededAsync(DatabaseConfiguration databaseConfig,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs <c>PRAGMA optimize</c> to refresh the query planner's statistics, and checkpoints the write-ahead log back into
+    /// the database file so it doesn't keep growing. A missing or read-only database is skipped. Failures are logged,
+    /// never thrown, except when canceled.
+    /// </summary>
+    /// <param name="databaseConfig">The database configuration.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task OptimizeAsync(DatabaseConfiguration databaseConfig,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Checks the database for corruption with PRAGMA quick_check, which skips the index cross-checks of a full
+    /// integrity check and so is much faster on a large database. Used at startup.
+    /// </summary>
+    /// <param name="databaseConfig">Database configuration to check.</param>
+    /// <param name="progress">Optional progress reporter.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// Whether the database is healthy, corrupt, or unavailable (its file is missing or cannot be opened, which is not
+    /// corruption).
+    /// </returns>
+    Task<DatabaseIntegrity> QuickCheckDatabaseAsync(DatabaseConfiguration databaseConfig,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Performs a full integrity check on the database using PRAGMA integrity_check, which reads every page and
+    /// cross-checks every index: thorough, but slow on a large database.
     /// </summary>
     /// <param name="databaseConfig">Database configuration to check.</param>
     /// <param name="progress">Optional progress reporter.</param>
