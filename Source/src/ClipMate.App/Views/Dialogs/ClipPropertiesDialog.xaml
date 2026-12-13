@@ -49,21 +49,21 @@
             <dxlc:LayoutItem Label="ID:">
                 <dxe:TextEdit Text="{Binding ClipId, Mode=OneWay}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- Collection ID -->
             <dxlc:LayoutItem Label="Collection ID:">
                 <dxe:TextEdit Text="{Binding CollectionId, Mode=OneWay}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- Folder -->
             <dxlc:LayoutItem Label="Folder:">
                 <dxe:TextEdit Text="{Binding FolderName, Mode=OneWay}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- Title -->
@@ -81,21 +81,21 @@
             <dxlc:LayoutItem Label="Creator:">
                 <dxe:TextEdit Text="{Binding Creator, Mode=OneWay}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- Timestamp -->
             <dxlc:LayoutItem Label="Timestamp:">
                 <dxe:TextEdit Text="{Binding CapturedAt, StringFormat='M/d/yyyy h:mm:ss tt'}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- Modified -->
             <dxlc:LayoutItem Label="Modified:">
                 <dxe:TextEdit Text="{Binding LastModified, StringFormat='M/d/yyyy h:mm:ss tt'}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- Sort Key -->
@@ -138,14 +138,14 @@
             <dxlc:LayoutItem Label="Size:">
                 <dxe:TextEdit Text="{Binding Size, Mode=OneWay}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- User ID -->
             <dxlc:LayoutItem Label="User ID:">
                 <dxe:TextEdit Text="{Binding UserId, Mode=OneWay}"
                               IsReadOnly="True"
-                              Background="#F5F5F5" />
+                              Background="{DynamicResource ReadOnlyFieldBackgroundBrush}" />
             </dxlc:LayoutItem>
 
             <!-- ShortCut -->
@@ -157,7 +157,7 @@
             <dxlc:LayoutItem Label="Data Formats Present:" VerticalAlignment="Stretch">
                 <Border BorderBrush="Gray"
                         BorderThickness="1"
-                        Background="White">
+                        Background="{DynamicResource ListBackgroundBrush}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding DataFormats}">
                             <ItemsControl.ItemTemplate>

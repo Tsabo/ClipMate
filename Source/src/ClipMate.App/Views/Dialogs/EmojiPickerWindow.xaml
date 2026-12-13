@@ -101,8 +101,8 @@
         <!-- Category Buttons at Bottom -->
         <Border Grid.Row="3"
                 BorderThickness="0,1,0,0"
-                BorderBrush="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}"
-                Background="{DynamicResource {x:Static SystemColors.ControlBrushKey}}"
+                BorderBrush="{DynamicResource PanelBorderBrush}"
+                Background="{DynamicResource PanelBackgroundBrush}"
                 Padding="5">
             <ItemsControl ItemsSource="{Binding Categories}">
                 <ItemsControl.ItemsPanel>
