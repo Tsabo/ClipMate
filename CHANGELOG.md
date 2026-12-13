@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **Faster Startup Check** - The corruption check ClipMate runs on every database at startup is now SQLite's quick check, which skips cross-checking the indexes, so starting ClipMate with a large database takes less time.
+- **Clip Editor Update** - The clip editor is updated from Monaco 0.52.0 to 0.58.0. It now loads from a private address inside ClipMate instead of straight from its files, which lets it do work such as finding errors in JSON in the background, so typing stays smooth. It also includes a newer DOMPurify, which fixes two cross-site scripting issues (CVE-2025-15599, CVE-2026-0540).
 
 ### Fixed
 - **Scroll Popup Fonts** - The popup shown when scrolling with hotkeys now uses the fonts from the **Fonts** options tab: the title and collection in the font of the other controls, and the clip's text in the ClipList font. The Fonts tab also says more clearly that the clip editor's font size is set on the **Editor** tab. ([#91](https://github.com/Tsabo/ClipMate/issues/91)) Thanks @roaminghawk

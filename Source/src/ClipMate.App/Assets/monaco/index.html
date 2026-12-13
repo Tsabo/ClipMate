@@ -18,8 +18,17 @@
 <script src="./min/vs/loader.js"></script>
 <script>
     require.config({ paths: { 'vs': './min/vs' } });
+
+    // The editor loads asynchronously; the host waits for monacoReady before calling initializeEditor
+    require(['vs/editor/editor.main'],
+        function () {
+            window.chrome.webview.postMessage({ type: 'monacoReady', success: true });
+        },
+        function (err) {
+            var message = (err && (err.message || err.toString())) || 'Unknown error';
+            window.chrome.webview.postMessage({ type: 'monacoReady', success: false, error: message });
+        });
 </script>
-<script src="./min/vs/editor/editor.main.js"></script>
 <script>
         // Global editor instance
         var monacoEditor = null;

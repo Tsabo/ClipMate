@@ -1,6 +1,10 @@
 ; Common Inno Setup configuration shared between installers
 ; This file is included by both ClipMate.iss and ClipMate-Portable.iss
 
+[InstallDelete]
+; Monaco's files are renamed on every release; clear the old ones so an upgrade doesn't leave them behind
+Type: filesandordirs; Name: "{app}\Assets\monaco\min"
+
 [Files]
 ; Main application files
 Source: "{#SourcePath}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
