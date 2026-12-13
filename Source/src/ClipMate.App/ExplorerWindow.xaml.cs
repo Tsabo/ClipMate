@@ -10,6 +10,7 @@ using ClipMate.App.Views.Dialogs;
 using ClipMate.Core.Events;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data.Services;
+using ClipMate.Platform.ScreenCapture;
 using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,6 +42,9 @@ public partial class ExplorerWindow : IWindow,
     private readonly ExplorerWindowViewModel _viewModel;
     private bool _isExiting;
 
+    // The state to come back to from the tray: Explorer is hidden rather than minimized there
+    private WindowState _shownState = WindowState.Normal;
+
     public ExplorerWindow(ExplorerWindowViewModel explorerWindowViewModel,
         IServiceProvider serviceProvider,
         IMessenger messenger,
@@ -50,6 +54,7 @@ public partial class ExplorerWindow : IWindow,
         IActiveWindowService activeWindowService,
         ISessionMonitorService sessionMonitorService,
         WindowVisibilityControllerFactory visibilityFactory,
+        IScreenGrabber screens,
         ILogger<ExplorerWindow>? logger = null)
     {
         InitializeComponent();
@@ -69,6 +74,11 @@ public partial class ExplorerWindow : IWindow,
         // Always On Top / Normal / Auto-Hide
         ArgumentNullException.ThrowIfNull(visibilityFactory);
         _viewModel.WindowVisibility = visibilityFactory.Create(this, p => p.ExplorerVisibility, "ClipMate Explorer");
+
+        // Where it was last time, before it is first shown so it doesn't open centered first
+        ArgumentNullException.ThrowIfNull(screens);
+        if (WindowPlacement.Restore(this, _configurationService.Configuration.Preferences.ExplorerWindow, WindowPlacement.MonitorsInUnits(screens)))
+            _shownState = WindowState;
 
         // Apply ShowTaskbarIcon configuration
         ShowInTaskbar = _configurationService.Configuration.Preferences.ShowTaskbarIcon;
@@ -98,9 +108,7 @@ public partial class ExplorerWindow : IWindow,
         // Ensure we're on the UI thread
         Dispatcher.InvokeAsync(() =>
         {
-            Show();
-            Activate();
-            WindowState = WindowState.Normal;
+            ShowAsBefore();
             _logger?.LogDebug("ExplorerWindow shown from hotkey");
         });
     }
@@ -122,19 +130,49 @@ public partial class ExplorerWindow : IWindow,
         // Hide window and taskbar icon when minimized (will remain visible in system tray)
         if (WindowState == WindowState.Minimized)
         {
+            SavePlacement();
             Hide();
             ShowInTaskbar = false;
             _logger?.LogDebug("ExplorerWindow minimized to tray");
         }
         else if (WindowState is WindowState.Normal or WindowState.Maximized)
+        {
+            _shownState = WindowState;
             ShowInTaskbar = true;
+        }
+    }
+
+    /// <summary>
+    /// Shows Explorer as it was before it went to the tray, maximized if it was.
+    /// </summary>
+    private void ShowAsBefore()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = _shownState;
+
+        Activate();
+    }
+
+    /// <summary>
+    /// Saves Explorer's position, size and state, for the next time ClipMate starts.
+    /// </summary>
+    private void SavePlacement()
+    {
+        try
+        {
+            WindowPlacement.Save(this, _configurationService.Configuration.Preferences.ExplorerWindow, _shownState);
+            _ = _configurationService.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to save the Explorer window's position");
+        }
     }
 
     private void ShowMenuItem_Click(object sender, RoutedEventArgs e)
     {
-        Show();
-        Activate();
-        WindowState = WindowState.Normal;
+        ShowAsBefore();
         _logger?.LogDebug("ExplorerWindow shown from tray menu");
     }
 
@@ -155,7 +193,7 @@ public partial class ExplorerWindow : IWindow,
     private void ExplorerWindow_KeyDown(object sender, KeyEventArgs e)
     {
         // Esc puts Explorer in the tray, as closing it does
-        if (WindowEscapeKey.Handle(e, Hide))
+        if (WindowEscapeKey.Handle(e, HideToTray))
             _logger?.LogDebug("ExplorerWindow hidden with Esc");
     }
 
@@ -771,6 +809,9 @@ public partial class ExplorerWindow : IWindow,
     private void ExitApplication()
     {
         _logger?.LogInformation("Exit - shutting down application");
+        if (IsVisible)
+            SavePlacement();
+
         _isExiting = true;
         Application.Current.Shutdown();
     }
@@ -781,6 +822,10 @@ public partial class ExplorerWindow : IWindow,
     /// </summary>
     private void ExplorerWindow_Closing(object? sender, CancelEventArgs e)
     {
+        // Saved on the way to the tray and on the way out
+        if (IsVisible)
+            SavePlacement();
+
         // If already exiting (from File→Exit or tray menu), allow it
         if (_isExiting)
         {
@@ -832,6 +877,12 @@ public partial class ExplorerWindow : IWindow,
         e.Cancel = true;
         Hide();
         _logger?.LogInformation("ExplorerWindow minimized to system tray");
+    }
+
+    private void HideToTray()
+    {
+        SavePlacement();
+        Hide();
     }
 
     private void SecondaryClipListView_SelectionChanged(object sender, RoutedEventArgs e)

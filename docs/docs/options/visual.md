@@ -32,7 +32,7 @@ Choose what the tooltip shows when you hover over the tray icon:
 
 ### Show Clip When Scrolling With Hotkeys
 
-When the Scroll Next and Previous hotkeys move to another clip, a popup next to the tray shows its title, collection and a preview. Click the popup to open ClipMate with that clip selected.
+When the Scroll Next and Previous hotkeys move to another clip, a popup next to the tray shows its title, collection and a preview. Click the popup to open ClipMate with that clip selected. The popup uses the fonts from the [Fonts](fonts.md) tab.
 
 ## See Also
 

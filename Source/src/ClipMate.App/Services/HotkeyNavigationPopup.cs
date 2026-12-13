@@ -88,6 +88,7 @@ public sealed class HotkeyNavigationPopup : IRecipient<ClipReachedByHotkeyEvent>
                 Description = description,
                 PreviewText = clip.Encrypted ? null : PreviewTextOf(clip),
                 Thumbnail = clip.Encrypted ? null : ThumbnailOf(clip),
+                Fonts = HotkeyNavigationPopupFonts.From(_configurationService.Configuration.Appearance),
             };
 
             var notification = _notifications.Create(viewModel);

@@ -19,7 +19,7 @@
 
     <dx:ThemedWindow.Resources>
         <Style x:Key="LinkStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HotTrackBrushKey}}" />
+            <Setter Property="Foreground" Value="{DynamicResource LinkForegroundBrush}" />
             <Setter Property="TextDecorations" Value="Underline" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
@@ -79,7 +79,7 @@
                         <TextBlock Text="ClipMate"
                                    FontSize="32"
                                    FontWeight="Bold"
-                                   Foreground="#1E5AA8" />
+                                   Foreground="{DynamicResource AccentForegroundBrush}" />
                         <TextBlock Text="{Binding Version}"
                                    FontSize="14"
                                    Foreground="Gray" />
@@ -99,7 +99,7 @@
 
                 <!-- Original ClipMate Attribution -->
                 <Border Grid.Row="2"
-                        Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}"
+                        Background="{DynamicResource PanelBackgroundBrush}"
                         CornerRadius="4"
                         Padding="12"
                         Margin="0,0,0,15">
@@ -202,7 +202,7 @@
 
                 <!-- Community Info -->
                 <Border Grid.Row="1"
-                        Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}"
+                        Background="{DynamicResource PanelBackgroundBrush}"
                         CornerRadius="4"
                         Padding="12"
                         VerticalAlignment="Bottom">

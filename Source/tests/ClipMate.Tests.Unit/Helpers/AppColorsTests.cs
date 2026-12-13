@@ -60,5 +60,59 @@ public class AppColorsTests
         await Assert.That(ColorOf(resources, AppColors.ReadOnlyCollectionForegroundKey)).IsEqualTo(Colors.Maroon);
     }
 
+    [Test]
+    [TestExecutor<STAThreadExecutor>]
+    [Arguments(AppColors.PanelBackgroundKey)]
+    [Arguments(AppColors.ReadOnlyFieldBackgroundKey)]
+    [Arguments(AppColors.ListBackgroundKey)]
+    public async Task Apply_DarkTheme_BackgroundsAreDark(string key)
+    {
+        // Arrange - the dark theme's text is light, so a light background would hide it
+        var resources = new ResourceDictionary();
+
+        // Act
+        AppColors.Apply(resources, AppTheme.Dark);
+
+        // Assert
+        await Assert.That(Brightness(ColorOf(resources, key))).IsLessThan(0x40);
+    }
+
+    [Test]
+    [TestExecutor<STAThreadExecutor>]
+    [Arguments(AppColors.PanelBackgroundKey)]
+    [Arguments(AppColors.ReadOnlyFieldBackgroundKey)]
+    [Arguments(AppColors.ListBackgroundKey)]
+    public async Task Apply_LightTheme_BackgroundsAreLight(string key)
+    {
+        // Arrange
+        var resources = new ResourceDictionary();
+
+        // Act
+        AppColors.Apply(resources, AppTheme.Light);
+
+        // Assert
+        await Assert.That(Brightness(ColorOf(resources, key))).IsGreaterThan(0xD0);
+    }
+
+    [Test]
+    [TestExecutor<STAThreadExecutor>]
+    [Arguments(AppColors.AccentForegroundKey)]
+    [Arguments(AppColors.LinkForegroundKey)]
+    public async Task Apply_DarkTheme_BluesAreLighterThanInTheLightTheme(string key)
+    {
+        // Arrange
+        var dark = new ResourceDictionary();
+        var light = new ResourceDictionary();
+
+        // Act
+        AppColors.Apply(dark, AppTheme.Dark);
+        AppColors.Apply(light, AppTheme.Light);
+
+        // Assert
+        await Assert.That(Brightness(ColorOf(dark, key))).IsGreaterThan(Brightness(ColorOf(light, key)));
+    }
+
+    private static int Brightness(Color color) => (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+
     private static Color ColorOf(ResourceDictionary resources, string key) => ((SolidColorBrush)resources[key]).Color;
 }
