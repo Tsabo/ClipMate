@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Automatic Database Compacting** - During idle maintenance, ClipMate now compacts a database when at least a quarter of its file, and at least 10 MB, is space left over from deleted clips, so the file shrinks without running **Simple Repair** yourself. A database is compacted at most once a week, and **Simple Repair** and **Comprehensive Repair** count too. Idle maintenance also keeps each database's search statistics up to date and stops its write-ahead log file from growing.
+
+### Changed
+- **Faster Startup Check** - The corruption check ClipMate runs on every database at startup is now SQLite's quick check, which skips cross-checking the indexes, so starting ClipMate with a large database takes less time.
+
 ### Fixed
 - **Scroll Popup Fonts** - The popup shown when scrolling with hotkeys now uses the fonts from the **Fonts** options tab: the title and collection in the font of the other controls, and the clip's text in the ClipList font. The Fonts tab also says more clearly that the clip editor's font size is set on the **Editor** tab. ([#91](https://github.com/Tsabo/ClipMate/issues/91)) Thanks @roaminghawk
 - **Explorer Position and Size** - ClipMate Explorer opens where you left it, at the same size, and maximized if it was. If that place was on a monitor that is no longer connected, it opens in the middle of the screen. ([#91](https://github.com/Tsabo/ClipMate/issues/91)) Thanks @roaminghawk

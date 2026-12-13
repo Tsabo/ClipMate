@@ -8,7 +8,7 @@ namespace ClipMate.Data.Services;
 
 /// <summary>
 /// Background service that schedules periodic database maintenance tasks.
-/// Runs retention enforcement and cleanup only when the system is idle.
+/// Runs retention enforcement, cleanup, compaction and optimization only when the system is idle.
 /// </summary>
 public class MaintenanceSchedulerService : IHostedService, IDisposable
 {
@@ -100,6 +100,8 @@ public class MaintenanceSchedulerService : IHostedService, IDisposable
 
             var config = _configurationService.Configuration;
 
+            var anyCompacted = false;
+
             // Process each database independently with its own configuration
             foreach (var (databaseKey, dbConfig) in config.Databases)
             {
@@ -114,17 +116,31 @@ public class MaintenanceSchedulerService : IHostedService, IDisposable
                 // ===== TASK 2: Cleanup (Conditional on CleanupMethod) =====
                 // Permanently delete clips from Trashcan if CleanupMethod is AfterHourIdle
                 // Respects PurgeDays setting (default 7 days after deletion)
-                if (dbConfig.CleanupMethod != CleanupMethod.AfterHourIdle)
-                    continue;
+                if (dbConfig.CleanupMethod == CleanupMethod.AfterHourIdle)
+                {
+                    _logger.LogDebug("Running cleanup for database '{Name}' (CleanupMethod: {Method})",
+                        dbConfig.Name, dbConfig.CleanupMethod);
 
-                _logger.LogDebug("Running cleanup for database '{Name}' (CleanupMethod: {Method})",
-                    dbConfig.Name, dbConfig.CleanupMethod);
+                    var progress = new Progress<string>(message => _logger.LogDebug("Cleanup: {Message}", message));
+                    await _databaseMaintenanceService.RunCleanupAsync(dbConfig, progress);
+                }
 
-                var progress = new Progress<string>(message => _logger.LogDebug("Cleanup: {Message}", message));
-                await _databaseMaintenanceService.RunCleanupAsync(dbConfig, progress);
+                // ===== TASK 3: Compaction (When Worthwhile) =====
+                // VACUUM gives the space of purged clips back to the disk, but only when there is a lot of it and the
+                // database wasn't compacted in the last week, since it rewrites the whole file
+                if (await _databaseMaintenanceService.CompactIfNeededAsync(dbConfig))
+                    anyCompacted = true;
+
+                // ===== TASK 4: Optimize (Always Run) =====
+                // Refresh the query planner's statistics and fold the write-ahead log back into the database file
+                await _databaseMaintenanceService.OptimizeAsync(dbConfig);
             }
 
-            // ===== TASK 3: Old Backup Cleanup (Once Per Hour) =====
+            // Remember when each database was compacted, so the next one waits a week
+            if (anyCompacted)
+                await _configurationService.SaveAsync();
+
+            // ===== TASK 5: Old Backup Cleanup (Once Per Hour) =====
             // Delete backup files older than 14 days across all backup directories
             // This runs once per hour regardless of database count
             var backupDirs = config.Databases.Values

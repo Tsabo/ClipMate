@@ -833,6 +833,198 @@ public class DatabaseMaintenanceServiceTests
         await Assert.That(databasesDue).IsEmpty();
     }
 
+    [Test]
+    public async Task RepairDatabaseAsync_RecordsLastVacuumDate()
+    {
+        // Arrange
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+
+        // Act
+        await _service.RepairDatabaseAsync(config);
+
+        // Assert
+        await Assert.That(config.LastVacuumDate).IsNotNull();
+    }
+
+    [Test]
+    public async Task CompactIfNeededAsync_LittleFreeSpace_DoesNotVacuum()
+    {
+        // Arrange - a freshly created database has almost no free pages
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+
+        // Act
+        var compacted = await _service.CompactIfNeededAsync(config);
+
+        // Assert
+        await Assert.That(compacted).IsFalse();
+        await Assert.That(config.LastVacuumDate).IsNull();
+    }
+
+    [Test]
+    public async Task CompactIfNeededAsync_LotsOfFreeSpace_ShrinksFileAndRecordsDate()
+    {
+        // Arrange
+        var dbFile = Path.Combine(_testDirectory, "test.db");
+        await AddFreeSpaceAsync(dbFile, 20);
+        var sizeBefore = new FileInfo(dbFile).Length;
+        var config = new DatabaseConfiguration { Name = "test", FilePath = dbFile };
+
+        // Act
+        var compacted = await _service.CompactIfNeededAsync(config);
+
+        // Assert
+        await Assert.That(compacted).IsTrue();
+        await Assert.That(config.LastVacuumDate).IsNotNull();
+        await Assert.That(new FileInfo(dbFile).Length).IsLessThan(sizeBefore / 4);
+    }
+
+    [Test]
+    public async Task CompactIfNeededAsync_VacuumedRecently_DoesNotVacuum()
+    {
+        // Arrange
+        var dbFile = Path.Combine(_testDirectory, "test.db");
+        await AddFreeSpaceAsync(dbFile, 20);
+        var sizeBefore = new FileInfo(dbFile).Length;
+        var lastVacuum = DateTime.Now.AddDays(-1);
+        var config = new DatabaseConfiguration { Name = "test", FilePath = dbFile, LastVacuumDate = lastVacuum };
+
+        // Act
+        var compacted = await _service.CompactIfNeededAsync(config);
+
+        // Assert
+        await Assert.That(compacted).IsFalse();
+        await Assert.That(config.LastVacuumDate).IsEqualTo(lastVacuum);
+        await Assert.That(new FileInfo(dbFile).Length).IsEqualTo(sizeBefore);
+    }
+
+    [Test]
+    public async Task CompactIfNeededAsync_ReadOnlyDatabase_DoesNotVacuum()
+    {
+        // Arrange
+        var dbFile = Path.Combine(_testDirectory, "test.db");
+        await AddFreeSpaceAsync(dbFile, 20);
+        var config = new DatabaseConfiguration { Name = "test", FilePath = dbFile, ReadOnly = true };
+
+        // Act
+        var compacted = await _service.CompactIfNeededAsync(config);
+
+        // Assert
+        await Assert.That(compacted).IsFalse();
+    }
+
+    [Test]
+    public async Task CompactIfNeededAsync_DatabaseFileMissing_ReturnsFalseAndCreatesNoFile()
+    {
+        // Arrange
+        var filePath = Path.Combine(_testDirectory, "missing.db");
+        var config = new DatabaseConfiguration { Name = "missing", FilePath = filePath };
+
+        // Act
+        var compacted = await _service.CompactIfNeededAsync(config);
+
+        // Assert
+        await Assert.That(compacted).IsFalse();
+        await Assert.That(File.Exists(filePath)).IsFalse();
+    }
+
+    [Test]
+    public async Task OptimizeAsync_HealthyDatabase_LeavesItHealthy()
+    {
+        // Arrange
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+
+        // Act
+        await _service.OptimizeAsync(config);
+
+        // Assert
+        await Assert.That(await _service.QuickCheckDatabaseAsync(config)).IsEqualTo(DatabaseIntegrity.Healthy);
+    }
+
+    [Test]
+    public async Task OptimizeAsync_FileIsNotADatabase_DoesNotThrow()
+    {
+        // Arrange
+        var filePath = Path.Combine(_testDirectory, "garbage.db");
+        await File.WriteAllBytesAsync(filePath, Enumerable.Range(0, 4096).Select(p => (byte)(p * 31)).ToArray());
+        var config = new DatabaseConfiguration { Name = "garbage", FilePath = filePath };
+
+        // Act & Assert - failures are logged, not thrown
+        await _service.OptimizeAsync(config);
+    }
+
+    [Test]
+    public async Task OptimizeAsync_DatabaseFileMissing_CreatesNoFile()
+    {
+        // Arrange
+        var filePath = Path.Combine(_testDirectory, "missing.db");
+        var config = new DatabaseConfiguration { Name = "missing", FilePath = filePath };
+
+        // Act
+        await _service.OptimizeAsync(config);
+
+        // Assert
+        await Assert.That(File.Exists(filePath)).IsFalse();
+    }
+
+    [Test]
+    public async Task QuickCheckDatabaseAsync_HealthyDatabase_IsHealthy()
+    {
+        // Arrange
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+
+        // Act
+        var integrity = await _service.QuickCheckDatabaseAsync(config);
+
+        // Assert
+        await Assert.That(integrity).IsEqualTo(DatabaseIntegrity.Healthy);
+    }
+
+    [Test]
+    public async Task QuickCheckDatabaseAsync_FileIsNotADatabase_IsCorrupt()
+    {
+        // Arrange
+        var filePath = Path.Combine(_testDirectory, "garbage.db");
+        await File.WriteAllBytesAsync(filePath, Enumerable.Range(0, 4096).Select(p => (byte)(p * 31)).ToArray());
+        var config = new DatabaseConfiguration { Name = "garbage", FilePath = filePath };
+
+        // Act
+        var integrity = await _service.QuickCheckDatabaseAsync(config);
+
+        // Assert
+        await Assert.That(integrity).IsEqualTo(DatabaseIntegrity.Corrupt);
+    }
+
+    [Test]
+    public async Task QuickCheckDatabaseAsync_DatabaseFileMissing_IsUnavailable()
+    {
+        // Arrange
+        var config = new DatabaseConfiguration { Name = "missing", FilePath = Path.Combine(_testDirectory, "missing.db") };
+
+        // Act
+        var integrity = await _service.QuickCheckDatabaseAsync(config);
+
+        // Assert
+        await Assert.That(integrity).IsEqualTo(DatabaseIntegrity.Unavailable);
+    }
+
+    /// <summary>
+    /// Fills the database with about <paramref name="megabytes" /> MB of data and deletes it again, leaving that much of
+    /// the file as free pages.
+    /// </summary>
+    private static async Task AddFreeSpaceAsync(string dbFile, int megabytes)
+    {
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbFile, Pooling = false }.ToString());
+        await connection.OpenAsync();
+
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "CREATE TABLE Filler (Data BLOB);"
+            + $"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {megabytes * 16}) INSERT INTO Filler SELECT randomblob(65536) FROM n;"
+            + "DROP TABLE Filler;";
+
+        await command.ExecuteNonQueryAsync();
+    }
+
     private class TestDbContextFactory : IDbContextFactory<ClipMateDbContext>
     {
         private readonly DbContextOptions<ClipMateDbContext> _options;
