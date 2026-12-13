@@ -100,6 +100,23 @@ public sealed class HotkeyNavigationPopupTests : IDisposable
     }
 
     [Test]
+    public async Task ClipReachedByHotkey_FontsChosen_ShowsTheClipInThem()
+    {
+        // Arrange
+        _configuration.Appearance.ControlsFontFamily = "Tahoma";
+        _configuration.Appearance.ClipListFontFamily = "Courier New";
+        var clip = new Clip { Id = Guid.NewGuid(), Title = "Note", TextContent = "text" };
+
+        // Act
+        await CreatePopup().ShowAsync(new ClipReachedByHotkeyEvent(clip, "db_local"));
+
+        // Assert
+        var fonts = _shown.Single().Fonts;
+        await Assert.That(fonts.TitleFontFamily.Source).IsEqualTo("Tahoma");
+        await Assert.That(fonts.PreviewFontFamily.Source).IsEqualTo("Courier New");
+    }
+
+    [Test]
     public async Task ClipReachedByHotkey_OptionTurnedOff_ShowsNothing()
     {
         // Arrange

@@ -43,4 +43,29 @@ public class HotkeyNavigationPopupTemplateTests
         await Assert.That(threeLinesSize.Height).IsGreaterThan(oneLineSize.Height);
         await Assert.That(threeLinesSize.Width).IsEqualTo(oneLineSize.Width);
     }
+
+    [Test]
+    [TestExecutor<STAThreadExecutor>]
+    public async Task SizeOf_LargerFonts_IsTaller()
+    {
+        // Arrange: the fonts chosen on the Fonts options tab reach the popup
+        var templates = new HotkeyNavigationPopupTemplate();
+        var description = new ClipDescription("Title", "Inbox");
+        var appearance = new AppearanceConfiguration
+        {
+            ControlsFontFamily = "Segoe UI", ControlsFontSize = 18, ClipListFontFamily = "Consolas", ClipListFontSize = 18,
+        };
+        var standard = new HotkeyNavigationPopupViewModel { Description = description, PreviewText = "one\ntwo" };
+        var larger = new HotkeyNavigationPopupViewModel
+        {
+            Description = description, PreviewText = "one\ntwo", Fonts = HotkeyNavigationPopupFonts.From(appearance),
+        };
+
+        // Act
+        var standardSize = templates.SizeOf(standard, AppTheme.Light);
+        var largerSize = templates.SizeOf(larger, AppTheme.Light);
+
+        // Assert
+        await Assert.That(largerSize.Height).IsGreaterThan(standardSize.Height);
+    }
 }

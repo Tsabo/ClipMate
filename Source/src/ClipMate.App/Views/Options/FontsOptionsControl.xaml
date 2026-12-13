@@ -66,7 +66,7 @@
 
         <dxlc:LayoutItem>
             <TextBlock TextWrapping="Wrap"
-                       Text="The clip editor's font is on the Editor tab, and the printing font is on the Printing tab." />
+                       Text="These fonts don't change the clip editor: set its font and size on the Editor tab. The printing font is on the Printing tab." />
         </dxlc:LayoutItem>
 
     </dxlc:LayoutControl>

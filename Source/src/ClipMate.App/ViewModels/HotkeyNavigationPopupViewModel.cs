@@ -28,4 +28,9 @@ public sealed class HotkeyNavigationPopupViewModel
     /// Gets a thumbnail of an image clip, or <c>null</c>.
     /// </summary>
     public ImageSource? Thumbnail { get; init; }
+
+    /// <summary>
+    /// Gets the fonts chosen on the Fonts options tab.
+    /// </summary>
+    public HotkeyNavigationPopupFonts Fonts { get; init; } = HotkeyNavigationPopupFonts.Default;
 }

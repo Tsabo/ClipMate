@@ -7,7 +7,7 @@
 
     <!-- The hotkey navigation popup: the clip the Scroll Next / Previous hotkeys reached. The notification window does
          not follow the DevExpress theme, so there is one frame per application theme around the same content, keyed by
-         the AppTheme it is for. -->
+         the AppTheme it is for. AppFonts doesn't reach it either, so the fonts from the Fonts options tab are bound. -->
 
     <converters:NotNullToVisibilityConverter x:Key="NotNullToVisibilityConverter" />
 
@@ -20,6 +20,8 @@
                        Source="pack://application:,,,/ClipMate.App;component/Assets/icon.ico"
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="{Binding Description.Title}"
+                           FontFamily="{Binding Fonts.TitleFontFamily}"
+                           FontSize="{Binding Fonts.TitleFontSize}"
                            VerticalAlignment="Center"
                            FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis" />
@@ -28,7 +30,8 @@
                        Margin="0,2,0,0"
                        Opacity="0.7"
                        Text="{Binding Description.Collection}"
-                       FontSize="11"
+                       FontFamily="{Binding Fonts.TitleFontFamily}"
+                       FontSize="{Binding Fonts.CollectionFontSize}"
                        TextTrimming="CharacterEllipsis" />
             <Image DockPanel.Dock="Top"
                    Margin="0,6,0,0"
@@ -38,8 +41,8 @@
                    Visibility="{Binding Thumbnail, Converter={StaticResource NotNullToVisibilityConverter}}" />
             <TextBlock Margin="0,6,0,0"
                        Text="{Binding PreviewText}"
-                       FontFamily="Consolas"
-                       FontSize="11"
+                       FontFamily="{Binding Fonts.PreviewFontFamily}"
+                       FontSize="{Binding Fonts.PreviewFontSize}"
                        TextTrimming="CharacterEllipsis"
                        Visibility="{Binding PreviewText, Converter={StaticResource NotNullToVisibilityConverter}}" />
         </DockPanel>
