@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Documentation Site Packages** - The packages used to build the documentation website are updated, which clears 20 Dependabot alerts in them (2 critical and 13 high severity among them), including cross-spawn, websocket-driver, ws, webpack-dev-middleware, http-proxy-middleware, css-what and terser. These packages are only used to build and preview the website, not by ClipMate itself.
+
 ## [1.5.0-beta] - 2026-12-13
 
 ### Added
