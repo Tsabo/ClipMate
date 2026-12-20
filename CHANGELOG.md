@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
+
 ### Security
 - **Documentation Site Packages** - The packages used to build the documentation website are updated, which clears 20 Dependabot alerts in them (2 critical and 13 high severity among them), including cross-spawn, websocket-driver, ws, webpack-dev-middleware, http-proxy-middleware, css-what and terser. These packages are only used to build and preview the website, not by ClipMate itself.
 
