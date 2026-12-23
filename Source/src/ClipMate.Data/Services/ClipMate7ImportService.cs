@@ -192,6 +192,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
                 result.ClipsImported, result.CollectionsImported, result.ShortcutsImported, result.EncryptedClipsImported,
                 result.DuplicateClipsSkipped, result.EncryptedClipsSkipped, result.UnreadableClipsSkipped);
 
+            await SaveImportDateAsync();
             Report(progressCallback, "Import complete.", isComplete: true);
             return result;
         }
@@ -209,6 +210,23 @@ public class ClipMate7ImportService : IClipMate7ImportService
                 throw new InvalidOperationException($"Unable to read the ClipMate 7 database: {ex.Message}", ex);
 
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Remembers when the import finished, for the "Since Last Import" collection. The import itself is done and stays
+    /// even if this can't be saved.
+    /// </summary>
+    private async Task SaveImportDateAsync()
+    {
+        try
+        {
+            _configurationService.Configuration.Export.DateLastImport = DateTime.Now;
+            await _configurationService.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to save the date of the ClipMate 7 import");
         }
     }
 

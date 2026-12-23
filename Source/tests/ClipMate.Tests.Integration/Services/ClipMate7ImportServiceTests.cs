@@ -276,10 +276,14 @@ public class ClipMate7ImportServiceTests
     public async Task ImportAsync_Twice_SecondImportAddsNothing()
     {
         await CreateEmptyTargetAsync();
-        var service = CreateService();
+        var configuration = new ClipMateConfiguration();
+        var service = CreateService(configuration);
         var options = new ClipMate7ImportOptions { SourceFolder = FixtureFolder, TargetDatabasePath = _targetPath };
 
+        var started = DateTime.Now;
         await service.ImportAsync(options);
+        await Assert.That(configuration.Export.DateLastImport).IsNotNull();
+        await Assert.That(configuration.Export.DateLastImport!.Value).IsGreaterThanOrEqualTo(started);
         var second = await service.ImportAsync(options);
 
         await Assert.That(second.ClipsImported).IsEqualTo(0);

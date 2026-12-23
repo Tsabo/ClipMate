@@ -65,7 +65,7 @@ internal sealed class Databases : IDatabases, IDisposable
     }
 
     private LocalDatabase CreateLocal(string key, DatabaseConfiguration configuration) =>
-        new(key, configuration, _databaseContextFactory, _searchService);
+        new(key, configuration, _databaseContextFactory, _searchService, _configurationService);
 
     private void OnChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
 }

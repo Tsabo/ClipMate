@@ -26,6 +26,7 @@ Virtual collections are specialized searches, not actual storage:
 - **Past 7 Days** - Clips from the last week
 - **Past 30 Days** - Clips from the last month
 - **All Bitmaps** - All image clips
+- **Since Last Import** and **Since Last Export** - Clips captured since you last imported or exported, or in the last 30 days if you never have
 
 ### About the Trashcan
 

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Nested Collections** - A collection placed below another one is now shown inside it in the collection tree, instead of at the top level, and can be moved up, down and between levels. Deleting a collection also deletes the collections inside it, and ClipMate says so before you confirm. It refuses when one of them is read-only.
 - **Deleting a Collection** - The clips of a deleted collection now go to the Trashcan, as in ClipMate 7, so you can restore them. They used to be deleted for good.
 - **Purging by Age** - Clips that pass a collection's age limit now go to the Trashcan, as in ClipMate 7, instead of being deleted for good. These collections are also no longer underlined as if they were never purged.
+- **Since Last Import and Since Last Export** - These two collections now start at the time of your last import or export. They always showed the last 30 days instead. A ClipMate 7 import counts too. Until you have imported or exported once, they still show 30 days.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

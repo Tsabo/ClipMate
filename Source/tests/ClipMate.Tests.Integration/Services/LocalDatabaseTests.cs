@@ -11,6 +11,7 @@ using ClipMate.Platform.Services;
 using ClipMate.Tests.Integration.Fakes;
 using CommunityToolkit.Mvvm.Messaging;
 using FakeItEasy;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
@@ -26,6 +27,8 @@ public class LocalDatabaseTests : IntegrationTestBase
     private IDatabaseContextFactory _factory = null!;
     private string _databaseFile = null!;
     private ISearchService _searchService = null!;
+    private readonly IConfigurationService _configurationService = A.Fake<IConfigurationService>();
+    private readonly ClipMateConfiguration _configuration = new();
     private LocalDatabase _database = null!;
     private Collection _inbox = null!;
     private Collection _work = null!;
@@ -42,6 +45,7 @@ public class LocalDatabaseTests : IntegrationTestBase
         // The context is in memory; the configured file only has to exist for the Database to be available
         _databaseFile = Path.GetTempFileName();
         _searchService = A.Fake<ISearchService>();
+        A.CallTo(() => _configurationService.Configuration).Returns(_configuration);
         _database = CreateDatabase(_databaseFile);
 
         _inbox = await AddCollectionAsync(new Collection { Title = "Inbox", SortKey = 100 });
@@ -315,8 +319,34 @@ public class LocalDatabaseTests : IntegrationTestBase
         await Assert.That(_database.Remote).IsNull();
     }
 
+    [Test]
+    public async Task GetClipPageAsync_SinceLastExportCollection_ListsClipsCapturedAfterIt()
+    {
+        // Arrange
+        var sinceExport = await AddCollectionAsync(new Collection
+        {
+            Title = "Since Last Export", SortKey = 550, ListType = CollectionListType.SqlBased,
+            Sql = "SELECT * FROM Clips WHERE CapturedAt >= '#DATELASTEXPORT#' AND Del = 0",
+        });
+
+        await AddClipAsync("Before", _inbox.Id, sortKey: 1);
+        await AddClipAsync("After", _inbox.Id, sortKey: 2);
+        _configuration.Export.DateLastExport = DateTime.Now.AddHours(-1);
+        var before = await DbContext.Clips.SingleAsync(p => p.Title == "Before");
+        before.CapturedAt = DateTimeOffset.Now.AddHours(-2);
+        var after = await DbContext.Clips.SingleAsync(p => p.Title == "After");
+        after.CapturedAt = DateTimeOffset.Now;
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var page = await _database.GetClipPageAsync(new ClipListScope.Collection(sinceExport.Id), 0, 10);
+
+        // Assert
+        await Assert.That(Titles(page)).IsEqualTo("After");
+    }
+
     private LocalDatabase CreateDatabase(string filePath) =>
-        new(_databaseKey, new DatabaseConfiguration { Name = "My Clips", FilePath = filePath }, _factory, _searchService);
+        new(_databaseKey, new DatabaseConfiguration { Name = "My Clips", FilePath = filePath }, _factory, _searchService, _configurationService);
 
 
     private async Task<Collection> AddCollectionAsync(Collection collection)

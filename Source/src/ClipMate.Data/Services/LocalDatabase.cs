@@ -15,19 +15,22 @@ namespace ClipMate.Data.Services;
 internal sealed class LocalDatabase : IDatabase
 {
     private readonly DatabaseConfiguration _configuration;
+    private readonly IConfigurationService _configurationService;
     private readonly IDatabaseContextFactory _databaseContextFactory;
     private readonly ISearchService _searchService;
 
     public LocalDatabase(string key,
         DatabaseConfiguration configuration,
         IDatabaseContextFactory databaseContextFactory,
-        ISearchService searchService)
+        ISearchService searchService,
+        IConfigurationService configurationService)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         Key = key;
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _databaseContextFactory = databaseContextFactory ?? throw new ArgumentNullException(nameof(databaseContextFactory));
         _searchService = searchService ?? throw new ArgumentNullException(nameof(searchService));
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
     }
 
     /// <inheritdoc />
@@ -85,7 +88,10 @@ internal sealed class LocalDatabase : IDatabase
                 // Smart and SQL-based collections run their own stored SQL, only for the page asked for
                 var entry = await _databaseContextFactory.GetCollectionRepository(Key).GetByIdAsync(collection.CollectionId, cancellationToken);
                 if (entry is { IsVirtual: true } && !string.IsNullOrWhiteSpace(entry.Sql))
-                    return await clips.ExecuteSqlPageAsync(VirtualCollectionSql.ReplacePlaceholders(entry.Sql, entry.RetentionLimit), offset, count, cancellationToken);
+                {
+                    var sql = VirtualCollectionSql.ReplacePlaceholders(entry.Sql, entry.RetentionLimit, _configurationService.Configuration.Export);
+                    return await clips.ExecuteSqlPageAsync(sql, offset, count, cancellationToken);
+                }
 
                 return await clips.GetPageByCollectionAsync(collection.CollectionId, offset, count, cancellationToken);
 

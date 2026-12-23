@@ -34,5 +34,5 @@ internal sealed class RepositoryDatabases(IDatabaseContextFactory factory, IRemo
     public IDatabase Get(string databaseKey) =>
         RemoteDatabaseKey.TryParse(databaseKey, out var address)
             ? new RemoteDatabaseProxy(new RemoteDatabase(address, "Remote", "Peer", PeerConnectionStatus.Online, null), _remoteDatabases)
-            : new LocalDatabase(databaseKey, new DatabaseConfiguration { Name = databaseKey, FilePath = _existingFile }, factory, A.Fake<ISearchService>());
+            : new LocalDatabase(databaseKey, new DatabaseConfiguration { Name = databaseKey, FilePath = _existingFile }, factory, A.Fake<ISearchService>(), A.Fake<IConfigurationService>());
 }

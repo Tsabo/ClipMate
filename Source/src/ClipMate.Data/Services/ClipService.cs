@@ -503,7 +503,7 @@ public class ClipService : IClipService
             throw new ArgumentException("SQL query cannot be null or empty.", nameof(sqlQuery));
 
         // Replace placeholders with actual values
-        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit);
+        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit, _configurationService.Configuration.Export);
 
         _logger.LogDebug("Executing virtual collection SQL query: {Query}", processedQuery);
 
@@ -534,7 +534,7 @@ public class ClipService : IClipService
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
 
-        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit);
+        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit, _configurationService.Configuration.Export);
         _logger.LogDebug("Executing virtual collection SQL query for clips {Offset} to {Last}: {Query}", offset, offset + count - 1, processedQuery);
 
         try
