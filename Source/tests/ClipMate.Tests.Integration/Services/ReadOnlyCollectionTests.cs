@@ -65,6 +65,7 @@ public class ReadOnlyCollectionTests : IntegrationTestBase
 
         // Act & Assert
         await AssertRefusedAsync(() => _clips.TransformTextAsync(_databaseKey, _clipId, p => p.ToUpperInvariant(), null));
+        await AssertRefusedAsync(() => _clips.RestoreTextAsync(_databaseKey, new ClipTextChange(_clipId, "before", null, null)));
         await AssertRefusedAsync(() => _clips.ConvertFilePointerToTextAsync(_databaseKey, _clipId));
         await AssertRefusedAsync(() => _clips.EncryptClipsAsync(_databaseKey, [_clipId], key));
         await AssertRefusedAsync(() => append.AppendClipsAsync([clip, clip], "\\n", false));

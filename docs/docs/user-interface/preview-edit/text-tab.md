@@ -31,7 +31,7 @@ The editor toolbar provides quick access to many text manipulation features:
 | **Text Cleanup** | Opens [Text Cleanup Options](clean-up-text.md#text-cleanup-options) |
 | **Trim** | Removes leading/trailing whitespace |
 | **Find/Replace** | Search and replace text |
-| **Undo** | Reverses last edit |
+| **Undo** | Reverses the last edit made since you selected the clip. Click it again to go back further |
 | **Check Spelling** | Checks the clip's spelling one word at a time (F7, or **Edit** > **Check Spelling**), with Change, Change All, Ignore, Ignore All and Add to Dictionary. Uses the spell checker built into Windows, in your Windows language |
 | **Highlight URLs** | Makes URLs clickable |
 | **Highlight HTML** | Syntax highlights HTML tags |
@@ -50,7 +50,16 @@ To convert clips without opening them in the editor, select one or more clips in
 | **Sentence case.** | Ctrl+Alt+S | This is an example. |
 | **iNVERT cASE** | Ctrl+Alt+I | tHIS IS AN EXAMPLE. |
 
-The command converts each clip's text and title. Because a clip's other formats would still hold the old text, ClipMate removes them, so the clip is plain text afterward. You can't undo this. To convert only part of a clip, select the text in the editor and use **Change Case** on the editor toolbar instead.
+The command converts each clip's text and title. Because a clip's other formats would still hold the old text, ClipMate removes them, so the clip is plain text afterward. **Edit** > **Undo** brings back the text and title, but not the other formats. To convert only part of a clip, select the text in the editor and use **Change Case** on the editor toolbar instead.
+
+## Undo a Change
+
+**Edit** > **Undo** takes back the last change to a clip's text, even after ClipMate has saved it. It works for:
+
+- Typing, pasting and toolbar commands in the editor. ClipMate saves an edit when you pause, and **Undo** takes back what you changed since the save before that.
+- The commands on the **Edit** menu that change the text of the selected clips: **Case Conversion**, **Clean-Up Text...**, **Remove Linebreaks**, **Shift Left** and **Shift Right**. If one changed several clips, **Undo** changes them all back.
+
+**Undo** goes back one step only. It's grayed out when there is nothing to undo, and while a clip that wasn't part of the change is selected. Changes to encrypted clips can't be undone this way.
 
 ## Rectangular Selections
 

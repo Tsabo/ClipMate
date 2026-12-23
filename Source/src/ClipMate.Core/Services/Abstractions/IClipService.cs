@@ -300,6 +300,16 @@ public interface IClipService
     Task<Clip?> TransformTextAsync(string databaseKey, Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Undoes a change to a clip's text: puts back the text, and the title unless it was changed again since. The clip's
+    /// other Formats stay as they are.
+    /// </summary>
+    /// <param name="databaseKey">The database key (path).</param>
+    /// <param name="change">What the change replaced.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The changed clip, or null if the clip isn't found, is encrypted, or has no text.</returns>
+    Task<Clip?> RestoreTextAsync(string databaseKey, ClipTextChange change, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Moves a clip to the top or bottom of its collection's manual sort order.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>

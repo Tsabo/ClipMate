@@ -1,136 +1,89 @@
+using ClipMate.Core.Models;
 using ClipMate.Data.Services;
 
 namespace ClipMate.Tests.Unit.Services;
 
 /// <summary>
-/// Unit tests for UndoService.
-/// Tests single-level undo functionality for text editor operations.
-/// Per user manual: undo applies only to text edits and toolbar transformations, not clip operations.
+/// Unit tests for UndoService, which remembers one change to clips' text.
 /// </summary>
 public class UndoServiceTests : TestFixtureBase
 {
-    [Test]
-    public async Task CanUndo_Initially_ReturnsFalse()
-    {
-        // Arrange
-        var service = new UndoService();
-
-        // Act & Assert
-        await Assert.That(service.CanUndo).IsFalse();
-    }
+    private readonly UndoService _service = new();
 
     [Test]
-    public async Task PushState_WithTextContent_EnablesUndo()
-    {
-        // Arrange
-        var service = new UndoService();
-        const string initialContent = "Original text";
+    public async Task LastChange_Initially_IsNull() => await Assert.That(_service.LastChange).IsNull();
 
+    [Test]
+    public async Task Record_KeepsOnlyTheLatestChange()
+    {
         // Act
-        service.PushState(initialContent);
+        _service.Record(CreateChange(Guid.NewGuid()));
+        var latest = CreateChange(Guid.NewGuid());
+        _service.Record(latest);
 
         // Assert
-        await Assert.That(service.CanUndo).IsTrue();
+        await Assert.That(_service.LastChange).IsSameReferenceAs(latest);
     }
 
     [Test]
-    public async Task Undo_AfterPushState_RestoresPreviousContent()
+    public async Task Forget_TheLastChange_LeavesNothingToUndo()
     {
         // Arrange
-        var service = new UndoService();
-        const string originalContent = "Original text";
-        service.PushState(originalContent);
+        var change = CreateChange(Guid.NewGuid());
+        _service.Record(change);
 
         // Act
-        var result = service.Undo();
+        _service.Forget(change);
 
         // Assert
-        await Assert.That(result).IsEqualTo(originalContent);
+        await Assert.That(_service.LastChange).IsNull();
     }
 
     [Test]
-    public async Task Undo_WithoutPriorState_ReturnsNull()
+    public async Task Forget_AnOlderChange_KeepsTheNewerOne()
     {
-        // Arrange
-        var service = new UndoService();
+        // Arrange - a change made while the older one was being undone
+        var older = CreateChange(Guid.NewGuid());
+        var newer = CreateChange(Guid.NewGuid());
+        _service.Record(older);
+        _service.Record(newer);
 
         // Act
-        var result = service.Undo();
+        _service.Forget(older);
 
         // Assert
-        await Assert.That(result).IsNull();
+        await Assert.That(_service.LastChange).IsSameReferenceAs(newer);
     }
 
     [Test]
-    public async Task CanUndo_AfterUndo_ReturnsFalse()
+    public async Task LastChangeChanged_IsRaisedByRecordAndForget()
     {
         // Arrange
-        var service = new UndoService();
-        service.PushState("Some text");
+        var raised = 0;
+        _service.LastChangeChanged += (_, _) => raised++;
+        var change = CreateChange(Guid.NewGuid());
 
         // Act
-        service.Undo();
+        _service.Record(change);
+        _service.Forget(change);
 
-        // Assert - single-level undo, so after one undo, no more available
-        await Assert.That(service.CanUndo).IsFalse();
+        // Assert
+        await Assert.That(raised).IsEqualTo(2);
     }
 
     [Test]
-    public async Task PushState_MultipleTimes_KeepsOnlyLastState()
+    public async Task Includes_OnlyTheClipsChangedInThatDatabase()
     {
         // Arrange
-        var service = new UndoService();
-        service.PushState("First state");
-        service.PushState("Second state");
-        service.PushState("Third state");
-
-        // Act - single-level undo should only restore third state
-        var result = service.Undo();
+        var clipId = Guid.NewGuid();
+        var change = CreateChange(clipId);
 
         // Assert
-        await Assert.That(result).IsEqualTo("Third state");
-        await Assert.That(service.CanUndo).IsFalse(); // No more undo available
+        await Assert.That(change.Includes("db", clipId)).IsTrue();
+        await Assert.That(change.Includes("other", clipId)).IsFalse();
+        await Assert.That(change.Includes("db", Guid.NewGuid())).IsFalse();
+        await Assert.That(change.Includes("db", null)).IsFalse();
     }
 
-    [Test]
-    public async Task Clear_RemovesUndoState()
-    {
-        // Arrange
-        var service = new UndoService();
-        service.PushState("Some text");
-
-        // Act
-        service.Clear();
-
-        // Assert
-        await Assert.That(service.CanUndo).IsFalse();
-        await Assert.That(service.Undo()).IsNull();
-    }
-
-    [Test]
-    public async Task PushState_WithNullContent_DoesNotEnableUndo()
-    {
-        // Arrange
-        var service = new UndoService();
-
-        // Act
-        service.PushState(null);
-
-        // Assert
-        await Assert.That(service.CanUndo).IsFalse();
-    }
-
-    [Test]
-    public async Task PushState_WithEmptyString_EnablesUndo()
-    {
-        // Arrange
-        var service = new UndoService();
-
-        // Act
-        service.PushState(string.Empty);
-
-        // Assert
-        await Assert.That(service.CanUndo).IsTrue();
-        await Assert.That(service.Undo()).IsEqualTo(string.Empty);
-    }
+    private static UndoableTextChange CreateChange(Guid clipId) => new("db", [new ClipTextChange(clipId, "before", null, null)]);
 }

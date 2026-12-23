@@ -45,6 +45,7 @@ public class ClipOperationsCoordinator :
     IRecipient<ShiftTextRequestedEvent>,
     IRecipient<StripNonTextRequestedEvent>,
     IRecipient<CaseConversionRequestedEvent>,
+    IRecipient<UndoTextChangeRequestedEvent>,
     IRecipient<ShowClipPropertiesRequestedEvent>,
     IRecipient<ClipSelectedEvent>,
     IRecipient<EncryptClipsRequestedEvent>,
@@ -73,6 +74,7 @@ public class ClipOperationsCoordinator :
     private readonly ISearchService _searchService;
     private readonly IServiceProvider _serviceProvider;
     private readonly TextTransformService _textTransformService;
+    private readonly IUndoService _undoService;
 
     // Guard flag to prevent infinite decryption loop
     private bool _isDecryptingClip;
@@ -90,10 +92,12 @@ public class ClipOperationsCoordinator :
         IServiceProvider serviceProvider,
         ICurrentClipWriter currentClipWriter,
         TextTransformService textTransformService,
+        IUndoService undoService,
         ILogger<ClipOperationsCoordinator> logger)
     {
         _currentClipWriter = currentClipWriter ?? throw new ArgumentNullException(nameof(currentClipWriter));
         _textTransformService = textTransformService ?? throw new ArgumentNullException(nameof(textTransformService));
+        _undoService = undoService ?? throw new ArgumentNullException(nameof(undoService));
         _activeWindowService = activeWindowService ?? throw new ArgumentNullException(nameof(activeWindowService));
         _clipListViewModel = clipListViewModel ?? throw new ArgumentNullException(nameof(clipListViewModel));
         _collectionTreeViewModel = collectionTreeViewModel ?? throw new ArgumentNullException(nameof(collectionTreeViewModel));
@@ -131,6 +135,7 @@ public class ClipOperationsCoordinator :
         _messenger.Register<ShiftTextRequestedEvent>(this);
         _messenger.Register<StripNonTextRequestedEvent>(this);
         _messenger.Register<CaseConversionRequestedEvent>(this);
+        _messenger.Register<UndoTextChangeRequestedEvent>(this);
         _messenger.Register<ShowClipPropertiesRequestedEvent>(this);
         _messenger.Register<ClipSelectedEvent>(this);
         _messenger.Register<ShowEncryptionCancelledEvent>(this);
@@ -220,15 +225,32 @@ public class ClipOperationsCoordinator :
         try
         {
             var changedCount = 0;
+            var textChanges = new List<ClipTextChange>();
             foreach (var clip in selectedClips)
             {
-                var changed = await _clipService.TransformTextAsync(databaseKey, clip.Id, transform, titleTransform);
+                var previousText = string.Empty;
+                var previousTitle = clip.Title;
+                var isTextChanged = false;
+                var changed = await _clipService.TransformTextAsync(databaseKey, clip.Id, p =>
+                {
+                    previousText = p;
+                    var text = transform(p);
+                    isTextChanged |= text != p;
+                    return text;
+                }, titleTransform == null ? null : p => titleTransform(previousTitle = p));
+
                 if (changed == null)
                     continue;
+
+                if (isTextChanged || titleTransform != null && changed.Title != previousTitle)
+                    textChanges.Add(new ClipTextChange(clip.Id, previousText, titleTransform == null ? changed.Title : previousTitle, changed.Title));
 
                 ShowConvertedClip(clip, changed);
                 changedCount++;
             }
+
+            if (textChanges.Count > 0)
+                _undoService.Record(new UndoableTextChange(databaseKey, textChanges));
 
             if (changedCount == 0)
             {
@@ -248,6 +270,61 @@ public class ClipOperationsCoordinator :
         {
             _logger.LogError(ex, "Failed to change the text of the selected clips");
             SendStatus("Error changing the selected clips", true);
+        }
+    }
+
+    /// <summary>
+    /// Handles Edit > Undo: puts back what the last edit or text tool changed, in the clips it changed.
+    /// </summary>
+    public async void Receive(UndoTextChangeRequestedEvent message)
+    {
+        if (_undoService.LastChange is not { } change)
+        {
+            _logger.LogDebug("Nothing to undo");
+            return;
+        }
+
+        if (RejectIfReadOnlyDatabase())
+            return;
+
+        var shownClips = _clipListViewModel.Clips.Where(p => change.Includes(change.DatabaseKey, p.Id)).ToList();
+        if (await RejectIfInReadOnlyCollectionAsync(shownClips))
+            return;
+
+        try
+        {
+            var restoredIds = new List<Guid>();
+            foreach (var clipChange in change.Clips)
+            {
+                var restored = await _clipService.RestoreTextAsync(change.DatabaseKey, clipChange);
+                if (restored == null)
+                    continue;
+
+                restoredIds.Add(restored.Id);
+                if (shownClips.FirstOrDefault(p => p.Id == restored.Id) is { } shown)
+                    ShowConvertedClip(shown, restored);
+            }
+
+            _undoService.Forget(change);
+
+            if (restoredIds.Count == 0)
+            {
+                SendStatus("Can't undo: the clip was deleted or encrypted since");
+                return;
+            }
+
+            // Show the text in the viewer
+            if (_clipListViewModel.SelectedClip is { } selectedClip)
+                _messenger.Send(new ClipSelectedEvent(selectedClip, change.DatabaseKey, false));
+
+            await _currentClipWriter.MakeCurrentAsync(change.DatabaseKey, restoredIds[0]);
+
+            SendStatus($"Undid the last change to {restoredIds.Count} clip(s)");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to undo the last text change");
+            SendStatus("Error undoing the last change", true);
         }
     }
 

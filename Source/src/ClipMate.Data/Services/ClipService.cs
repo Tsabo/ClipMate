@@ -154,6 +154,15 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
+    public async Task<Clip?> RestoreTextAsync(string databaseKey, ClipTextChange change, CancellationToken cancellationToken = default)
+    {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [change.ClipId], cancellationToken);
+        var repository = GetRepository(databaseKey);
+        return await repository.RestoreTextAsync(change, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<bool> MoveClipSortOrderAsync(string databaseKey, Guid clipId, bool toTop, CancellationToken cancellationToken = default)
     {
         _databaseContextFactory.ThrowIfReadOnly(databaseKey);

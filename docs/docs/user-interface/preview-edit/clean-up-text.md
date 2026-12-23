@@ -13,10 +13,10 @@ Text copied from an email or a web page often arrives with quote marks, stray sp
 | **Remove Linebreaks** | Ctrl+Alt+B | Joins the lines of each paragraph |
 | **Strip Out Non-TEXT Data Formats** | Ctrl+Alt+T | Keeps the clip's plain text and removes everything else |
 
-These commands save the change to the clip, and you can't undo it. Afterward, the first selected clip is on the clipboard, ready to paste.
+These commands save the change to the clip. To take back the last one, choose **Edit** > [**Undo**](text-tab.md#undo-a-change). Afterward, the first selected clip is on the clipboard, ready to paste.
 
 :::caution Other formats are removed
-All three commands leave a clip with only its plain text. Its HTML, rich text and pictures are removed, since they would still hold the old text. A clip with no text, such as a picture, and an encrypted clip stay as they are.
+All three commands leave a clip with only its plain text. Its HTML, rich text and pictures are removed, since they would still hold the old text. **Undo** doesn't bring them back. A clip with no text, such as a picture, and an encrypted clip stay as they are.
 :::
 
 ## Remove Linebreaks

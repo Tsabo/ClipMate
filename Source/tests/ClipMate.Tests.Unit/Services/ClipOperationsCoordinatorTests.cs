@@ -10,6 +10,7 @@ using ClipMate.Core.Services;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Core.ValueObjects;
 using ClipMate.Data;
+using ClipMate.Data.Services;
 using ClipMate.Tests.Unit.Fakes;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -35,6 +36,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
     private IPowerPaste _mockPowerPaste = null!;
     private ISearchService _mockSearchService = null!;
     private IServiceProvider _mockServiceProvider = null!;
+    private readonly UndoService _undoService = new();
 
     [Before(Test)]
     public void Setup()
@@ -101,6 +103,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
             _mockServiceProvider,
             A.Fake<ICurrentClipWriter>(),
             new TextTransformService(),
+            _undoService,
             A.Fake<ILogger<ClipOperationsCoordinator>>());
 
         // Clear any cached keys
@@ -351,6 +354,96 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         await Assert.That(clip.Macro).IsFalse();
         A.CallTo(_mockClipService).Where(p => p.Method.Name != nameof(IClipService.GetByIdAsync)).MustNotHaveHappened();
     }
+
+    #endregion
+
+    #region Undo
+
+    [Test]
+    public async Task CaseConversion_IsRecordedForUndo_WithTheTextAndTitleItReplaced()
+    {
+        // Arrange
+        var clip = AddSelectedClip("My Title");
+        SetStoredText("My Text");
+
+        // Act
+        _coordinator.Receive(new CaseConversionRequestedEvent(CaseConversionType.Upper));
+
+        // Assert
+        var change = _undoService.LastChange!;
+        await Assert.That(change.Includes("test-database-path", clip.Id)).IsTrue();
+        await Assert.That(change.Clips.Single()).IsEqualTo(new ClipTextChange(clip.Id, "My Text", "My Title", "MY TITLE"));
+    }
+
+    [Test]
+    public async Task ATextToolThatChangesNothing_KeepsTheEarlierUndo()
+    {
+        // Arrange
+        var earlier = new UndoableTextChange("test-database-path", [new ClipTextChange(Guid.NewGuid(), "before", null, null)]);
+        _undoService.Record(earlier);
+        AddSelectedClip("TITLE");
+        SetStoredText("TEXT");
+
+        // Act
+        _coordinator.Receive(new CaseConversionRequestedEvent(CaseConversionType.Upper));
+
+        // Assert
+        await Assert.That(_undoService.LastChange).IsSameReferenceAs(earlier);
+    }
+
+    [Test]
+    public async Task Undo_RestoresTheClipThatWasChanged_NotTheOneSelectedNow()
+    {
+        // Arrange
+        AddSelectedClip("Another clip");
+        var changedClip = new ClipTextChange(Guid.NewGuid(), "before", null, null);
+        _undoService.Record(new UndoableTextChange("db", [changedClip]));
+        A.CallTo(() => _mockClipService.RestoreTextAsync(A<string>._, A<ClipTextChange>._, A<CancellationToken>._)).Returns(new Clip { Id = changedClip.ClipId });
+
+        // Act
+        _coordinator.Receive(new UndoTextChangeRequestedEvent());
+
+        // Assert - and there is only one level
+        A.CallTo(() => _mockClipService.RestoreTextAsync("db", changedClip, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _mockClipService.RestoreTextAsync(A<string>._, A<ClipTextChange>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Assert.That(_undoService.LastChange).IsNull();
+    }
+
+    [Test]
+    public async Task Undo_InAReadOnlyCollection_IsRefusedAndKept()
+    {
+        // Arrange
+        var clip = AddSelectedClip("Title");
+        _undoService.Record(new UndoableTextChange("test-database-path", [new ClipTextChange(clip.Id, "before", null, null)]));
+        A.CallTo(() => _mockCollectionService.AnyReadOnlyAsync(A<string>._, A<IEnumerable<Guid?>>._, A<CancellationToken>._)).Returns(true);
+
+        // Act
+        _coordinator.Receive(new UndoTextChangeRequestedEvent());
+
+        // Assert
+        A.CallTo(() => _mockClipService.RestoreTextAsync(A<string>._, A<ClipTextChange>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(_undoService.LastChange).IsNotNull();
+    }
+
+    private Clip AddSelectedClip(string title)
+    {
+        var clip = new Clip { Id = Guid.NewGuid(), Title = title };
+        _mockClipListViewModel.Clips.Add(clip);
+        _mockClipListViewModel.SelectedClips.Add(clip);
+        return clip;
+    }
+
+    /// <summary>
+    /// Runs the text tools' changes on this text and the clip's title, as the database would.
+    /// </summary>
+    private void SetStoredText(string text) =>
+        A.CallTo(() => _mockClipService.TransformTextAsync(A<string>._, A<Guid>._, A<Func<string, string>>._, A<Func<string, string>?>._, A<CancellationToken>._))
+            .ReturnsLazily((string _, Guid id, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken _) =>
+            {
+                transform(text);
+                var title = _mockClipListViewModel.Clips.Single(p => p.Id == id).Title!;
+                return Task.FromResult<Clip?>(new Clip { Id = id, Title = titleTransform == null ? title : titleTransform(title) });
+            });
 
     #endregion
 

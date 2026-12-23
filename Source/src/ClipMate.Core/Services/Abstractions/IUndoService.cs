@@ -1,32 +1,30 @@
+using ClipMate.Core.Models;
+
 namespace ClipMate.Core.Services.Abstractions;
 
 /// <summary>
-/// Service for managing single-level undo operations for text editor.
-/// Per user manual: undo applies only to text edits and toolbar transformations.
-/// Does NOT support clip-level operations (create/delete/move).
+/// Remembers the last change to the text of clips for Edit > Undo, which is one level deep. Edits and the text tools can be
+/// undone; creating, moving and deleting clips can't.
 /// </summary>
 public interface IUndoService
 {
     /// <summary>
-    /// Gets whether undo is currently available.
+    /// The change Undo would undo, or null if there is none.
     /// </summary>
-    bool CanUndo { get; }
+    UndoableTextChange? LastChange { get; }
 
     /// <summary>
-    /// Pushes the current text state onto the undo stack.
-    /// Only keeps the most recent state (single-level undo).
+    /// Raised when <see cref="LastChange" /> changes.
     /// </summary>
-    /// <param name="content">The text content to save for undo.</param>
-    void PushState(string? content);
+    event EventHandler? LastChangeChanged;
 
     /// <summary>
-    /// Performs undo operation and returns the previous text content.
+    /// Remembers a change, in place of the one before.
     /// </summary>
-    /// <returns>The previous text content, or null if no undo is available.</returns>
-    string? Undo();
+    void Record(UndoableTextChange change);
 
     /// <summary>
-    /// Clears the undo state.
+    /// Forgets a change that was undone, unless a newer one has replaced it.
     /// </summary>
-    void Clear();
+    void Forget(UndoableTextChange change);
 }

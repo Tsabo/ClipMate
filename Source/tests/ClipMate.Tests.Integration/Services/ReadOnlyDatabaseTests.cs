@@ -121,6 +121,7 @@ public class ReadOnlyDatabaseTests
             ["delete old clips"] = () => _clips.DeleteOlderThanAsync(_archiveKey, DateTime.MaxValue),
             ["convert file pointer"] = () => _clips.ConvertFilePointerToTextAsync(_archiveKey, _clipId),
             ["transform text"] = () => _clips.TransformTextAsync(_archiveKey, _clipId, p => p.ToUpperInvariant(), null),
+            ["undo text change"] = () => _clips.RestoreTextAsync(_archiveKey, new ClipTextChange(_clipId, "before", null, null)),
             ["sort order"] = () => _clips.MoveClipSortOrderAsync(_archiveKey, _clipId, true),
             ["copy clip"] = () => _clips.CopyClipAsync(_archiveKey, _clipId, _collection.Id),
             ["move clip"] = () => _clips.MoveClipAsync(_archiveKey, _clipId, _collection.Id),

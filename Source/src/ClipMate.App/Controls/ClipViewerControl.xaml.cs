@@ -38,7 +38,8 @@ namespace ClipMate.App.Controls;
 /// Listens to ClipSelectedEvent, PreferencesChangedEvent, and ClipCacheExpiredMessage via MVVM Toolkit Messenger.
 /// </summary>
 public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipient<PreferencesChangedEvent>, IRecipient<ClipCacheExpiredMessage>,
-    IRecipient<PowerPasteFragmentChangedEvent>, IRecipient<CheckSpellingRequestedEvent>
+    IRecipient<PowerPasteFragmentChangedEvent>, IRecipient<CheckSpellingRequestedEvent>,
+    IRecipient<UndoTextChangeRequestedEvent>
 {
     #region Constructor
 
@@ -58,6 +59,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _clipService = serviceProvider.GetRequiredService<IClipService>();
         _collectionService = serviceProvider.GetRequiredService<ICollectionService>();
         _currentClipWriter = serviceProvider.GetRequiredService<ICurrentClipWriter>();
+        _undoService = serviceProvider.GetRequiredService<IUndoService>();
         _blobCacheService = serviceProvider.GetRequiredService<IDecryptedBlobCacheService>();
         _databases = serviceProvider.GetRequiredService<IDatabases>();
 
@@ -88,6 +90,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Register<ClipCacheExpiredMessage>(this);
             _messenger.Register<PowerPasteFragmentChangedEvent>(this);
             _messenger.Register<CheckSpellingRequestedEvent>(this);
+            _messenger.Register<UndoTextChangeRequestedEvent>(this);
 
             // Apply initial editor settings
             ApplyEditorSettings();
@@ -120,6 +123,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Unregister<ClipCacheExpiredMessage>(this);
             _messenger.Unregister<PowerPasteFragmentChangedEvent>(this);
             _messenger.Unregister<CheckSpellingRequestedEvent>(this);
+            _messenger.Unregister<UndoTextChangeRequestedEvent>(this);
 
             // Cancel any ongoing load operation
             _loadCancellationTokenSource?.Cancel();
@@ -193,8 +197,8 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         var databaseKey = message.DatabaseKey;
         _logger.LogInformation("[ClipViewer] Received ClipSelectedEvent - ClipId: {ClipId}, DatabaseKey: {DatabaseKey}, IsTacked: {IsTacked}", clipId, databaseKey, _toolbarViewModel.IsTacked);
 
-        // If tacked, ignore clip selection events (keep viewer pinned to current clip)
-        if (_toolbarViewModel.IsTacked)
+        // If tacked, ignore the selection of another clip (keep viewer pinned to current clip)
+        if (_toolbarViewModel.IsTacked && clipId != ClipId)
         {
             _logger.LogDebug("[ClipViewer] Ignoring ClipSelectedEvent because viewer is tacked");
             return;
@@ -261,6 +265,16 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
         message.Handled = true;
         EditText(HandleCheckSpellingAsync);
+    }
+
+    /// <summary>
+    /// Edit > Undo: an edit of the clip being undone that isn't saved yet is part of what is undone, so it must not be saved
+    /// over the restored text before that is shown.
+    /// </summary>
+    public void Receive(UndoTextChangeRequestedEvent message)
+    {
+        if (_undoService.LastChange?.Includes(_currentDatabaseKey, ClipId) == true)
+            _textEditorTextDirty = false;
     }
 
     public void Receive(PowerPasteFragmentChangedEvent message)
@@ -330,6 +344,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     private readonly ICurrentClipWriter _currentClipWriter;
     private readonly IDecryptedBlobCacheService _blobCacheService;
     private readonly IDatabases _databases;
+    private readonly IUndoService _undoService;
     private readonly SemaphoreSlim _loadSemaphore = new(1, 1);
 
     private CancellationTokenSource? _loadCancellationTokenSource;
@@ -1082,6 +1097,10 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         if (_textFormatClipDataId == null || TextEditor.IsReadOnly)
             return;
 
+        // Undo is offered as soon as the user types; saving the edit adds what it did to the title
+        if (!_textEditorTextDirty && _textBlobs.TryGetValue(_textFormatClipDataId.Value, out var blob))
+            RecordTextChange(blob.Data, TextEditor.Text, null, null);
+
         _textEditorTextDirty = true;
         // Trigger debounced save
         _debouncedTextSave?.Invoke();
@@ -1229,6 +1248,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             // Save text content to BlobTxt only if text changed
             if (textChanged && _textBlobs.TryGetValue(_textFormatClipDataId.Value, out var blob))
             {
+                var previousText = blob.Data;
                 blob.Data = newText;
                 await blobRepository.UpdateTextAsync(blob);
                 _logger.LogDebug("[ClipViewer] Saved text content ({TextLength} chars)", newText.Length);
@@ -1255,6 +1275,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
                         // Update clip title if AutoChangeClipTitles is enabled AND CustomTitle is false
                         // If CustomTitle=true, the user manually renamed the clip and title should never auto-update
+                        var previousTitle = clip.Title;
                         if (_configurationService.Configuration.Preferences.AutoChangeClipTitles && !clip.CustomTitle)
                         {
                             var newTitle = GenerateClipTitle(newText);
@@ -1270,6 +1291,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
                         // Save all clip changes (hash, checksum, and possibly title)
                         await clipRepository.UpdateAsync(clip);
+                        RecordTextChange(previousText, newText, previousTitle, clip.Title);
                     }
                 }
             }
@@ -1329,6 +1351,22 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             MessageBox.Show($"Error saving text: {ex.Message}", "Save Error",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>
+    /// Remembers an edit of the clip shown for Edit > Undo.
+    /// </summary>
+    private void RecordTextChange(string previousText, string newText, string? previousTitle, string? changedTitle)
+    {
+        // The editor changes line endings as it loads a clip, which is not an edit
+        if (previousText.ReplaceLineEndings("\n") == newText.ReplaceLineEndings("\n"))
+            return;
+
+        // The text of an encrypted clip must not be kept once the clip is locked again
+        if (_currentClip is not { Encrypted: false } || string.IsNullOrEmpty(_currentDatabaseKey))
+            return;
+
+        _undoService.Record(new UndoableTextChange(_currentDatabaseKey, [new ClipTextChange(_currentClip.Id, previousText, previousTitle, changedTitle)]));
     }
 
     /// <summary>
@@ -1944,7 +1982,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
                     Dispatcher.InvokeAsync(async () =>
                     {
                         var cleaned = _textTransformService.CleanUpText(currentText, dialog.Options);
-                        await TextEditor.SetTextAsync(cleaned);
+                        await TextEditor.ReplaceAllTextAsync(cleaned);
                         _logger.LogInformation("Text cleanup applied - {Length} characters", cleaned.Length);
                     });
                 }
