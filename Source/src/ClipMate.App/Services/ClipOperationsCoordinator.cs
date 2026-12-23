@@ -1604,7 +1604,7 @@ public class ClipOperationsCoordinator :
                 var title = viewModel.Title ?? string.Empty;
                 SendStatus($"Updated clip: {title}");
 
-                _logger.LogInformation("Renamed clip {ClipId} to '{Title}'", selectedClip.Id, viewModel.Title);
+                _logger.LogInformation("Renamed clip {ClipId}", selectedClip.Id);
             }
             else
                 SendStatus("Rename cancelled");

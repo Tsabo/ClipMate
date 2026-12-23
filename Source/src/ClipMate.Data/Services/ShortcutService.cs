@@ -137,7 +137,7 @@ public class ShortcutService
     /// <param name="cancellationToken">Cancellation token.</param>
     public async Task UpdateClipShortcutAsync(string databaseKey, Guid clipId, string? nickname, string? title = null, CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("UpdateClipShortcutAsync called: DatabaseKey='{DatabaseKey}', ClipId={ClipId}, Nickname='{Nickname}', Title='{Title}'", databaseKey, clipId, nickname, title);
+        _logger.LogInformation("UpdateClipShortcutAsync called: DatabaseKey='{DatabaseKey}', ClipId={ClipId}, Nickname='{Nickname}', TitleChanged={TitleChanged}", databaseKey, clipId, nickname, title != null);
 
         await using var context = _databaseManager.CreateDatabaseContext(databaseKey);
         if (context == null)
@@ -206,7 +206,7 @@ public class ShortcutService
         {
             clip.Title = title;
             clip.CustomTitle = true;
-            _logger.LogInformation("Updated clip {ClipId} title to '{Title}' in database {DatabaseKey}", clipId, title, databaseKey);
+            _logger.LogInformation("Updated the title of clip {ClipId} in database {DatabaseKey}", clipId, databaseKey);
         }
 
         if (!hasNickname)

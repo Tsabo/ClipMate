@@ -61,8 +61,8 @@ public partial class RenameClipDialogViewModel : ObservableObject
         Title = currentTitle;
         ShortCut = currentShortcut;
 
-        _logger.LogDebug("Initialized with ClipId={ClipId}, DatabaseKey='{DatabaseKey}', Title='{Title}', Shortcut='{Shortcut}'", 
-            clipId, databaseKey, currentTitle, currentShortcut);
+        _logger.LogDebug("Initialized with ClipId={ClipId}, DatabaseKey='{DatabaseKey}', Shortcut='{Shortcut}'",
+            clipId, databaseKey, currentShortcut);
 
         // Apply "Carry Over Last Prefix" logic if enabled and there's a last prefix
         if (CarryOverLastPrefix && !string.IsNullOrEmpty(_lastPrefix) && string.IsNullOrEmpty(currentShortcut))
@@ -87,8 +87,8 @@ public partial class RenameClipDialogViewModel : ObservableObject
         }
 
         // Update or delete the shortcut (service handles missing table internally)
-        _logger.LogDebug("Calling UpdateClipShortcutAsync with ClipId={ClipId}, DatabaseKey='{DatabaseKey}', Shortcut='{Shortcut}', Title='{Title}'", 
-            _clipId, _databaseKey, ShortCut, Title);
+        _logger.LogDebug("Calling UpdateClipShortcutAsync with ClipId={ClipId}, DatabaseKey='{DatabaseKey}', Shortcut='{Shortcut}', TitleChanged={TitleChanged}",
+            _clipId, _databaseKey, ShortCut, TitleToSave != null);
         await _shortcutService.UpdateClipShortcutAsync(_databaseKey, _clipId, ShortCut, TitleToSave);
 
         // Send message to notify all listeners that the clip was updated

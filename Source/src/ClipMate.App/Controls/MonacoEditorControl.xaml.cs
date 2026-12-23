@@ -270,7 +270,6 @@ public partial class MonacoEditorControl
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        _logger.LogTrace("[{ControlName}] WebMessage received: {Message}", Name ?? "Monaco", e.WebMessageAsJson);
         try
         {
             var message = JsonDocument.Parse(e.WebMessageAsJson);
@@ -279,6 +278,7 @@ public partial class MonacoEditorControl
                 return;
 
             var messageType = typeElement.GetString();
+            _logger.LogTrace("[{ControlName}] WebMessage received: {MessageType}", Name ?? "Monaco", messageType);
 
             switch (messageType)
             {

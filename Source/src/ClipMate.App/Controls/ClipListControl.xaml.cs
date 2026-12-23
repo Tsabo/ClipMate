@@ -441,10 +441,10 @@ public partial class ClipListControl
             var _ => null,
         };
 
-        _logger.LogDebug("CurrentItemChanged - Grid: {Grid}, ClipId: {ClipId}, Title: {Title}",
+        _logger.LogDebug("CurrentItemChanged - Grid: {Grid}, ClipId: {ClipId}",
             isShortcutGrid
                 ? "Shortcuts"
-                : "Clips", newClip?.Id, newClip?.DisplayTitle);
+                : "Clips", newClip?.Id);
 
         _isSyncingSelectionFromGrid = true;
         try
@@ -826,8 +826,8 @@ public partial class ClipListControl
             return;
         }
 
-        _logger.LogDebug("Using database key: '{DatabaseKey}', Clip ID: {ClipId}, Clip CollectionId: {CollectionId}, Clip Title: '{Title}'",
-            databaseKey, SelectedItem.Id, SelectedItem.CollectionId, SelectedItem.Title);
+        _logger.LogDebug("Using database key: '{DatabaseKey}', Clip ID: {ClipId}, Clip CollectionId: {CollectionId}",
+            databaseKey, SelectedItem.Id, SelectedItem.CollectionId);
 
         var app = (App)Application.Current;
         var renameViewModel = (RenameClipDialogViewModel?)app.ServiceProvider.GetService(typeof(RenameClipDialogViewModel));
@@ -1131,8 +1131,7 @@ public partial class ClipListControl
 
         try
         {
-            _logger.LogDebug("QuickPaste: Pasting clip (ID: {ClipId}, Title: {Title}) to target application",
-                selectedClip.Id, selectedClip.Title);
+            _logger.LogDebug("QuickPaste: Pasting clip {ClipId} to target application", selectedClip.Id);
 
             // QuickPaste loads the clip's content itself
             var success = await _quickPasteService.PasteClipAsync(databaseKey, selectedClip);

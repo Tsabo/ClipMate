@@ -1347,7 +1347,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
                     if (clip.Title != newTitle)
                     {
                         clip.Title = newTitle;
-                        _logger.LogInformation("[ClipViewer] Updated clip title to: {Title}", newTitle);
+                        _logger.LogInformation("[ClipViewer] Updated the title of clip {ClipId} from its text", clip.Id);
                         _messenger.Send(new ClipUpdatedMessage(clip.Id, newTitle));
                     }
                 }

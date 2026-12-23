@@ -273,7 +273,8 @@ public class ExportImportService
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Failed to export clip {ClipId}", item.Id);
+                    // Not the exception itself: its message can name the file, which is named after the clip's title
+                    _logger.LogError("Failed to export clip {ClipId}: {ErrorType} (0x{ErrorCode:X8})", item.Id, ex.GetType().Name, ex.HResult);
                     progressCallback?.Invoke(new ExportProgressMessage
                     {
                         IsComplete = false,

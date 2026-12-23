@@ -319,7 +319,7 @@ public class MacroExecutionService : IMacroExecutionService
 
             var result = _inputInterop.SendInput(2, inputs, sizeof(INPUT));
             if (result == 0)
-                _logger.LogWarning("SendInput failed for character '{Char}'", character);
+                _logger.LogWarning("SendInput failed for a character");
         }
     }
 

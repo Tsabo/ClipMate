@@ -134,6 +134,26 @@ public class ClipTitleSavingTests
         await Assert.That(clip.CustomTitle).IsEqualTo(custom);
     }
 
+    [Test]
+    [Arguments(null)]
+    [Arguments(".test")]
+    public async Task Rename_OfAnEncryptedClip_LogsItsIdAndNoTitle(string? shortcut)
+    {
+        // Arrange
+        var clip = await AddClipAsync(true);
+        var dialog = await OpenRenameAsync(clip);
+
+        // Act
+        dialog.Title = _newTitle;
+        dialog.ShortCut = shortcut;
+        await dialog.OkCommand.ExecuteAsync(null);
+
+        // Assert
+        var messages = _serviceLogger.Entries.Concat(_dialogLogger.Entries).Select(p => p.Message).ToList();
+        await Assert.That(messages.Any(p => p.Contains(clip.Id.ToString()))).IsTrue();
+        await Assert.That(messages.Any(p => p.Contains(_oldTitle) || p.Contains(_newTitle))).IsFalse();
+    }
+
     private ClipMateDbContext CreateContext() => new(new DbContextOptionsBuilder<ClipMateDbContext>().UseSqlite(_connection).Options);
 
     // The clip as the clip list has it: an encrypted one is unlocked, with its readable title

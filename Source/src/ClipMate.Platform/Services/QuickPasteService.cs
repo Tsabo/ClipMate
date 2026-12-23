@@ -178,7 +178,7 @@ public class QuickPasteService : IQuickPasteService, IDisposable
                 var macroText = _templateService.ReplaceTagsInText(clip.TextContent, clip, _sequenceCounter);
                 _sequenceCounter++; // Increment for next macro
 
-                _logger.LogDebug("Macro text after tag replacement: {Text}", macroText);
+                _logger.LogDebug("Macro text after tag replacement: {TextLength} characters", macroText.Length);
 
                 // Security check before executing macro
                 if (!_macroExecutionService.IsMacroSafe(macroText))

@@ -937,8 +937,8 @@ public partial class ClipListViewModel : ObservableObject,
         // A pick made before Power Paste started is not one: the sequence it started goes first
         _isPickPendingDuringPowerPaste = _powerPasteStatus.IsActive && value != null && value.Id != _clipNotToCopyOnSelection;
 
-        _logger.LogInformation("[ClipListViewModel] SelectedClip changed to: {ClipId}, Title: {Title}, DatabaseKey: {DatabaseKey}",
-            value?.Id, value?.DisplayTitle, CurrentDatabaseKey);
+        _logger.LogInformation("[ClipListViewModel] SelectedClip changed to: {ClipId}, DatabaseKey: {DatabaseKey}",
+            value?.Id, CurrentDatabaseKey);
 
         // Debounce clip selection to only process the final clip after navigation stops
         // This prevents UI flickering and wasted operations during rapid arrow key navigation

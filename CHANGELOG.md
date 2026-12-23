@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security
+- **Encrypted Clips in the Log** - The log file and the Event Log no longer contain the titles or text of clips. Selecting an unlocked encrypted clip wrote its title there, readable by anyone who could open the log. Log files written earlier are not changed and are deleted as new ones replace them, or you can delete them yourself.
 - **Documentation Site Packages** - The packages used to build the documentation website are updated, which clears 20 Dependabot alerts in them (2 critical and 13 high severity among them), including cross-spawn, websocket-driver, ws, webpack-dev-middleware, http-proxy-middleware, css-what and terser. These packages are only used to build and preview the website, not by ClipMate itself.
 
 ## [1.5.0-beta] - 2026-12-13
