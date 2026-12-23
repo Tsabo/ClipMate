@@ -171,19 +171,17 @@ public class CollectionService : ICollectionService
         if (collection == null)
             throw new InvalidOperationException($"Collection {id} not found.");
 
-        // Always check for and remove any clips or child collections referencing this collection
+        // Everything the tree shows inside the collection goes with it
+        var childCollections = await GetDescendantsAsync(dbContext, id, cancellationToken);
+        var ids = childCollections.Select(p => p.Id).Append(id).ToList();
+
         // Even virtual collections might have orphaned clips due to bugs
         var clips = await dbContext.Clips
-            .Where(p => p.CollectionId == id)
+            .Where(p => p.CollectionId != null && ids.Contains(p.CollectionId.Value) || p.FolderId != null && ids.Contains(p.FolderId.Value))
             .ToListAsync(cancellationToken);
 
         if (clips.Count > 0)
             dbContext.Clips.RemoveRange(clips);
-
-        // Delete all child collections/folders (folders are stored as Collections with ParentId)
-        var childCollections = await dbContext.Collections
-            .Where(p => p.ParentId == id)
-            .ToListAsync(cancellationToken);
 
         if (childCollections.Count > 0)
             dbContext.Collections.RemoveRange(childCollections);
@@ -197,6 +195,27 @@ public class CollectionService : ICollectionService
 
         if (!deleted)
             throw new InvalidOperationException($"Failed to delete collection {id}.");
+    }
+
+    /// <summary>
+    /// The collections and folders inside <paramref name="id" />, at any depth.
+    /// </summary>
+    private static async Task<List<Collection>> GetDescendantsAsync(ClipMateDbContext dbContext, Guid id, CancellationToken cancellationToken)
+    {
+        var byParent = (await dbContext.Collections.Where(p => p.ParentId != null).ToListAsync(cancellationToken)).ToLookup(p => p.ParentId!.Value);
+        var result = new List<Collection>();
+        var seen = new HashSet<Guid> { id };
+        var pending = new Queue<Guid>([id]);
+        while (pending.TryDequeue(out var parentId))
+        {
+            foreach (var item in byParent[parentId].Where(p => seen.Add(p.Id)))
+            {
+                result.Add(item);
+                pending.Enqueue(item.Id);
+            }
+        }
+
+        return result;
     }
 
     public async Task<bool> AnyReadOnlyAsync(string databaseKey, IEnumerable<Guid?> collectionIds, CancellationToken cancellationToken = default)
@@ -237,12 +256,27 @@ public class CollectionService : ICollectionService
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
                                     ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
 
-        var siblings = await GetTopLevelCollectionsAsync(dbContext, cancellationToken);
+        var (parentId, siblings) = await GetSiblingsAsync(dbContext, targetCollectionId, cancellationToken);
 
-        // Remove dropped collections from current positions
-        var droppedCollections = siblings.Where(p => droppedCollectionIds.Contains(p.Id)).ToList();
+        // The dropped collections go where the target is, which can be inside another collection or folder, but never
+        // inside themselves
+        var collections = dbContext.Collections.Local.ToDictionary(p => p.Id);
+        var ancestors = new HashSet<Guid>();
+        for (var ancestorId = parentId; ancestorId is { } ancestor && ancestors.Add(ancestor);)
+            ancestorId = collections[ancestor].ParentId is { } next && collections.ContainsKey(next) ? next : null;
+
+        var droppedCollections = collections.Values
+            .Where(p => droppedCollectionIds.Contains(p.Id) && p.Id != targetCollectionId && !p.IsVirtual && !ancestors.Contains(p.Id))
+            .OrderBy(p => p.SortKey)
+            .ThenBy(p => p.Title, StringComparer.Ordinal)
+            .ToList();
+
         foreach (var item in droppedCollections)
+        {
             siblings.Remove(item);
+            item.ParentId = parentId;
+            item.ParentGuid = parentId ?? Guid.Empty;
+        }
 
         // Find target collection index
         var targetIndex = siblings.FindIndex(p => p.Id == targetCollectionId);
@@ -270,7 +304,7 @@ public class CollectionService : ICollectionService
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
                                     ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
 
-        var siblings = await GetTopLevelCollectionsAsync(dbContext, cancellationToken);
+        var (_, siblings) = await GetSiblingsAsync(dbContext, collectionId, cancellationToken);
         var currentIndex = siblings.FindIndex(p => p.Id == collectionId);
         var otherIndex = currentIndex + offset;
         if (currentIndex < 0 || otherIndex < 0 || otherIndex >= siblings.Count) // At the end already, or not found
@@ -290,19 +324,24 @@ public class CollectionService : ICollectionService
     }
 
     /// <summary>
-    /// The collections the tree shows directly under the Database, in the order it shows them.
+    /// The collections and folders the tree shows beside a collection, itself included, in the order it shows them, and what
+    /// it shows them in (<c>null</c> for the Database). Empty when the collection isn't found or is virtual.
     /// </summary>
-    private static async Task<List<Collection>> GetTopLevelCollectionsAsync(ClipMateDbContext dbContext, CancellationToken cancellationToken)
+    private static async Task<(Guid? ParentId, List<Collection> Siblings)> GetSiblingsAsync(ClipMateDbContext dbContext, Guid collectionId,
+        CancellationToken cancellationToken)
     {
         var collections = await dbContext.Collections.ToListAsync(cancellationToken);
-        var topLevelIds = CollectionEntry.TopLevel(collections.Select(CollectionEntry.From).ToList())
-            .Select(p => p.Id)
-            .ToHashSet();
+        var group = CollectionEntry.ByParent(collections.Select(CollectionEntry.From).ToList())
+            .FirstOrDefault(p => p.Any(x => x.Id == collectionId));
 
-        return collections.Where(p => topLevelIds.Contains(p.Id))
+        if (group == null)
+            return (null, []);
+
+        var ids = group.Select(p => p.Id).ToHashSet();
+        return (group.Key, collections.Where(p => ids.Contains(p.Id))
             .OrderBy(p => p.SortKey)
             .ThenBy(p => p.Title, StringComparer.Ordinal)
-            .ToList();
+            .ToList());
     }
 
     /// <summary>

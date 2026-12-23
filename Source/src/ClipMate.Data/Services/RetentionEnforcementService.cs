@@ -62,7 +62,7 @@ public class RetentionEnforcementService : IRetentionEnforcementService
         var allClips = await clipRepository.GetClipsInCollectionAsync(collectionId);
         var clips = allClips.OrderBy(p => p.CapturedAt).ToList();
 
-        // Enforce MaxAge first (delete old clips)
+        // Enforce MaxAge first (old clips go to the Trashcan, as in ClipMate 7)
         if (collection.MaxAgeDays > 0)
         {
             var ageThreshold = DateTimeOffset.UtcNow.AddDays(-collection.MaxAgeDays);
@@ -71,12 +71,12 @@ public class RetentionEnforcementService : IRetentionEnforcementService
             if (oldClips.Any())
             {
                 _logger.LogInformation(
-                    "Deleting {Count} clips older than {Days} days from {CollectionName}",
+                    "Moving {Count} clips to the Trashcan that are older than {Days} days from {CollectionName}",
                     oldClips.Count,
                     collection.MaxAgeDays,
                     collection.Title);
 
-                await clipRepository.DeleteClipsAsync(oldClips.Select(c => c.Id));
+                await clipRepository.SoftDeleteClipsAsync(oldClips.Select(c => c.Id));
                 clipsProcessed += oldClips.Count;
                 clips = clips.Except(oldClips).ToList();
             }

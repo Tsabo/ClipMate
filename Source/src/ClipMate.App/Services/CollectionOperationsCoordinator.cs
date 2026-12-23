@@ -381,7 +381,9 @@ public class CollectionOperationsCoordinator :
         // Confirm deletion
         var dialogMessage = nodeType == "virtual collection"
             ? $"Are you sure you want to delete the virtual collection '{collection.Name}'?\n\nThe saved query will be deleted, but the actual clips will remain in their original collections."
-            : $"Are you sure you want to delete the collection '{collection.Name}'?\n\nAll clips in this collection will be permanently deleted.";
+            : _collectionTreeViewModel.SelectedNode.Children.Count > 0
+                ? $"Are you sure you want to delete the collection '{collection.Name}' and everything inside it?\n\nAll clips in this collection, and in the collections and folders inside it, will be permanently deleted."
+                : $"Are you sure you want to delete the collection '{collection.Name}'?\n\nAll clips in this collection will be permanently deleted.";
 
         var result = DXMessageBox.Show(
             _activeWindowService.DialogOwner,

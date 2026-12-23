@@ -794,16 +794,12 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         if (_configurationService.Configuration.Preferences.SortCollectionsAlphabetically)
             return false;
 
-        // Check if there's a collection above this one (not at index 0)
-        if (collectionNode.Parent is not DatabaseTreeNode parent)
+        // Check if there's a collection or folder above this one (not at index 0)
+        if (collectionNode.Parent is not { } parent)
             return false;
 
-        var siblings = parent.Children.OfType<CollectionTreeNode>()
-            .Where(p => !p.Collection.IsVirtual)
-            .OrderBy(p => p.Collection.SortKey)
-            .ToList();
-
-        var currentIndex = siblings.FindIndex(p => p.Collection.Id == collectionNode.Collection.Id);
+        var siblings = parent.Children.Where(p => p is CollectionTreeNode { Collection.IsVirtual: false } or FolderTreeNode).ToList();
+        var currentIndex = siblings.IndexOf(collectionNode);
         return currentIndex > 0;
     }
 
@@ -849,16 +845,12 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         if (_configurationService.Configuration.Preferences.SortCollectionsAlphabetically)
             return false;
 
-        // Check if there's a collection below this one
-        if (collectionNode.Parent is not DatabaseTreeNode parent)
+        // Check if there's a collection or folder below this one
+        if (collectionNode.Parent is not { } parent)
             return false;
 
-        var siblings = parent.Children.OfType<CollectionTreeNode>()
-            .Where(p => !p.Collection.IsVirtual)
-            .OrderBy(p => p.Collection.SortKey)
-            .ToList();
-
-        var currentIndex = siblings.FindIndex(p => p.Collection.Id == collectionNode.Collection.Id);
+        var siblings = parent.Children.Where(p => p is CollectionTreeNode { Collection.IsVirtual: false } or FolderTreeNode).ToList();
+        var currentIndex = siblings.IndexOf(collectionNode);
         return currentIndex >= 0 && currentIndex < siblings.Count - 1;
     }
 

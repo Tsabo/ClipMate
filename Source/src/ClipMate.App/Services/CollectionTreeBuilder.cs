@@ -86,25 +86,20 @@ internal class CollectionTreeBuilder : ICollectionTreeBuilder
     }
 
     /// <summary>
-    /// Lays out the flat list: collections with their folders (a folder whose parent is missing is shown as a
-    /// collection rather than lost), then a "Virtual" container with the Smart and SQL-based collections.
+    /// Lays out the flat list: collections with the collections and folders in them (see <see cref="CollectionEntry.ByParent" />),
+    /// then a "Virtual" container with the Smart and SQL-based collections.
     /// </summary>
     private static List<TreeNodeBase> BuildChildren(TreeNodeBase databaseNode, IReadOnlyList<CollectionEntry> entries,
         Dictionary<Guid, Collection> collections, bool sortAlphabetically, bool includeVirtual)
     {
-        var ids = entries.Select(p => p.Id).ToHashSet();
-        var folders = entries.Where(p => p.Kind == CollectionEntryKind.Folder && p.ParentId != null && ids.Contains(p.ParentId.Value))
-            .ToLookup(p => p.ParentId!.Value);
-        var regular = CollectionEntry.TopLevel(entries);
+        var byParent = CollectionEntry.ByParent(entries);
         var smart = entries.Where(p => p.Kind is CollectionEntryKind.Smart or CollectionEntryKind.SqlBased).ToList();
 
         var result = new List<TreeNodeBase>();
-        var visited = new HashSet<Guid>();
-        foreach (var item in Order(regular, sortAlphabetically))
+        foreach (var item in Order(byParent[null], sortAlphabetically))
         {
             var node = CreateCollectionNode(item, collections, databaseNode);
-            visited.Add(item.Id);
-            AddFolders(node, item.Id, folders, collections, visited);
+            AddNested(node, item.Id, byParent, collections, sortAlphabetically);
             result.Add(node);
         }
 
@@ -120,24 +115,35 @@ internal class CollectionTreeBuilder : ICollectionTreeBuilder
         return result;
     }
 
-    private static void AddFolders(TreeNodeBase parent, Guid parentId, ILookup<Guid, CollectionEntry> folders, Dictionary<Guid, Collection> collections,
-        HashSet<Guid> visited)
+    private static void AddNested(TreeNodeBase parent, Guid parentId, ILookup<Guid?, CollectionEntry> byParent, Dictionary<Guid, Collection> collections,
+        bool sortAlphabetically)
     {
-        foreach (var item in folders[parentId].OrderBy(p => p.SortKey))
+        // Folders keep their own order, before the collections, when collections are sorted alphabetically
+        var nested = sortAlphabetically
+            ? byParent[parentId].Where(p => p.Kind == CollectionEntryKind.Folder).OrderBy(p => p.SortKey)
+                .Concat(Order(byParent[parentId].Where(p => p.Kind != CollectionEntryKind.Folder), true))
+            : Order(byParent[parentId], false);
+
+        foreach (var item in nested)
         {
-            // Stored data could contain a cycle; show each folder once
-            if (!visited.Add(item.Id))
-                continue;
+            var node = item.Kind == CollectionEntryKind.Folder
+                ? CreateFolderNode(item, collections, parent)
+                : CreateCollectionNode(item, collections, parent);
 
-            TreeNodeBase node = collections.TryGetValue(item.Id, out var collection)
-                ? new FolderTreeNode(Folder.FromCollection(collection))
-                : new RemoteFolderTreeNode(item);
-
-            node.Parent = parent;
-            node.IsUnavailable = parent.IsUnavailable;
-            AddFolders(node, item.Id, folders, collections, visited);
+            AddNested(node, item.Id, byParent, collections, sortAlphabetically);
             parent.Children.Add(node);
         }
+    }
+
+    private static TreeNodeBase CreateFolderNode(CollectionEntry entry, Dictionary<Guid, Collection> collections, TreeNodeBase parent)
+    {
+        TreeNodeBase node = collections.TryGetValue(entry.Id, out var collection)
+            ? new FolderTreeNode(Folder.FromCollection(collection))
+            : new RemoteFolderTreeNode(entry);
+
+        node.Parent = parent;
+        node.IsUnavailable = parent.IsUnavailable;
+        return node;
     }
 
     private static TreeNodeBase CreateCollectionNode(CollectionEntry entry, Dictionary<Guid, Collection> collections, TreeNodeBase parent)

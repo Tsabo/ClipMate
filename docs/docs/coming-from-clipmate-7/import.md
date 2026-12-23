@@ -25,7 +25,8 @@ If ClipMate 7 Import fails or you click **Abort**, nothing changes. You can also
 ## What comes across
 
 - Clips with their text, rich text, HTML, images and file lists, along with titles, capture dates, source URLs and macro settings
-- Collections and folders. A collection that already exists, such as Safe or Overflow, is reused
+- Collections and folders, with the collections inside them and their purging rules. A collection that already exists, such as Safe or Overflow, is reused and keeps the settings it has in ClipMate
+- Deleted clips. Clips in the ClipMate 7 trashcan go to the Trashcan
 - Shortcuts
 - Encrypted clips that one of your keys opens. They stay encrypted, and the same key opens them
 

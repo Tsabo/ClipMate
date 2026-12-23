@@ -1,6 +1,7 @@
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data;
+using ClipMate.Data.Repositories;
 using ClipMate.Data.Services;
 using FakeItEasy;
 using Microsoft.Data.Sqlite;
@@ -175,6 +176,76 @@ public class CollectionServiceDatabaseTests
         // Assert
         await Assert.That(await TopLevelOrderAsync()).IsEqualTo("Safe, InBox, Overflow");
         await Assert.That(await SortKeyOfAsync(folder.Id)).IsEqualTo(150);
+    }
+
+    [Test]
+    public async Task MoveCollectionDownAsync_NestedCollection_SwapsWithTheNextOneInTheSameFolder()
+    {
+        // Arrange
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var other = await AddAsync("Safe", 150);
+        var beta = await AddAsync("Beta", 200, folder.Id);
+
+        // Act
+        var moved = await CreateCollectionService().MoveCollectionDownAsync(alpha.Id, _databaseKey);
+
+        // Assert
+        await Assert.That(moved).IsTrue();
+        await Assert.That(await SortKeyOfAsync(alpha.Id)).IsEqualTo(200);
+        await Assert.That(await SortKeyOfAsync(beta.Id)).IsEqualTo(100);
+        await Assert.That(await SortKeyOfAsync(other.Id)).IsEqualTo(150);
+    }
+
+    [Test]
+    public async Task ReorderCollectionsAsync_TargetInAFolder_MovesTheCollectionIntoTheFolder()
+    {
+        // Arrange
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var safe = await AddAsync("Safe", 200);
+
+        // Act: the folder itself is dropped too, but can't go inside itself
+        await CreateCollectionService().ReorderCollectionsAsync([safe.Id, folder.Id], alpha.Id, false, _databaseKey);
+
+        // Assert
+        await using var context = CreateContext();
+        var collections = await context.Collections.ToDictionaryAsync(p => p.Id);
+        await Assert.That(collections[safe.Id].ParentId).IsEqualTo(folder.Id);
+        await Assert.That(collections[safe.Id].SortKey).IsLessThan(collections[alpha.Id].SortKey);
+        await Assert.That(collections[folder.Id].ParentId).IsNull();
+    }
+
+    [Test]
+    public async Task DeleteAsync_CollectionWithNestedOnes_DeletesThemAndTheirClips()
+    {
+        // Arrange
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var deep = await AddAsync("Deep", 100, alpha.Id);
+        var safe = await AddAsync("Safe", 200);
+        await using (var context = CreateContext())
+        {
+            context.Clips.AddRange(new Clip { Id = Guid.NewGuid(), CollectionId = deep.Id, Title = "Deep clip", ContentHash = "1" },
+                new Clip { Id = Guid.NewGuid(), CollectionId = safe.Id, Title = "Safe clip", ContentHash = "2" });
+
+            await context.SaveChangesAsync();
+        }
+
+        var databaseManager = A.Fake<IDatabaseManager>();
+        A.CallTo(() => databaseManager.CreateDatabaseContext(_databaseKey)).ReturnsLazily(CreateContext);
+        var factory = A.Fake<IDatabaseContextFactory>();
+        A.CallTo(() => factory.GetCollectionRepository(_databaseKey)).ReturnsLazily(() => new CollectionRepository(CreateContext()));
+        var service = new CollectionService(databaseManager, factory);
+        await service.SetActiveAsync(folder.Id, _databaseKey);
+
+        // Act
+        await service.DeleteAsync(folder.Id);
+
+        // Assert
+        await using var result = CreateContext();
+        await Assert.That((await result.Collections.SingleAsync()).Id).IsEqualTo(safe.Id);
+        await Assert.That((await result.Clips.SingleAsync()).Title).IsEqualTo("Safe clip");
     }
 
     [Test]

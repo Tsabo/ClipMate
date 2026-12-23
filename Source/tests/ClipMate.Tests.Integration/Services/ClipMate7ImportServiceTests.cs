@@ -241,7 +241,11 @@ public class ClipMate7ImportServiceTests
         await Assert.That(shortcut.ClipId).IsEqualTo(_welcomeClipId);
 
         var samples = await context.Collections.SingleAsync(p => p.Id == _samplesId);
-        await Assert.That(samples.LmType).IsEqualTo(CollectionLmType.Folder);
+        await Assert.That(samples.LmType).IsEqualTo(CollectionLmType.Normal);
+        await Assert.That(samples.PurgePolicy).IsEqualTo(PurgePolicy.Never); // LMTYPE 2, whatever its RETENTIONLIMIT says
+        var inbox = await context.Collections.SingleAsync(p => p.Id == _inboxId);
+        await Assert.That(inbox.RetentionLimit).IsEqualTo(200);
+        await Assert.That(await context.Collections.AnyAsync(p => p.Title == "Virtual")).IsFalse(); // It only held virtual collections
         await Assert.That(await context.Collections.AnyAsync(p => p.LmType == CollectionLmType.Virtual)).IsFalse();
     }
 
@@ -309,6 +313,109 @@ public class ClipMate7ImportServiceTests
             .Throws<OperationCanceledException>();
 
         await Assert.That(File.Exists(_targetPath)).IsFalse();
+    }
+
+    // ==================== Folders, the Trashcan and purging rules ====================
+
+    /// <summary>
+    /// Copies the fixture and turns its Virtual folder's collections into the other kinds ClipMate 7 has: "This Week" a
+    /// collection purged after 7 days, "This Month" a folder holding the collection "Everything", and "Since Last Import"
+    /// the Trashcan, with the "Demo showing @ symbol" clip (ID 2) in it. "Password Demo" (ID 4) is in "Everything".
+    /// </summary>
+    private static string CreateFolderFixture()
+    {
+        var folder = Directory.CreateTempSubdirectory("cm7folders").FullName;
+        foreach (var item in Directory.GetFiles(FixtureFolder))
+            File.Copy(item, Path.Combine(folder, Path.GetFileName(item)));
+
+        PatchCollection(folder, 7, purgingRule: 1, collectionType: 0, limit: 7);
+        PatchCollection(folder, 8, purgingRule: 2, collectionType: 1, limit: 31);
+        PatchCollection(folder, 9, purgingRule: 0, collectionType: 0, limit: 50, (8, _monthFolderId));
+        PatchCollection(folder, 10, purgingRule: 0, collectionType: 2, limit: 0);
+        MoveClip(folder, 2, 10, _trashId);
+        MoveClip(folder, 4, 9, _everythingId);
+        return folder;
+    }
+
+    private static readonly Guid _virtualFolderId = Guid.Parse("A82DA2A6-86AA-4FC6-A660-2543E7FE900D");
+    private static readonly Guid _weekId = Guid.Parse("962983D5-9C1D-43FA-9B70-D258F5AE54E6");
+    private static readonly Guid _monthFolderId = Guid.Parse("360D9460-6A7F-48C7-9554-D8E8D36FBFE9");
+    private static readonly Guid _everythingId = Guid.Parse("36418363-48C2-4B71-8157-2000553ACABC");
+    private static readonly Guid _trashId = Guid.Parse("09FB405E-6AC9-4500-9384-F7A801AB231C");
+
+    private static void PatchCollection(string folder, int id, int purgingRule, int collectionType, int limit, (int Id, Guid Guid)? parent = null) =>
+        PatchRecord(folder, "coll", "ID", id, (record, field) =>
+        {
+            WriteValue(record, field("LMTYPE"), BitConverter.GetBytes(purgingRule));
+            WriteValue(record, field("LISTTYPE"), BitConverter.GetBytes(collectionType));
+            WriteValue(record, field("RETENTIONLIMIT"), BitConverter.GetBytes(limit));
+            if (parent is not { } value)
+                return;
+
+            WriteValue(record, field("PARENT_ID"), BitConverter.GetBytes(value.Id));
+            WriteValue(record, field("PARENT_GUID"), Encoding.ASCII.GetBytes(value.Guid.ToString("B").ToUpperInvariant()));
+        });
+
+    private static void MoveClip(string folder, int clipId, int collectionId, Guid collectionGuid) =>
+        PatchRecord(folder, "clip", "ID", clipId, (record, field) =>
+        {
+            WriteValue(record, field("COLLECTION_ID"), BitConverter.GetBytes(collectionId));
+            WriteValue(record, field("COLL_GUID"), Encoding.ASCII.GetBytes(collectionGuid.ToString("B").ToUpperInvariant()));
+        });
+
+    [Test]
+    [Category("Integration")]
+    [Category("ClipMate7Import")]
+    public async Task ImportAsync_FoldersTrashcanAndPurgingRules_KeepTheirClipMate7Meaning()
+    {
+        // Arrange
+        var folder = CreateFolderFixture();
+        try
+        {
+            await CreateEmptyTargetAsync();
+
+            // Act
+            var result = await CreateService().ImportAsync(new ClipMate7ImportOptions
+            {
+                SourceFolder = folder,
+                TargetDatabasePath = _targetPath,
+            });
+
+            // Assert
+            await using var context = CreateTargetContext();
+            var collections = await context.Collections.ToDictionaryAsync(p => p.Id);
+            await Assert.That(result.CollectionsImported).IsEqualTo(8);
+            await Assert.That(result.VirtualCollectionsSkipped).IsEqualTo(3);
+
+            var parentFolder = collections[_virtualFolderId];
+            await Assert.That(parentFolder.LmType).IsEqualTo(CollectionLmType.Folder);
+            await Assert.That(parentFolder.ParentId).IsNull();
+            await Assert.That(collections[_monthFolderId].LmType).IsEqualTo(CollectionLmType.Folder);
+            await Assert.That(collections[_monthFolderId].ParentId).IsEqualTo(_virtualFolderId);
+
+            var week = collections[_weekId];
+            await Assert.That(week.IsVirtual).IsFalse();
+            await Assert.That(week.ParentId).IsEqualTo(_virtualFolderId);
+            await Assert.That(week.MaxAgeDays).IsEqualTo(7);
+            await Assert.That(week.RetentionLimit).IsEqualTo(0);
+            await Assert.That(week.PurgePolicy).IsEqualTo(PurgePolicy.PurgeByAge);
+
+            var everything = collections[_everythingId];
+            await Assert.That(everything.ParentId).IsEqualTo(_monthFolderId);
+            await Assert.That(everything.RetentionLimit).IsEqualTo(50);
+            await Assert.That((await context.Clips.SingleAsync(p => p.Id == _passwordDemoClipId)).CollectionId).IsEqualTo(_everythingId);
+
+            // The Trashcan is not a collection here: its clips are deleted ones
+            await Assert.That(collections.ContainsKey(_trashId)).IsFalse();
+            var trashed = await context.Clips.SingleAsync(p => p.Id == _symbolDemoClipId);
+            await Assert.That(trashed.Del).IsTrue();
+            await Assert.That(trashed.DelDate).IsNotNull();
+            await Assert.That(trashed.CollectionId).IsEqualTo(_inboxId);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     // ==================== Encrypted clips ====================
