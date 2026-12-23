@@ -1580,8 +1580,7 @@ public class ClipOperationsCoordinator :
                 selectedClip.Id,
                 databaseKey,
                 selectedClip.Encrypted ? selectedClip.DisplayTitle : selectedClip.Title,
-                existingShortcut?.Nickname,
-                selectedClip.Encrypted);
+                existingShortcut?.Nickname);
 
             // Create and show the dialog
             var dialog = new RenameClipDialog
@@ -1599,7 +1598,7 @@ public class ClipOperationsCoordinator :
                 if (clip != null && viewModel.TitleToSave is { } newTitle)
                 {
                     clip.Title = newTitle;
-                    clip.CustomTitle |= clip.Encrypted;
+                    clip.CustomTitle = true;
                 }
 
                 var title = viewModel.Title ?? string.Empty;

@@ -224,12 +224,13 @@ public partial class ClipPropertiesViewModel : ObservableObject
         }
 
         // Update the clip with edited values
-        // The title of an encrypted clip is stored encrypted, so the readable one shown is saved only if it was changed
-        var titleToSave = _originalClip.Encrypted && Title == _loadedTitle ? null : Title;
-        if (titleToSave != null || !_originalClip.Encrypted)
+        // A changed title is custom and no longer follows the clip's text. The title of an encrypted clip is stored encrypted,
+        // so the readable one shown must not be saved if it wasn't changed
+        var titleToSave = Title == _loadedTitle ? null : Title;
+        if (titleToSave != null)
         {
             _originalClip.Title = titleToSave;
-            _originalClip.CustomTitle |= _originalClip.Encrypted;
+            _originalClip.CustomTitle |= _originalClip.Encrypted || !string.IsNullOrWhiteSpace(titleToSave);
         }
 
         _originalClip.SourceUrl = SourceUrl;

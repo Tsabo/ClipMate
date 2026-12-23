@@ -21,7 +21,6 @@ public partial class RenameClipDialogViewModel : ObservableObject
     private bool _carryOverLastPrefix;
 
     private Guid _clipId;
-    private bool _isEncrypted;
     private string? _originalTitle;
     private string? _databaseKey;
 
@@ -40,10 +39,10 @@ public partial class RenameClipDialogViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The title to save, or null to leave the stored one alone: the title of an encrypted clip is stored encrypted, so the
-    /// readable one shown here is saved only if it was changed.
+    /// The title to save, or null to leave the stored one alone when it wasn't changed or was cleared. A saved title is custom
+    /// and no longer follows the clip's text, and the title of an encrypted clip is stored encrypted, not as shown here.
     /// </summary>
-    public string? TitleToSave => _isEncrypted && Title == _originalTitle ? null : Title;
+    public string? TitleToSave => string.IsNullOrWhiteSpace(Title) || Title == _originalTitle ? null : Title;
 
     public bool CanSave => ShortCut is not { Length: > 64 };
 
@@ -54,10 +53,8 @@ public partial class RenameClipDialogViewModel : ObservableObject
     /// <param name="databaseKey">The database key.</param>
     /// <param name="currentTitle">The current title.</param>
     /// <param name="currentShortcut">The current shortcut (if any).</param>
-    /// <param name="isEncrypted">Whether the clip is encrypted.</param>
-    public Task InitializeAsync(Guid clipId, string databaseKey, string? currentTitle, string? currentShortcut, bool isEncrypted = false)
+    public Task InitializeAsync(Guid clipId, string databaseKey, string? currentTitle, string? currentShortcut)
     {
-        _isEncrypted = isEncrypted;
         _originalTitle = currentTitle;
         _clipId = clipId;
         _databaseKey = databaseKey;
