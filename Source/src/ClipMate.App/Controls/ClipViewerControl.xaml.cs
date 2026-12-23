@@ -1552,6 +1552,12 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
     private Task ShowEncryptedPlaceholderAsync()
     {
+        // Nothing of the clip stays behind, not even in a tab that isn't shown
+        _textFormatClipDataId = null;
+        ResetAllTabs();
+        HtmlPreview.Text = string.Empty;
+        HtmlSourceUrlEdit.EditValue = null;
+
         // Show text tab with encrypted message
         TextTab.Visibility = Visibility.Visible;
         FormatTabControl.SelectedItem = TextTab;

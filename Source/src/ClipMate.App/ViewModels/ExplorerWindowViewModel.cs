@@ -5,6 +5,7 @@ using ClipMate.App.Services;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Platform.Helpers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -19,6 +20,7 @@ namespace ClipMate.App.ViewModels;
 /// </summary>
 public partial class ExplorerWindowViewModel : ObservableObject,
     IRecipient<ClipSelectedEvent>,
+    IRecipient<ClipUpdatedMessage>,
     IRecipient<ImageDimensionsLoadedEvent>,
     IRecipient<ClipboardCopiedEvent>,
     IRecipient<ShortcutModeStatusMessage>,
@@ -64,6 +66,7 @@ public partial class ExplorerWindowViewModel : ObservableObject,
 
         // Subscribe to messenger events for status bar updates
         _messenger.Register<ClipSelectedEvent>(this);
+        _messenger.Register<ClipUpdatedMessage>(this);
         _messenger.Register<ImageDimensionsLoadedEvent>(this);
         _messenger.Register<ClipboardCopiedEvent>(this);
         _messenger.Register<ShortcutModeStatusMessage>(this);
@@ -258,6 +261,15 @@ public partial class ExplorerWindowViewModel : ObservableObject,
     }
 
     /// <summary>
+    /// Shows the selected clip's title again when the clip was unlocked, locked or edited.
+    /// </summary>
+    public void Receive(ClipUpdatedMessage message) => UiThread.Queue(() =>
+    {
+        if (_selectedClip?.Id == message.ClipId)
+            UpdateStatusMessage(_selectedClip);
+    });
+
+    /// <summary>
     /// Updates status bar statistics (bytes, characters, words) based on loaded clips.
     /// </summary>
     /// <param name="selectedClip">The currently selected clip, or null to show collection totals.</param>
@@ -353,7 +365,7 @@ public partial class ExplorerWindowViewModel : ObservableObject,
         {
             var clipTitle = selectedClip.Type == ClipType.Image
                 ? $"Graphic: {selectedClip.CapturedAt:g}"
-                : selectedClip.Title ?? "Untitled Clip";
+                : (selectedClip.Encrypted ? selectedClip.DisplayTitle : selectedClip.Title) ?? "Untitled Clip";
 
             var copiedSuffix = _clipboardCopied
                 ? " Copied to the System Clipboard."

@@ -200,6 +200,39 @@ public partial class Clip : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Shows this encrypted clip as unlocked, with its decrypted title.
+    /// </summary>
+    /// <param name="title">The decrypted title, or null to keep the title it has.</param>
+    public void ShowUnlocked(string? title)
+    {
+        if (!IsDecrypted)
+            LockedTitle = Title;
+
+        IsDecrypted = true;
+        Title = title ?? Title;
+        IconGlyph = IconGlyph.Replace("🔒", "🔓");
+    }
+
+    /// <summary>
+    /// Shows this encrypted clip as locked, and drops its decrypted title and content.
+    /// </summary>
+    public void ShowLocked()
+    {
+        if (IsDecrypted)
+        {
+            Title = LockedTitle ?? Title;
+            TextContent = null;
+            RtfContent = null;
+            HtmlContent = null;
+            ImageData = null;
+        }
+
+        LockedTitle = null;
+        IsDecrypted = false;
+        IconGlyph = IconGlyph.Replace("🔓", "🔒");
+    }
+
+    /// <summary>
     /// Gets the CapturedAt timestamp formatted for display based on user preferences.
     /// By default, shows the time in the viewer's local timezone.
     /// Can be configured to show original captured timezone via ShowTimestampsInLocalTime setting.

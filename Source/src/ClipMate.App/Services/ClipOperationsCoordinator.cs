@@ -375,6 +375,11 @@ public class ClipOperationsCoordinator :
             }
         }
 
+        // Coming back to an unlocked clip starts its time again, as unlocking it did
+        if (message is { IsUserSelection: true, SelectedClip: { Encrypted: true, IsDecrypted: true } unlocked } && !_isDecryptingClip &&
+            EncryptionKeyDialogViewModel.TryRestartTime(unlocked.Id, out var minutes))
+            _clipService.KeepUnlocked(unlocked.Id, minutes);
+
         // Handle encrypted clip selection
         // Guard against re-entrant calls while decrypting (prevents infinite loop from context menu)
         if (message.SelectedClip is not { Encrypted: true, IsDecrypted: false } || _isDecryptingClip)
@@ -477,11 +482,6 @@ public class ClipOperationsCoordinator :
 
                 tempViewModel.CacheKey(message.SelectedClip.Id);
             }
-
-            // Note: DecryptClipsAsync already sets IsDecrypted=true and decrypts the Title
-            // Update icon to show unlocked state (🔓 instead of 🔒)
-            if (message.SelectedClip.IconGlyph.StartsWith("🔒"))
-                message.SelectedClip.IconGlyph = message.SelectedClip.IconGlyph.Replace("🔒", "🔓");
 
             // Send ClipUpdatedMessage to trigger grid row refresh with the NOW-DECRYPTED title
             // This refreshes the UI without disrupting selection (unlike Remove/Insert pattern)
@@ -823,11 +823,14 @@ public class ClipOperationsCoordinator :
             var encryptionKey = EncryptionKey.FromPassphrase(passphraseString);
 
             // Permanently decrypt the selected clips
+            await SaveClipEditsAsync();
             var decryptedCount = await _clipService.DecryptClipsAsync(databaseKey, clipIds, encryptionKey, true);
             _logger.LogInformation("Decrypted {Count} of {Total} clip(s)", decryptedCount, clipIds.Count);
             SendStatus(decryptedCount == clipIds.Count
                 ? $"Decrypted {decryptedCount} clip(s)"
                 : $"Decrypted {decryptedCount} of {clipIds.Count} clip(s); the rest need the correct key");
+
+            ShowLockState(clipIds);
 
             // Request clip list reload to reflect decrypted state
             _messenger.Send(new ReloadClipsRequestedEvent());
@@ -872,7 +875,7 @@ public class ClipOperationsCoordinator :
             if (await NeedsDeleteConfirmationAsync(databaseKey, selectedClips))
             {
                 var question = clipCount == 1
-                    ? $"'{selectedClips[0].Title}' is in a safe collection, which is never purged. Are you sure you want to delete it?"
+                    ? $"'{selectedClips[0].DisplayTitle}' is in a safe collection, which is never purged. Are you sure you want to delete it?"
                     : $"Some of these {clipCount} clips are in a safe collection, which is never purged. Are you sure you want to delete them?";
 
                 if (DXMessageBox.Show(question, "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
@@ -973,6 +976,12 @@ public class ClipOperationsCoordinator :
             var encryptionKey = EncryptionKey.FromPassphrase(passphraseString);
             await SaveClipEditsAsync();
             await _clipService.EncryptClipsAsync(databaseKey, clipIds, encryptionKey);
+
+            // Undo keeps the text as it was, not encrypted
+            if (_undoService.LastChange is { } change && clipIds.Any(p => change.Includes(databaseKey, p)))
+                _undoService.Forget(change);
+
+            ShowLockState(clipIds);
             _logger.LogInformation("Encrypted {Count} clip(s)", clipIds.Count);
             SendStatus($"Encrypted {clipIds.Count} clip(s)");
 
@@ -993,24 +1002,34 @@ public class ClipOperationsCoordinator :
     {
         try
         {
-            var databaseKey = GetDatabaseKeyForSelectedNode();
-            if (string.IsNullOrEmpty(databaseKey))
-            {
-                _logger.LogError("No database key available for re-locking clips after key expiration");
-                return;
-            }
-
-            await _clipService.LockClipsAsync(databaseKey);
+            await LockClipsAsync(null);
             _logger.LogInformation("Re-locked temporarily decrypted clips after key expiration");
             SendStatus("Encryption key expired - clips locked");
-
-            // Refresh UI to show locked state
-            _messenger.Send(new PreferencesChangedEvent());
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error re-locking clips after key expiration");
         }
+    }
+
+    /// <summary>
+    /// Locks unlocked clips and shows them as locked everywhere.
+    /// </summary>
+    /// <param name="clipIds">The clips, or null for every unlocked clip, whichever Database it is in.</param>
+    private async Task<IReadOnlyList<Guid>> LockClipsAsync(IReadOnlyList<Guid>? clipIds)
+    {
+        var lockedClipIds = await _clipService.LockClipsAsync(GetDatabaseKeyForSelectedNode() ?? string.Empty, clipIds);
+        ShowLockState(lockedClipIds);
+        return lockedClipIds;
+    }
+
+    /// <summary>
+    /// Has the clip list and every editor show clips as they are now: locked, unlocked or not encrypted.
+    /// </summary>
+    private void ShowLockState(IEnumerable<Guid> clipIds)
+    {
+        foreach (var item in clipIds)
+            _messenger.Send(new ClipCacheExpiredMessage(item));
     }
 
     /// <summary>
@@ -1100,6 +1119,9 @@ public class ClipOperationsCoordinator :
             // An edit of an unlocked clip can't be saved without its key
             await SaveClipEditsAsync();
             EncryptionKeyDialogViewModel.ForgetKey();
+
+            // As when a passphrase's time is up: the clips it opened ask for it again
+            await LockClipsAsync(null);
             _logger.LogInformation("Encryption key forgotten");
             SendStatus("Encryption key cleared from memory");
         }
@@ -1116,13 +1138,6 @@ public class ClipOperationsCoordinator :
     {
         try
         {
-            var databaseKey = GetDatabaseKeyForSelectedNode();
-            if (string.IsNullOrEmpty(databaseKey))
-            {
-                _logger.LogError("No database key available for locking clips");
-                return;
-            }
-
             // Determine which clips to lock
             IReadOnlyList<Guid>? clipIdsToLock;
             if (message.ClipIds.Any())
@@ -1142,21 +1157,18 @@ public class ClipOperationsCoordinator :
             }
 
             await SaveClipEditsAsync();
-            var lockedClipIds = await _clipService.LockClipsAsync(databaseKey, clipIdsToLock);
+            var lockedClipIds = await LockClipsAsync(clipIdsToLock);
             _logger.LogInformation("Locked {Count} encrypted clips", lockedClipIds.Count);
 
             // Forget cached keys only for the clips we actually locked
             // This allows selective locking while preserving keys for other decrypted clips
-            if (lockedClipIds.Count > 0)
+            if (clipIdsToLock == null)
+                EncryptionKeyDialogViewModel.ForgetKey();
+            else if (lockedClipIds.Count > 0)
             {
                 EncryptionKeyDialogViewModel.ForgetKeysForClips(lockedClipIds);
                 _logger.LogInformation("Forgot encryption keys for {Count} locked clip(s)", lockedClipIds.Count);
             }
-
-            // Notify UI that clips' cache expired so they refresh to show locked state
-            // ClearClip doesn't invoke the expiration callback, so we send the message here
-            foreach (var item in lockedClipIds)
-                _messenger.Send(new ClipCacheExpiredMessage(item));
 
             if (lockedClipIds.Count > 0)
                 SendStatus($"Locked {lockedClipIds.Count} clip(s)");
@@ -1544,8 +1556,9 @@ public class ClipOperationsCoordinator :
             await viewModel.InitializeAsync(
                 selectedClip.Id,
                 databaseKey,
-                selectedClip.Title,
-                existingShortcut?.Nickname);
+                selectedClip.Encrypted ? selectedClip.DisplayTitle : selectedClip.Title,
+                existingShortcut?.Nickname,
+                selectedClip.Encrypted);
 
             // Create and show the dialog
             var dialog = new RenameClipDialog
@@ -1560,7 +1573,11 @@ public class ClipOperationsCoordinator :
                 // Update the clip in the collection
                 var clip = _clipListViewModel.Clips.FirstOrDefault(p => p.Id == selectedClip.Id);
 
-                clip?.Title = viewModel.Title;
+                if (clip != null && viewModel.TitleToSave is { } newTitle)
+                {
+                    clip.Title = newTitle;
+                    clip.CustomTitle |= clip.Encrypted;
+                }
 
                 var title = viewModel.Title ?? string.Empty;
                 SendStatus($"Updated clip: {title}");

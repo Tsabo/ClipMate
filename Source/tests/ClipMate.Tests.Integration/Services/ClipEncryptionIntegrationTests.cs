@@ -376,7 +376,7 @@ public class ClipEncryptionIntegrationTests : IntegrationTestBase
 
     private ClipService CreateClipService() => CreateClipServiceWithContext(DbContext);
 
-    private ClipService CreateClipServiceWithContext(ClipMateDbContext context)
+    private ClipService CreateClipServiceWithContext(ClipMateDbContext context, bool ownContextPerClipRepository = false)
     {
         var mockFactory = A.Fake<IDatabaseContextFactory>();
         var clipRepository = new ClipRepository(context, A.Fake<ILogger<ClipRepository>>());
@@ -384,7 +384,10 @@ public class ClipEncryptionIntegrationTests : IntegrationTestBase
         var blobRepository = new BlobRepository(context);
 
         A.CallTo(() => mockFactory.GetClipRepository(_testDatabaseKey))
-            .Returns(clipRepository);
+            .ReturnsLazily(() => ownContextPerClipRepository
+                ? new ClipRepository(new ClipMateDbContext(new DbContextOptionsBuilder<ClipMateDbContext>().UseSqlite(context.Database.GetDbConnection()).Options),
+                    A.Fake<ILogger<ClipRepository>>())
+                : clipRepository);
 
         A.CallTo(() => mockFactory.GetClipDataRepository(_testDatabaseKey))
             .Returns(clipDataRepository);
@@ -554,6 +557,91 @@ public class ClipEncryptionIntegrationTests : IntegrationTestBase
         // Act & Assert
         await Assert.That(() => clipService.SaveEncryptedTextAsync(_testDatabaseKey, clip.Id, blob.ClipDataId, "New secret", null, encryptionKey)).Throws<InvalidOperationException>();
         await Assert.That((await blobRepository.GetTextByClipIdAsync(clip.Id))[0].Data).IsEqualTo(storedText);
+    }
+
+    #endregion
+
+    #region Showing Clips As Locked Or Unlocked
+
+    [Test]
+    public async Task ShowLockState_ClipReadAgainWhileUnlocked_ShowsItUnlocked_UntilItIsLocked()
+    {
+        // Arrange
+        var clipService = CreateClipService();
+        var clip = await CreateTestClipWithData(clipService, "Bank PIN", "1234");
+        using var key = EncryptionKey.FromPassphrase(_testPassphrase);
+        await clipService.EncryptClipsAsync(_testDatabaseKey, [clip.Id], key);
+        var ciphertext = (await ReadAgainAsync(clip.Id)).Title;
+        await clipService.DecryptClipAsync(_testDatabaseKey, await ReadAgainAsync(clip.Id), key);
+
+        // Act - the list is loaded again
+        var row = await ReadAgainAsync(clip.Id);
+        clipService.ShowLockState([row]);
+
+        // Assert
+        await Assert.That(row.IsDecrypted).IsTrue();
+        await Assert.That(row.DisplayTitle).IsEqualTo("Bank PIN");
+        await Assert.That(row.IconGlyph).StartsWith("🔓");
+
+        await clipService.LockClipsAsync(_testDatabaseKey);
+        clipService.ShowLockState([row]);
+        await Assert.That(row.IsDecrypted).IsFalse();
+        await Assert.That(row.Title).IsEqualTo(ciphertext);
+        await Assert.That(row.IconGlyph).StartsWith("🔒");
+    }
+
+    [Test]
+    public async Task UpdateAsync_UnlockedClip_KeepsItsStoredTitleEncrypted()
+    {
+        // Arrange
+        var clipService = CreateClipService();
+        var clip = await CreateTestClipWithData(clipService, "Bank PIN", "1234");
+        using var key = EncryptionKey.FromPassphrase(_testPassphrase);
+        await clipService.EncryptClipsAsync(_testDatabaseKey, [clip.Id], key);
+        var row = await ReadAgainAsync(clip.Id);
+        await clipService.DecryptClipAsync(_testDatabaseKey, row, key);
+        DbContext.ChangeTracker.Clear();
+
+        // Act - as Toggle Macro does with the clip in the list
+        row.Macro = true;
+        await CreateClipServiceWithContext(DbContext, true).UpdateAsync(_testDatabaseKey, row);
+
+        // Assert
+        var stored = await ReadAgainAsync(clip.Id);
+        await Assert.That(stored.Macro).IsTrue();
+        await Assert.That(stored.Title).IsNotEqualTo("Bank PIN");
+        await Assert.That(IsBase64String(stored.Title)).IsTrue();
+        await Assert.That(row.Title).IsEqualTo("Bank PIN");
+    }
+
+    [Test]
+    public async Task ClipDecryptedForGoodThenEncryptedAgain_IsLocked()
+    {
+        // Arrange
+        var clipService = CreateClipService();
+        var clip = await CreateTestClipWithData(clipService, "Bank PIN", "1234");
+        using var key = EncryptionKey.FromPassphrase(_testPassphrase);
+        await clipService.EncryptClipsAsync(_testDatabaseKey, [clip.Id], key);
+        await clipService.DecryptClipAsync(_testDatabaseKey, await ReadAgainAsync(clip.Id), key);
+        await clipService.DecryptClipsAsync(_testDatabaseKey, [clip.Id], key, true);
+
+        // Act
+        await clipService.EncryptClipsAsync(_testDatabaseKey, [clip.Id], key);
+        var row = await ReadAgainAsync(clip.Id);
+        clipService.ShowLockState([row]);
+
+        // Assert
+        await Assert.That(row.Encrypted).IsTrue();
+        await Assert.That(row.IsDecrypted).IsFalse();
+    }
+
+    private async Task<Clip> ReadAgainAsync(Guid clipId)
+    {
+        DbContext.ChangeTracker.Clear();
+        var clip = await new ClipRepository(DbContext, A.Fake<ILogger<ClipRepository>>()).GetByIdAsync(clipId);
+        DbContext.ChangeTracker.Clear();
+        clip!.RefreshIconGlyph();
+        return clip;
     }
 
     #endregion

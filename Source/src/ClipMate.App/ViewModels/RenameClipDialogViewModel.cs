@@ -21,6 +21,8 @@ public partial class RenameClipDialogViewModel : ObservableObject
     private bool _carryOverLastPrefix;
 
     private Guid _clipId;
+    private bool _isEncrypted;
+    private string? _originalTitle;
     private string? _databaseKey;
 
     [ObservableProperty]
@@ -37,6 +39,12 @@ public partial class RenameClipDialogViewModel : ObservableObject
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
+    /// <summary>
+    /// The title to save, or null to leave the stored one alone: the title of an encrypted clip is stored encrypted, so the
+    /// readable one shown here is saved only if it was changed.
+    /// </summary>
+    public string? TitleToSave => _isEncrypted && Title == _originalTitle ? null : Title;
+
     public bool CanSave => ShortCut is not { Length: > 64 };
 
     /// <summary>
@@ -46,8 +54,11 @@ public partial class RenameClipDialogViewModel : ObservableObject
     /// <param name="databaseKey">The database key.</param>
     /// <param name="currentTitle">The current title.</param>
     /// <param name="currentShortcut">The current shortcut (if any).</param>
-    public Task InitializeAsync(Guid clipId, string databaseKey, string? currentTitle, string? currentShortcut)
+    /// <param name="isEncrypted">Whether the clip is encrypted.</param>
+    public Task InitializeAsync(Guid clipId, string databaseKey, string? currentTitle, string? currentShortcut, bool isEncrypted = false)
     {
+        _isEncrypted = isEncrypted;
+        _originalTitle = currentTitle;
         _clipId = clipId;
         _databaseKey = databaseKey;
         Title = currentTitle;
@@ -81,10 +92,10 @@ public partial class RenameClipDialogViewModel : ObservableObject
         // Update or delete the shortcut (service handles missing table internally)
         _logger.LogDebug("Calling UpdateClipShortcutAsync with ClipId={ClipId}, DatabaseKey='{DatabaseKey}', Shortcut='{Shortcut}', Title='{Title}'", 
             _clipId, _databaseKey, ShortCut, Title);
-        await _shortcutService.UpdateClipShortcutAsync(_databaseKey, _clipId, ShortCut, Title);
+        await _shortcutService.UpdateClipShortcutAsync(_databaseKey, _clipId, ShortCut, TitleToSave);
 
         // Send message to notify all listeners that the clip was updated
-        _messenger.Send(new ClipUpdatedMessage(_clipId, Title));
+        _messenger.Send(new ClipUpdatedMessage(_clipId, TitleToSave));
     }
 
     [RelayCommand]

@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **New in the Editor Toolbar** - **New** erased the text of the clip you were viewing. It now creates a new, empty clip in the current collection, like **File** > **Create New, Empty Clip**.
 - **Create New, Empty Clip** - You couldn't type in a new, empty clip, because the editor stayed hidden for it. You now can.
 - **Edits Lost When Moving On Quickly** - An edit in the editor was lost if you selected another clip, created one, closed or hid the window, or exited ClipMate within about a second of typing. It is now saved first, in the clip you typed it in, in Explorer and in the floating Clip Viewer.
+- **Unlocked Clips in the List** - An encrypted clip that you have unlocked now stays shown as unlocked, with its title, until it is locked again. When you selected another clip or the list was loaded again, it went back to the lock and "This clip is encrypted", although its text was still open in the editor.
+- **Locking Clips** - **Lock**, the passphrase's time running out and locking Windows now always lock every unlocked clip. A clip unlocked a second time was left out and stayed readable. Locking also clears every tab of the editor, the status bar and the title of the floating viewer, and saves an edit you were making first, encrypted. Forgetting the passphrase now locks the clips it opened.
+- **Titles of Encrypted Clips** - Turning an unlocked clip into a macro, or saving its properties or shortcut, no longer stores its title unencrypted. Encrypting a clip also removes its earlier text from **Undo**.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

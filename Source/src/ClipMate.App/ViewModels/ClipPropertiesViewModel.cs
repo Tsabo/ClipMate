@@ -62,6 +62,7 @@ public partial class ClipPropertiesViewModel : ObservableObject
     [ObservableProperty]
     private bool _macro;
 
+    private string? _loadedTitle;
     private Clip? _originalClip;
 
     [ObservableProperty]
@@ -139,7 +140,8 @@ public partial class ClipPropertiesViewModel : ObservableObject
         else
             FolderName = "(No Folder)";
 
-        Title = clip.Title;
+        _loadedTitle = clip.Encrypted ? clip.DisplayTitle : clip.Title;
+        Title = _loadedTitle;
         SourceUrl = clip.SourceUrl;
         Creator = clip.Creator ?? string.Empty;
         CapturedAt = clip.CapturedAt;
@@ -222,7 +224,14 @@ public partial class ClipPropertiesViewModel : ObservableObject
         }
 
         // Update the clip with edited values
-        _originalClip.Title = Title;
+        // The title of an encrypted clip is stored encrypted, so the readable one shown is saved only if it was changed
+        var titleToSave = _originalClip.Encrypted && Title == _loadedTitle ? null : Title;
+        if (titleToSave != null || !_originalClip.Encrypted)
+        {
+            _originalClip.Title = titleToSave;
+            _originalClip.CustomTitle |= _originalClip.Encrypted;
+        }
+
         _originalClip.SourceUrl = SourceUrl;
         _originalClip.SortKey = SortKey;
         _originalClip.Locale = Locale;
@@ -233,7 +242,7 @@ public partial class ClipPropertiesViewModel : ObservableObject
         await _clipService.UpdateAsync(_databaseKey, _originalClip);
 
         // Update or delete the shortcut (null/empty shortcut deletes it)
-        await _shortcutService.UpdateClipShortcutAsync(_databaseKey, _originalClip.Id, Shortcut, Title);
+        await _shortcutService.UpdateClipShortcutAsync(_databaseKey, _originalClip.Id, Shortcut, titleToSave);
 
         StatusText = "Status: Clip updated successfully.";
     }

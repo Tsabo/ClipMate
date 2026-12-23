@@ -99,6 +99,23 @@ public class ClipService : IClipService
         _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         ArgumentNullException.ThrowIfNull(clip);
 
+        // The title of an encrypted clip is stored encrypted, but the clip list holds it decrypted while it is unlocked
+        if (clip is { Encrypted: true, CustomTitle: false } && await GetRepository(databaseKey).GetByIdAsync(clip.Id, cancellationToken) is { } stored)
+        {
+            var shownTitle = clip.Title;
+            clip.Title = stored.Title;
+            try
+            {
+                await GetRepository(databaseKey).UpdateAsync(clip, cancellationToken);
+            }
+            finally
+            {
+                clip.Title = shownTitle;
+            }
+
+            return;
+        }
+
         var repository = GetRepository(databaseKey);
         await repository.UpdateAsync(clip, cancellationToken);
     }
@@ -933,6 +950,9 @@ public class ClipService : IClipService
                 clip.ImageData = null;
 
                 await clipRepository.UpdateAsync(clip, cancellationToken);
+
+                // Content decrypted in memory earlier would show the clip as unlocked
+                _blobCacheService.ClearClip(item);
                 encryptedCount++;
 
                 _logger.LogInformation("Successfully encrypted clip {ClipId}", item);
@@ -990,6 +1010,11 @@ public class ClipService : IClipService
         clip.ContentHash = string.Empty;
         clip.Checksum = 0;
         await clipRepository.UpdateAsync(clip, cancellationToken);
+
+        // The clip is shown with this title until it is locked
+        if (!clip.CustomTitle && !string.IsNullOrWhiteSpace(title) && _blobCacheService.GetDecryptedBlobs(clipId) is { } unlocked)
+            unlocked.Title = title;
+
         _logger.LogInformation("Saved an edit of encrypted clip {ClipId}", clipId);
         return;
 
@@ -1084,6 +1109,7 @@ public class ClipService : IClipService
         IReadOnlyList<BlobJpg> jpgBlobs;
         IReadOnlyList<BlobPng> pngBlobs;
         IReadOnlyList<BlobBlob> binaryBlobs;
+        var storedTitle = clip.Title;
         if (blobRepository != null)
         {
             textBlobs = await blobRepository.GetTextByClipIdAsync(clip.Id, cancellationToken);
@@ -1098,6 +1124,9 @@ public class ClipService : IClipService
             jpgBlobs = content?.JpgBlobs ?? [];
             pngBlobs = content?.PngBlobs ?? [];
             binaryBlobs = content?.BinaryBlobs ?? [];
+
+            // An edit may have changed the title since the clip list was loaded
+            storedTitle = content?.Clip.Title ?? storedTitle;
         }
 
         // Decrypt into detached copies, so nothing is written (or left modified on a tracked entity) unless every
@@ -1177,21 +1206,19 @@ public class ClipService : IClipService
         }
 
         // Decrypt Title (if it was encrypted)
-        var decryptedTitle = clip.Title;
-        if (!clip.CustomTitle && TitleLooksEncrypted(clip.Title, metadata, out var encryptedTitleBytes))
+        var decryptedTitle = storedTitle;
+        if (!clip.CustomTitle && TitleLooksEncrypted(storedTitle, metadata, out var encryptedTitleBytes))
         {
             if (await TryDecryptFieldAsync(encryptedTitleBytes, "title", clip.Id) is { } decryptedTitleBytes)
                 decryptedTitle = Encoding.UTF8.GetString(decryptedTitleBytes);
             else
                 decryptedTitle = "This clip is encrypted - unable to display.";
         }
-        else if (!clip.CustomTitle && !string.IsNullOrWhiteSpace(clip.Title))
-            _logger.LogDebug("Title for clip {ClipId} does not look encrypted (length: {Length}), keeping as-is", clip.Id, clip.Title.Length);
+        else if (!clip.CustomTitle && !string.IsNullOrWhiteSpace(storedTitle))
+            _logger.LogDebug("Title for clip {ClipId} does not look encrypted (length: {Length}), keeping as-is", clip.Id, storedTitle.Length);
 
         if (failedFields > 0 && decryptedFields == 0)
             throw new CryptographicException("The clip could not be decrypted. Incorrect encryption key or corrupted data.");
-
-        clip.Title = decryptedTitle;
 
         // For temporary decryption, cache the decrypted BLOBs and set in-memory flag
         if (!isPermanent)
@@ -1202,7 +1229,10 @@ public class ClipService : IClipService
                 decryptedJpg.AsReadOnly(),
                 decryptedPng.AsReadOnly(),
                 decryptedBinary.AsReadOnly()
-            );
+            )
+            {
+                Title = decryptedTitle,
+            };
 
             _logger.LogDebug("Decrypted {Count} BLOB entities for viewing (no persistence)",
                 decryptedText.Count + decryptedJpg.Count + decryptedPng.Count + decryptedBinary.Count);
@@ -1216,7 +1246,7 @@ public class ClipService : IClipService
             _blobCacheService.CacheDecryptedBlobs(clip.Id, decryptedData, expiration, OnCacheExpired);
 
             // Mark as decrypted in-memory (for ClipList icon/title display)
-            clip.IsDecrypted = true;
+            clip.ShowUnlocked(decryptedTitle);
             _logger.LogInformation("Temporarily decrypted clip {ClipId} for viewing (cached for {Minutes} minutes)",
                 clip.Id, expiration == TimeSpan.MaxValue
                     ? "until shutdown"
@@ -1230,8 +1260,10 @@ public class ClipService : IClipService
             CopyData(decryptedPng, pngBlobs, (target, source) => target.Data = source.Data);
             CopyData(decryptedBinary, binaryBlobs, (target, source) => target.Data = source.Data);
 
+            clip.Title = decryptedTitle;
             clip.Encrypted = false;
             clip.IsDecrypted = false;
+            clip.LockedTitle = null;
             clip.EncryptionSalt = null;
             clip.EncryptionIv = null;
             clip.EncryptionMethod = null;
@@ -1265,6 +1297,7 @@ public class ClipService : IClipService
             }
 
             await clipRepository!.UpdateAsync(clip, cancellationToken);
+            _blobCacheService.ClearClip(clip.Id);
             _logger.LogInformation("Permanently decrypted clip {ClipId} - cleared encryption flags and saved decrypted content", clip.Id);
         }
 
@@ -1313,6 +1346,27 @@ public class ClipService : IClipService
 
         // Send message to ClipListViewModel to update IsDecrypted flag and icon
         _messenger.Send(new ClipCacheExpiredMessage(clipId));
+    }
+
+    /// <inheritdoc />
+    public void ShowLockState(IEnumerable<Clip> clips)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+
+        foreach (var item in clips.Where(p => p.Encrypted))
+        {
+            if (_blobCacheService.GetDecryptedBlobs(item.Id) is { } unlocked)
+                item.ShowUnlocked(unlocked.Title);
+            else
+                item.ShowLocked();
+        }
+    }
+
+    /// <inheritdoc />
+    public void KeepUnlocked(Guid clipId, int? minutes)
+    {
+        if (_blobCacheService.GetDecryptedBlobs(clipId) is { } unlocked)
+            _blobCacheService.CacheDecryptedBlobs(clipId, unlocked, minutes is { } value ? TimeSpan.FromMinutes(value) : TimeSpan.MaxValue, OnCacheExpired);
     }
 
     /// <inheritdoc />

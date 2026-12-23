@@ -242,6 +242,20 @@ public interface IClipService
     Task SaveEncryptedTextAsync(string databaseKey, Guid clipId, Guid clipDataId, string text, string? title, EncryptionKey encryptionKey, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Shows each encrypted clip as it is now: unlocked, with its decrypted title, while its content is decrypted in memory,
+    /// otherwise locked. Clips read from a Database always look locked, so this is for every clip about to be shown.
+    /// </summary>
+    /// <param name="clips">The clips; those that aren't encrypted are left alone.</param>
+    void ShowLockState(IEnumerable<Clip> clips);
+
+    /// <summary>
+    /// Starts the time an unlocked clip stays unlocked again. Does nothing if the clip is locked.
+    /// </summary>
+    /// <param name="clipId">The clip.</param>
+    /// <param name="minutes">The minutes it stays unlocked, or null until ClipMate shuts down.</param>
+    void KeepUnlocked(Guid clipId, int? minutes);
+
+    /// <summary>
     /// Decrypts multiple clips with the provided encryption key.
     /// Can be used for temporary decryption (viewing) or permanent decryption (manual decrypt).
     /// </summary>

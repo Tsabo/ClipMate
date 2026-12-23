@@ -144,7 +144,6 @@ public partial class ClipListViewModel : ObservableObject,
     [ObservableProperty]
     private bool _showsSearchResults;
 
-    private Clip? _previousSelectedClip; // Track previous clip to reset IsDecrypted flag
 
     [ObservableProperty]
     private Clip? _selectedClip;
@@ -259,6 +258,8 @@ public partial class ClipListViewModel : ObservableObject,
             if (!shouldDisplay)
                 return;
 
+            _clipService.ShowLockState([message.Clip]);
+
             // Check if clip already exists in the collection (duplicate handling)
             var existingClip = Clips.FirstOrDefault(p => p.Id == message.Clip.Id);
 
@@ -286,35 +287,24 @@ public partial class ClipListViewModel : ObservableObject,
     }
 
     /// <summary>
-    /// Receives ClipCacheExpiredMessage when a temporarily decrypted clip's cache expires.
-    /// Updates the clip's IsDecrypted flag and icon to show it's re-locked.
+    /// Receives ClipCacheExpiredMessage when an unlocked clip was locked again, and shows it as locked.
     /// </summary>
     public void Receive(ClipCacheExpiredMessage message)
     {
         _logger.LogInformation("ClipCacheExpiredMessage received for clip {ClipId}", message.ClipId);
 
-        // Find the clip in the ObservableCollection
-        var clip = Clips.FirstOrDefault(c => c.Id == message.ClipId);
-        if (clip == null)
+        UiThread.Run(() =>
         {
-            _logger.LogDebug("Clip {ClipId} not found in current view, ignoring cache expiration", message.ClipId);
-            return;
-        }
-
-        // Update on UI thread
-        Application.Current.Dispatcher.Invoke(() =>
-        {
-            // Clear the IsDecrypted flag
-            clip.IsDecrypted = false;
-
-            // Update icon: 🔓 → 🔒
-            if (clip.IconGlyph.StartsWith("🔓"))
+            var clip = Clips.FirstOrDefault(p => p.Id == message.ClipId);
+            if (clip == null)
             {
-                clip.IconGlyph = clip.IconGlyph.Replace("🔓", "🔒");
-                _logger.LogInformation("Re-locked clip {ClipId} - changed icon from 🔓 to 🔒", message.ClipId);
+                _logger.LogDebug("Clip {ClipId} not found in current view, ignoring cache expiration", message.ClipId);
+                return;
             }
 
-            // Send ClipUpdatedMessage to refresh the grid row
+            _clipService.ShowLockState([clip]);
+
+            // Refreshes the row
             _messenger.Send(new ClipUpdatedMessage(clip.Id, clip.Title));
         });
     }
@@ -436,6 +426,7 @@ public partial class ClipListViewModel : ObservableObject,
             ShowsSearchResults = true;
             _shownRemoteSearch = message;
             _loadCts = load;
+            _clipService.ShowLockState(message.Result.Clips);
             foreach (var item in message.Result.Clips)
                 Clips.Add(item);
 
@@ -570,6 +561,7 @@ public partial class ClipListViewModel : ObservableObject,
 
                 // A clip captured while loading is already at the top, and pushes the clips after it one page later
                 var shown = Clips.Select(p => p.Id).ToHashSet();
+                _clipService.ShowLockState(page.Clips);
                 Clips.AddRange(page.Clips.Where(p => !shown.Contains(p.Id)));
                 _pagedClipIds.UnionWith(page.Clips.Select(p => p.Id));
                 _loadOffset += page.Clips.Count;
@@ -942,13 +934,6 @@ public partial class ClipListViewModel : ObservableObject,
 
     partial void OnSelectedClipChanged(Clip? value)
     {
-        // Reset IsDecrypted flag on previous clip when navigating away
-        // This ensures temporary decryption prompts again on next selection
-        if (_previousSelectedClip != null && _previousSelectedClip != value)
-            _previousSelectedClip.IsDecrypted = false;
-
-        _previousSelectedClip = value;
-
         // A pick made before Power Paste started is not one: the sequence it started goes first
         _isPickPendingDuringPowerPaste = _powerPasteStatus.IsActive && value != null && value.Id != _clipNotToCopyOnSelection;
 
@@ -1144,8 +1129,11 @@ public partial class ClipListViewModel : ObservableObject,
             {
                 var clip = await _clipService.GetByIdAsync(databaseKey, item, token);
                 token.ThrowIfCancellationRequested();
-                if (clip != null)
-                    Clips.Add(clip);
+                if (clip == null)
+                    continue;
+
+                _clipService.ShowLockState([clip]);
+                Clips.Add(clip);
             }
 
             _logger.LogInformation("Retrieved {Count} clips from database '{DatabaseKey}'", Clips.Count, databaseKey);

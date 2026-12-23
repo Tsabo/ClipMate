@@ -61,9 +61,13 @@ public class DecryptedBlobCacheService : IDecryptedBlobCacheService, IDisposable
                 {
                     await Task.Delay(expirationTime, cts.Token);
 
+                    // Unlocked again or locked just as the time ran out: this timer no longer counts
+                    if (!_expirationTimers.TryRemove(new KeyValuePair<Guid, CancellationTokenSource>(clipId, cts)))
+                        return;
+
                     // Timer fired - remove from cache and notify
                     _cache.Remove(GetCacheKey(clipId));
-                    CancelExpirationTimer(clipId);
+                    cts.Dispose();
 
                     _logger.LogInformation("Decrypted BLOB cache expired for clip {ClipId}", clipId);
                     onExpired?.Invoke(clipId);
@@ -78,7 +82,9 @@ public class DecryptedBlobCacheService : IDecryptedBlobCacheService, IDisposable
         // Still register IMemoryCache callback for eviction scenarios (memory pressure, etc.)
         cacheOptions.RegisterPostEvictionCallback((key, _, reason, _) =>
         {
-            if (reason != EvictionReason.Removed) // Removed = manual, already handled by timer
+            // Removed = manual, already handled by timer. Replaced = the clip was unlocked again, so it stays unlocked and
+            // its new timer must keep running
+            if (reason is not (EvictionReason.Removed or EvictionReason.Replaced))
             {
                 // Extract Guid from cache key string (format: "DecryptedBlobs_{guid}")
                 var keyString = key.ToString();

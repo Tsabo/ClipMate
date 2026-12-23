@@ -23,7 +23,7 @@ public class ClipViewerWindowManagerTests
     {
         var databaseManager = A.Fake<IDatabaseManager>();
         var logger = A.Fake<ILogger<ClipViewerViewModel>>();
-        return new ClipViewerViewModel(databaseManager, A.Fake<IDatabases>(), logger);
+        return new ClipViewerViewModel(databaseManager, A.Fake<IDatabases>(), A.Fake<IClipService>(), A.Fake<IMessenger>(), logger);
     }
 
     [Category("Constructor")]

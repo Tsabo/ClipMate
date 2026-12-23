@@ -165,6 +165,33 @@ public class DecryptedBlobCacheServiceTests : IDisposable
     }
 
     [Test]
+    public async Task CacheDecryptedBlobs_ClipUnlockedAgain_StaysUnlockedUntilItsNewTimeIsUp()
+    {
+        // Arrange
+        var clipId = Guid.NewGuid();
+        var expired = 0;
+        var secondExpired = new TaskCompletionSource();
+        _service.CacheDecryptedBlobs(clipId, CreateTestBlobData(), TimeSpan.FromMinutes(5), _ => Interlocked.Increment(ref expired));
+
+        // Act - unlocking it again replaces the entry; the cache reports that on another thread
+        _service.CacheDecryptedBlobs(clipId, CreateTestBlobData(), TimeSpan.FromSeconds(1), _ =>
+        {
+            Interlocked.Increment(ref expired);
+            secondExpired.TrySetResult();
+        });
+        await Task.Delay(300);
+
+        // Assert - still unlocked, and still among the clips that Lock and an expired passphrase lock
+        await Assert.That(expired).IsEqualTo(0);
+        await Assert.That(_service.GetAllCachedClipIds()).Contains(clipId);
+        await Assert.That(_service.GetDecryptedBlobs(clipId)).IsNotNull();
+
+        await secondExpired.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Assert.That(expired).IsEqualTo(1);
+        await Assert.That(_service.GetDecryptedBlobs(clipId)).IsNull();
+    }
+
+    [Test]
     public async Task CacheDecryptedBlobs_WithExpirationCallback_InvokesCallbackAfterExpiry()
     {
         // Arrange

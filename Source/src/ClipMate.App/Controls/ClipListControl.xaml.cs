@@ -878,6 +878,10 @@ public partial class ClipListControl
         if (clip == null)
             return;
 
+        // An unlocked clip's title can come from an edit; a locked clip keeps its encrypted one
+        if (message.Title != null && clip is { Encrypted: true, IsDecrypted: true })
+            clip.Title = message.Title;
+
         // Update encryption menu state if the updated clip is selected
         if (SelectedItems.Any(p => p.Id == message.ClipId))
             UpdateEncryptionMenuState();

@@ -246,8 +246,13 @@ public partial class Clip
 
     /// <summary>
     /// Whether this encrypted clip has been decrypted in memory (temporary state).
-    /// When true, encrypted clips can be viewed. Resets to false when user scrolls away.
+    /// When true, encrypted clips can be viewed. Stays true until the clip is locked again.
     /// NOT stored in Clips table - transient runtime property only.
     /// </summary>
     public bool IsDecrypted { get; set; }
+
+    /// <summary>
+    /// The stored, encrypted title while <see cref="Title" /> holds the decrypted one. NOT stored in Clips table.
+    /// </summary>
+    public string? LockedTitle { get; set; }
 }

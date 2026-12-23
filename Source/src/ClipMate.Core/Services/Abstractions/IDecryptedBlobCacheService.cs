@@ -53,4 +53,10 @@ public record DecryptedBlobData(
     IReadOnlyList<BlobTxt> TextBlobs,
     IReadOnlyList<BlobJpg> JpgBlobs,
     IReadOnlyList<BlobPng> PngBlobs,
-    IReadOnlyList<BlobBlob> BinaryBlobs);
+    IReadOnlyList<BlobBlob> BinaryBlobs)
+{
+    /// <summary>
+    /// The clip's decrypted title, which changes when an edit changes it; null when it isn't known.
+    /// </summary>
+    public string? Title { get; set; }
+}

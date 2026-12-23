@@ -143,6 +143,59 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
     }
 
     [Test]
+    public async Task PassphraseTimeIsUp_TellsEveryViewerWhichClipsWereLocked()
+    {
+        // Arrange
+        var messenger = new StrongReferenceMessenger();
+        var clipId = Guid.NewGuid();
+        var told = new List<Guid>();
+        messenger.Register<ClipCacheExpiredMessage>(this, (_, message) => told.Add(message.ClipId));
+        A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, null, A<CancellationToken>._)).Returns([clipId]);
+        var coordinator = CreateCoordinator(messenger);
+
+        // Act
+        coordinator.Receive(new EncryptionKeyExpiredEvent());
+
+        // Assert
+        await Assert.That(told).IsEquivalentTo(new[] { clipId });
+    }
+
+    [Test]
+    public async Task SessionLock_NoCollectionSelected_LocksEveryClipAndForgetsEveryPassphrase()
+    {
+        // Arrange
+        A.CallTo(() => _mockCollectionTreeViewModel.SelectedNode).Returns(null);
+        A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, null, A<CancellationToken>._)).Returns([]);
+        using var remembered = new EncryptionKeyDialogViewModel(_mockMessenger);
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(Guid.NewGuid());
+
+        // Act
+        _coordinator.Receive(new LockClipsRequestedEvent([], true));
+
+        // Assert
+        A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, null, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Assert.That(EncryptionKeyDialogViewModel.HasCachedKey).IsFalse();
+    }
+
+    [Test]
+    public async Task SelectingAnUnlockedClip_StartsItsTimeAgain()
+    {
+        // Arrange
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true, IsDecrypted = true };
+        using var remembered = new EncryptionKeyDialogViewModel(_mockMessenger) { RetentionMinutes = 7 };
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(clip.Id);
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db"));
+
+        // Assert
+        A.CallTo(() => _mockClipService.KeepUnlocked(clip.Id, 7)).MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
     public async Task LockClipsRequestedEvent_SpecificClips_ForgetsOnlyThoseKeys()
     {
         // Arrange

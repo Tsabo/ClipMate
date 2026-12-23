@@ -905,6 +905,43 @@ public class ClipListViewModelTests
         await Assert.That(announced).IsFalse();
     }
 
+    [Test]
+    public async Task SelectingAnotherClip_KeepsAnUnlockedClipShownUnlocked()
+    {
+        // Arrange
+        using var viewModel = CreateViewModel();
+        var unlocked = new Clip { Id = Guid.NewGuid(), Encrypted = true, IconGlyph = "🔒📄", Title = "ciphertext" };
+        unlocked.ShowUnlocked("Bank PIN");
+        viewModel.SelectedClip = unlocked;
+
+        // Act
+        viewModel.SelectedClip = new Clip { Id = Guid.NewGuid() };
+
+        // Assert - its content is still decrypted in memory
+        await Assert.That(unlocked.DisplayTitle).IsEqualTo("Bank PIN");
+        await Assert.That(unlocked.IconGlyph).IsEqualTo("🔓📄");
+    }
+
+    [Test]
+    public async Task LoadingClips_AsksWhichAreUnlocked()
+    {
+        // Arrange
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true, IconGlyph = "🔒📄", Title = "ciphertext" };
+        A.CallTo(() => _mockClipService.GetByIdAsync("db_local", clip.Id, A<CancellationToken>._)).Returns(clip);
+        A.CallTo(() => _mockClipService.ShowLockState(A<IEnumerable<Clip>>._)).Invokes((IEnumerable<Clip> clips) =>
+        {
+            foreach (var item in clips)
+                item.ShowUnlocked("Bank PIN");
+        });
+        using var viewModel = CreateViewModel();
+
+        // Act
+        await viewModel.LoadClipsByIdsAsync([clip.Id], "db_local");
+
+        // Assert
+        await Assert.That(viewModel.Clips.Single().DisplayTitle).IsEqualTo("Bank PIN");
+    }
+
     private ClipListViewModel CreateViewModel(IMessenger messenger, IDatabases? databases = null, PowerPasteStatus? powerPasteStatus = null) => new(
         _mockCollectionService,
         _mockFolderService,
