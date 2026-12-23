@@ -118,7 +118,7 @@ Selecting or copying a remote clip puts it on the clipboard, ready to paste, but
 
 Encrypted clips arrive from the Peer still encrypted and look just like your own encrypted clips. Enter your passphrase to view one; it is decrypted on this Device, never by the Peer.
 
-Remote Databases are read-only. You can't edit, delete, move, rename or encrypt their clips, or decrypt them in place; ClipMate shows "Remote Databases are read-only." instead.
+Remote Databases are read-only. You can't edit, delete, move, rename or encrypt their clips, or decrypt them in place; ClipMate shows "This database is read-only, so nothing in it can be changed." instead.
 
 If the Peer goes offline or takes too long to answer, the list or viewer says so instead of holding up ClipMate. Select the collection again to retry.
 

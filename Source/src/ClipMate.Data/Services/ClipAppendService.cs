@@ -47,6 +47,8 @@ public class ClipAppendService : IClipAppendService
         if (string.IsNullOrEmpty(databaseKey))
             throw new InvalidOperationException("No active database selected");
 
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
         _logger.LogInformation("Appending {Count} clips together", clipList.Count);
 
         try
@@ -123,15 +125,15 @@ public class ClipAppendService : IClipAppendService
     }
 
     /// <inheritdoc />
-    public async Task<Clip> AppendCapturedTextAsync(Guid targetClipId,
+    public async Task<Clip> AppendCapturedTextAsync(string databaseKey,
+        Guid targetClipId,
         string capturedText,
         string separator,
         bool stripTrailingLineBreaks,
         CancellationToken cancellationToken = default)
     {
-        var databaseKey = _collectionService.GetActiveDatabaseKey();
-        if (string.IsNullOrEmpty(databaseKey))
-            throw new InvalidOperationException("No active database selected");
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseKey);
+        _contextFactory.ThrowIfReadOnly(databaseKey);
 
         var clipRepository = _contextFactory.GetClipRepository(databaseKey);
         var clipDataRepository = _contextFactory.GetClipDataRepository(databaseKey);

@@ -124,7 +124,12 @@
                     <dxe:CheckEdit x:Name="ReadOnlyCheckBox"
                                    Content="Read Only?"
                                    IsChecked="{Binding ReadOnly, Mode=TwoWay}"
-                                   ToolTip="Prevent modifications to this database" />
+                                   ToolTip="Nothing in this database can be added, changed or deleted. New clips go to another database." />
+                    <TextBlock Text="{Binding ReadOnlyConflictMessage}"
+                               Visibility="{Binding HasReadOnlyConflict, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               TextWrapping="Wrap"
+                               Margin="20,5,0,0"
+                               Foreground="{DynamicResource WarningForegroundBrush}" />
                 </StackPanel>
             </dxlc:LayoutItem>
 

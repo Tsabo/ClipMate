@@ -1,3 +1,4 @@
+using ClipMate.Core.Constants;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Export;
 using ClipMate.Core.Models.Import;
@@ -35,12 +36,17 @@ public class ClipMate7ImportService : IClipMate7ImportService
     private const string _shortcutTable = "shortcut";
     private static readonly string[] _blobTables = ["blobtxt", "blobpng", "blobjpg", "blobblob"];
 
+    private readonly IConfigurationService _configurationService;
     private readonly IEncryptionService _encryptionService;
     private readonly ILogger<ClipMate7ImportService> _logger;
     private readonly SetupService _setupService;
 
-    public ClipMate7ImportService(SetupService setupService, IEncryptionService encryptionService, ILogger<ClipMate7ImportService> logger)
+    public ClipMate7ImportService(SetupService setupService,
+        IEncryptionService encryptionService,
+        IConfigurationService configurationService,
+        ILogger<ClipMate7ImportService> logger)
     {
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _setupService = setupService ?? throw new ArgumentNullException(nameof(setupService));
         _encryptionService = encryptionService ?? throw new ArgumentNullException(nameof(encryptionService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -167,6 +173,8 @@ public class ClipMate7ImportService : IClipMate7ImportService
         }
         else if (!File.Exists(targetPath))
             throw new FileNotFoundException("Target database not found.", targetPath);
+        else if (_configurationService.Configuration.IsDatabaseReadOnly(targetPath))
+            throw new InvalidOperationException(DatabaseMessages.ReadOnly);
 
         _logger.LogInformation("Importing ClipMate 7 database from {Source} into {Target}", options.SourceFolder, targetPath);
 

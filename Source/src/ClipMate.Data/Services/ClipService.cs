@@ -96,6 +96,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task UpdateAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         ArgumentNullException.ThrowIfNull(clip);
 
         var repository = GetRepository(databaseKey);
@@ -105,6 +106,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task DeleteAsync(string databaseKey, Guid id, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.DeleteAsync(id, cancellationToken);
     }
@@ -112,6 +114,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<int> DeleteOlderThanAsync(string databaseKey, DateTime olderThan, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
 
         // Get all clips older than the specified date
@@ -135,6 +138,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<bool> ConvertFilePointerToTextAsync(string databaseKey, Guid clipId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         return await repository.ConvertFilePointerToTextAsync(clipId, cancellationToken);
     }
@@ -142,6 +146,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<Clip?> TransformTextAsync(string databaseKey, Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         return await repository.TransformTextAsync(clipId, transform, titleTransform, cancellationToken);
     }
@@ -149,6 +154,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<bool> MoveClipSortOrderAsync(string databaseKey, Guid clipId, bool toTop, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         return await repository.MoveClipSortOrderAsync(clipId, toTop, cancellationToken);
     }
@@ -156,6 +162,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<Clip> CopyClipAsync(string databaseKey, Guid sourceClipId, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         var sourceClip = await repository.GetByIdAsync(sourceClipId, cancellationToken);
         if (sourceClip == null)
@@ -190,6 +197,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<bool> MoveClipAsync(string databaseKey, Guid clipId, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         var clip = await repository.GetByIdAsync(clipId, cancellationToken);
         if (clip == null)
@@ -206,6 +214,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task MoveClipsToCollectionAsync(string databaseKey, List<Guid> clipIds, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.MoveClipsToCollectionAsync(clipIds, targetCollectionId);
         _logger.LogInformation("Moved {Count} clips to collection {CollectionId} in database {DatabaseKey}",
@@ -215,6 +224,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task SoftDeleteClipsAsync(string databaseKey, List<Guid> clipIds, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.SoftDeleteClipsAsync(clipIds);
         _logger.LogInformation("Soft-deleted {Count} clips to Trashcan in database {DatabaseKey}",
@@ -224,6 +234,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task RestoreClipsAsync(string databaseKey, List<Guid> clipIds, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.RestoreClipsAsync(clipIds, targetCollectionId);
         _logger.LogInformation("Restored {Count} clips from Trashcan to collection {CollectionId} in database {DatabaseKey}",
@@ -237,6 +248,8 @@ public class ClipService : IClipService
         Guid targetCollectionId,
         CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(targetDatabaseKey);
+
         _logger.LogInformation("Copying clip {ClipId} from database {SourceDb} to database {TargetDb}, collection {CollectionId}",
             sourceClipId, sourceDatabaseKey, targetDatabaseKey, targetCollectionId);
 
@@ -432,6 +445,10 @@ public class ClipService : IClipService
         Guid targetCollectionId,
         CancellationToken cancellationToken = default)
     {
+        // The clip is deleted from its Database after the copy, so refuse before copying anything
+        _databaseContextFactory.ThrowIfReadOnly(sourceDatabaseKey);
+        _databaseContextFactory.ThrowIfReadOnly(targetDatabaseKey);
+
         _logger.LogInformation("Moving clip {ClipId} from database {SourceDb} to database {TargetDb}, collection {CollectionId}",
             sourceClipId, sourceDatabaseKey, targetDatabaseKey, targetCollectionId);
 
@@ -794,6 +811,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<int> EncryptClipsAsync(string databaseKey, IReadOnlyList<Guid> clipIds, EncryptionKey encryptionKey, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         ArgumentNullException.ThrowIfNull(clipIds);
         ArgumentNullException.ThrowIfNull(encryptionKey);
 
@@ -878,6 +896,10 @@ public class ClipService : IClipService
         ArgumentNullException.ThrowIfNull(clipIds);
         ArgumentNullException.ThrowIfNull(encryptionKey);
 
+        // Failures of single clips are logged and skipped, so a Database that refuses them all is checked here
+        if (isPermanent)
+            _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+
         var decryptedCount = 0;
         var clipRepository = GetRepository(databaseKey);
 
@@ -938,7 +960,7 @@ public class ClipService : IClipService
             return false;
         }
 
-        // A Remote Database is read-only: its clips can be decrypted for viewing here, never decrypted in place
+        // The clips of a read-only Database can be decrypted for viewing here, never decrypted in place
         if (isPermanent && _databases.Get(databaseKey).IsReadOnly)
             throw new InvalidOperationException($"A clip in a read-only Database cannot be decrypted permanently: {DatabaseMessages.ReadOnly}");
 

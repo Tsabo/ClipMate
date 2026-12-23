@@ -463,7 +463,7 @@ public class ClipOperationsCoordinator :
     public async void Receive(CopyToCollectionRequestedEvent message)
     {
         // Copying a remote clip to a collection is Copy to local
-        if (IsShowingReadOnlyDatabase())
+        if (_clipListViewModel.IsRemoteDatabase)
         {
             await CopyToLocalAsync(new CopyToLocalRequestedEvent(message.ClipIds));
             return;
@@ -489,6 +489,7 @@ public class ClipOperationsCoordinator :
         // Create and show collection picker dialog
         var dialog = new CollectionPickerDialog(_serviceProvider)
         {
+            WritableOnly = true,
             Message = $"Select a collection to copy {selectedClips.Count} clip(s) to:",
             Owner = _activeWindowService.DialogOwner,
         };
@@ -584,6 +585,7 @@ public class ClipOperationsCoordinator :
                 // The picker lists local collections only
                 var dialog = new CollectionPickerDialog(_serviceProvider)
                 {
+                    WritableOnly = true,
                     Message = $"Select a local collection to copy {clipIds.Count} clip(s) to:",
                     Owner = _activeWindowService.DialogOwner,
                 };
@@ -632,6 +634,9 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(CreateNewClipRequestedEvent message)
     {
+        if (RejectIfReadOnlyDatabase())
+            return;
+
         var currentCollectionId = _clipListViewModel.CurrentCollectionId;
 
         if (currentCollectionId == null)
@@ -1108,6 +1113,7 @@ public class ClipOperationsCoordinator :
         // Create and show collection picker dialog
         var dialog = new CollectionPickerDialog(_serviceProvider)
         {
+            WritableOnly = true,
             Message = $"Select a collection to move {selectedClips.Count} clip(s) to:",
             Owner = _activeWindowService.DialogOwner,
         };
@@ -1207,6 +1213,9 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ToggleMacroRequestedEvent message)
     {
+        if (RejectIfReadOnlyDatabase())
+            return;
+
         var selectedClip = _clipListViewModel.SelectedClip;
         var databaseKey = _clipListViewModel.CurrentDatabaseKey;
 
@@ -1549,20 +1558,19 @@ public class ClipOperationsCoordinator :
     /// <param name="message">The status message.</param>
     /// <param name="isError">Whether this is an error message.</param>
     /// <summary>
-    /// A read-only Database (every Remote Database) can't be changed: refuses any request that would change, move,
+    /// A read-only Database (every Remote Database, and a local one with Read Only set) can't be changed: refuses any
+    /// request that would add, change, move,
     /// rename, delete, encrypt or decrypt the clips it shows.
     /// </summary>
     /// <returns><c>true</c> if the request was refused.</returns>
     private bool RejectIfReadOnlyDatabase()
     {
-        if (!IsShowingReadOnlyDatabase())
+        if (!_clipListViewModel.IsReadOnly)
             return false;
 
         SendStatus(DatabaseMessages.ReadOnly, true);
         return true;
     }
-
-    private bool IsShowingReadOnlyDatabase() => _clipListViewModel.IsReadOnly;
 
     private void SendStatus(string message, bool isError = false) => _messenger.Send(new StatusUpdateEvent(message, isError));
 }

@@ -1,6 +1,7 @@
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
+using ClipMate.Core.Constants;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
@@ -142,6 +143,9 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
+        if (RejectIfReadOnlyDatabase(databaseKey))
+            return;
+
         // Get currently selected collection name for the dialog
         string? selectedCollectionName = null;
         Guid? parentId = null;
@@ -253,6 +257,8 @@ public class CollectionOperationsCoordinator :
             try
             {
                 var databaseKey = _collectionService.GetActiveDatabaseKey();
+                if (RejectIfReadOnlyDatabase(databaseKey))
+                    return;
 
                 // Append takes the plain text of any clip that has it; clips without any (an image, say) are left out
                 foreach (var item in selectedClips.Where(p => string.IsNullOrEmpty(p.TextContent)))
@@ -347,6 +353,9 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
+        if (RejectIfReadOnlyDatabase(GetDatabaseKeyForSelectedNode()))
+            return;
+
         // Don't allow deleting special collections
         if (collection.IsSpecial)
         {
@@ -414,6 +423,9 @@ public class CollectionOperationsCoordinator :
 
         try
         {
+            if (RejectIfReadOnlyDatabase(sourceDatabaseKey))
+                return;
+
             // Find the target collection by name
             var targetCollection = await _collectionService.GetByNameAsync(message.CollectionName, sourceDatabaseKey);
             if (targetCollection == null)
@@ -469,6 +481,9 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
+        if (RejectIfReadOnlyDatabase(databaseKey))
+            return;
+
         try
         {
             var count = await _collectionService.ResequenceSortKeysAsync(databaseKey);
@@ -506,12 +521,16 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
+        if (RejectIfReadOnlyDatabase(sourceDatabaseKey))
+            return;
+
         try
         {
             // Show collection picker dialog
             var dialog = new CollectionPickerDialog(_serviceProvider)
             {
                 Title = "Restore to Collection",
+                WritableOnly = true,
                 Message = $"Select a collection to restore {selectedClips.Count} clip(s) to:",
                 Owner = _activeWindowService.DialogOwner,
             };
@@ -712,6 +731,20 @@ public class CollectionOperationsCoordinator :
 
         _collectionTreeViewModel.SelectedNode = _lastSelectedNode;
         _logger.LogDebug("Switched to last collection: {NodeName}", _lastSelectedNode.Name);
+    }
+
+    /// <summary>
+    /// Tells the user that nothing in a read-only Database can be changed.
+    /// </summary>
+    /// <returns><c>true</c> if the Database is read-only, so the request was refused.</returns>
+    private bool RejectIfReadOnlyDatabase(string? databaseKey)
+    {
+        if (string.IsNullOrEmpty(databaseKey) || !_configurationService.Configuration.IsDatabaseReadOnly(databaseKey))
+            return false;
+
+        _logger.LogDebug("Request refused: database {DatabaseKey} is read-only", databaseKey);
+        SendStatus(DatabaseMessages.ReadOnly, true);
+        return true;
     }
 
     /// <summary>

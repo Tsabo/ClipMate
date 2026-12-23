@@ -62,7 +62,7 @@ public partial class ClipAppendServiceTests
             .Returns(true);
 
         // Act
-        var result = await service.AppendCapturedTextAsync(targetClip.Id, "Second capture", "\\n", false);
+        var result = await service.AppendCapturedTextAsync("test-db", targetClip.Id, "Second capture", "\\n", false);
 
         // Assert
         await Assert.That(result.TextContent).IsEqualTo("First capture\nSecond capture");
@@ -90,7 +90,7 @@ public partial class ClipAppendServiceTests
         SetupExistingTextBlob(targetClip.Id, "First\r\n");
 
         // Act
-        var result = await service.AppendCapturedTextAsync(targetClip.Id, "Second", "", true);
+        var result = await service.AppendCapturedTextAsync("test-db", targetClip.Id, "Second", "", true);
 
         // Assert
         await Assert.That(result.TextContent).IsEqualTo("FirstSecond");
@@ -113,7 +113,7 @@ public partial class ClipAppendServiceTests
         SetupExistingTextBlob(targetClip.Id, "First");
 
         // Act
-        var result = await service.AppendCapturedTextAsync(targetClip.Id, "Second", "", false);
+        var result = await service.AppendCapturedTextAsync("test-db", targetClip.Id, "Second", "", false);
 
         // Assert
         await Assert.That(result.Size).IsEqualTo(Encoding.UTF8.GetByteCount("FirstSecond"));
@@ -153,7 +153,7 @@ public partial class ClipAppendServiceTests
         A.CallTo(() => _mockContextFactory.GetBlobRepository(_testDatabaseKey)).Returns(mockBlobRepo);
 
         // Act
-        var result = await service.AppendCapturedTextAsync(targetClip.Id, "First real capture", "", false);
+        var result = await service.AppendCapturedTextAsync("test-db", targetClip.Id, "First real capture", "", false);
 
         // Assert
         await Assert.That(result.TextContent).IsEqualTo("First real capture");
@@ -176,19 +176,19 @@ public partial class ClipAppendServiceTests
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await service.AppendCapturedTextAsync(missingClipId, "Text", "", false));
+            await service.AppendCapturedTextAsync("test-db", missingClipId, "Text", "", false));
     }
 
     [Test]
     [Category("AppendCapturedTextAsync")]
-    public async Task AppendCapturedTextAsync_WithNoActiveDatabase_ThrowsInvalidOperationException()
+    public async Task AppendCapturedTextAsync_ReadOnlyDatabase_ThrowsInvalidOperationException()
     {
         // Arrange
         var service = CreateService();
-        A.CallTo(() => _mockCollectionService.GetActiveDatabaseKey()).Returns(string.Empty);
+        A.CallTo(() => _mockContextFactory.IsReadOnly("test-db")).Returns(true);
 
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await service.AppendCapturedTextAsync(Guid.NewGuid(), "Text", "", false));
+            await service.AppendCapturedTextAsync("test-db", Guid.NewGuid(), "Text", "", false));
     }
 }

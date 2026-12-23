@@ -1,11 +1,14 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using ClipMate.App.Models;
+using ClipMate.Core.Constants;
+using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 
 namespace ClipMate.App.ViewModels;
 
@@ -16,7 +19,9 @@ public partial class ClipPropertiesViewModel : ObservableObject
 {
     private readonly IClipService _clipService;
     private readonly ICollectionService _collectionService;
+    private readonly IConfigurationService _configurationService;
     private readonly IFolderService _folderService;
+    private readonly IMessenger _messenger;
     private readonly ShortcutService _shortcutService;
 
     [ObservableProperty]
@@ -80,12 +85,19 @@ public partial class ClipPropertiesViewModel : ObservableObject
     [ObservableProperty]
     private int? _userId;
 
-    public ClipPropertiesViewModel(IClipService clipService, IFolderService folderService, ICollectionService collectionService, ShortcutService shortcutService)
+    public ClipPropertiesViewModel(IClipService clipService,
+        IFolderService folderService,
+        ICollectionService collectionService,
+        ShortcutService shortcutService,
+        IConfigurationService configurationService,
+        IMessenger messenger)
     {
         _clipService = clipService ?? throw new ArgumentNullException(nameof(clipService));
         _folderService = folderService ?? throw new ArgumentNullException(nameof(folderService));
         _collectionService = collectionService ?? throw new ArgumentNullException(nameof(collectionService));
         _shortcutService = shortcutService ?? throw new ArgumentNullException(nameof(shortcutService));
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
+        _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
     }
 
     /// <summary>
@@ -179,6 +191,13 @@ public partial class ClipPropertiesViewModel : ObservableObject
     {
         if (_originalClip == null || string.IsNullOrEmpty(_databaseKey))
             return;
+
+        if (_configurationService.Configuration.IsDatabaseReadOnly(_databaseKey))
+        {
+            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
+            StatusText = DatabaseMessages.ReadOnly;
+            return;
+        }
 
         // Validate shortcut uniqueness if it has changed and is not empty
         if (!string.IsNullOrWhiteSpace(Shortcut))

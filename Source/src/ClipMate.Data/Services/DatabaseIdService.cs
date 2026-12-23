@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ClipMate.Core.Constants;
 using ClipMate.Core.Services.Abstractions;
 using Microsoft.Data.Sqlite;
 
@@ -83,6 +84,9 @@ internal sealed class DatabaseIdService : IDatabaseIdService
         var path = Environment.ExpandEnvironmentVariables(filePath);
         if (!File.Exists(path))
             throw new FileNotFoundException("The database file does not exist.", path);
+
+        if (_configurationService.Configuration.IsDatabaseReadOnly(path))
+            throw new InvalidOperationException(DatabaseMessages.ReadOnly);
 
         try
         {

@@ -46,6 +46,15 @@ public interface ICollectionService
     Task<Collection?> GetFirstAcceptingCollectionAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the first collection (ordered by SortKey) of a Database that accepts new clips, whether or not the Database is
+    /// the active one.
+    /// </summary>
+    /// <param name="databaseKey">The Database's configuration key or file path.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The first accepting collection, or null if none found.</returns>
+    Task<Collection?> GetFirstAcceptingCollectionAsync(string databaseKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets the database key for the currently active collection.
     /// </summary>
     /// <returns>The database key, or null if no active collection.</returns>

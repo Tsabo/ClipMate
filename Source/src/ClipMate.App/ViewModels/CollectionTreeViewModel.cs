@@ -3,6 +3,7 @@ using ClipMate.App.Models;
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.Services;
 using ClipMate.App.Views.Dialogs;
+using ClipMate.Core.Constants;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Networking;
@@ -325,6 +326,12 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
 
         return null;
     }
+
+    /// <summary>
+    /// Whether <paramref name="node" /> is in a local Database that nothing may be written to.
+    /// </summary>
+    public bool IsReadOnlyDatabase(TreeNodeBase? node) =>
+        GetDatabaseKeyForNode(node) is { } databaseKey && _configurationService.Configuration.IsDatabaseReadOnly(databaseKey);
 
     /// <summary>
     /// Loads the complete tree hierarchy: Database -> Collections/Virtual Collections -> Folders.
@@ -686,6 +693,12 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
             if (window.ShowDialog() != true)
                 return;
 
+            if (IsReadOnlyDatabase(node))
+            {
+                _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
+                return;
+            }
+
             viewModel.SaveToModel();
 
             await _collectionService.UpdateAsync(collection);
@@ -773,8 +786,8 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         if (SelectedNode is not CollectionTreeNode collectionNode)
             return false;
 
-        // Cannot move virtual collections
-        if (collectionNode.Collection.IsVirtual)
+        // Cannot move virtual collections, or anything in a read-only Database
+        if (collectionNode.Collection.IsVirtual || IsReadOnlyDatabase(collectionNode))
             return false;
 
         // Cannot manually reorder when alphabetic sorting is enabled (global preference)
@@ -828,8 +841,8 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         if (SelectedNode is not CollectionTreeNode collectionNode)
             return false;
 
-        // Cannot move virtual collections
-        if (collectionNode.Collection.IsVirtual)
+        // Cannot move virtual collections, or anything in a read-only Database
+        if (collectionNode.Collection.IsVirtual || IsReadOnlyDatabase(collectionNode))
             return false;
 
         // Cannot manually reorder when alphabetic sorting is enabled (global preference)
@@ -875,6 +888,12 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
             return;
         }
 
+        if (IsReadOnlyDatabase(firstDroppedNode))
+        {
+            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
+            return;
+        }
+
         await _collectionService.ReorderCollectionsAsync(droppedCollectionIds, targetCollectionId, insertAfter, databaseKey);
 
         _logger.LogInformation("Reordered {Count} collections", droppedCollectionIds.Count);
@@ -916,6 +935,12 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         if (databaseNode == null)
         {
             _logger.LogError("Could not find database node for collection {CollectionId}", targetCollectionId);
+            return;
+        }
+
+        if (IsReadOnlyDatabase(databaseNode))
+        {
+            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
             return;
         }
 

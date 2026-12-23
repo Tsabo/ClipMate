@@ -32,6 +32,7 @@ public interface IClipAppendService
     /// Appends newly captured text onto an existing clip (used by Auto-Append mode to grow a clip
     /// one clipboard capture at a time).
     /// </summary>
+    /// <param name="databaseKey">The Database the growing clip is in, which need not be the active one.</param>
     /// <param name="targetClipId">The clip to append the captured text onto.</param>
     /// <param name="capturedText">The newly captured text to append.</param>
     /// <param name="separator">
@@ -41,7 +42,8 @@ public interface IClipAppendService
     /// <param name="stripTrailingLineBreaks">Whether to strip trailing line breaks from the existing content before appending.</param>
     /// <param name="cancellationToken">Optional cancellation token.</param>
     /// <returns>The updated clip containing the combined content.</returns>
-    Task<Clip> AppendCapturedTextAsync(Guid targetClipId,
+    Task<Clip> AppendCapturedTextAsync(string databaseKey,
+        Guid targetClipId,
         string capturedText,
         string separator,
         bool stripTrailingLineBreaks,

@@ -40,7 +40,7 @@ internal sealed class LocalDatabase : IDatabase
     public bool IsAvailable => File.Exists(Environment.ExpandEnvironmentVariables(_configuration.FilePath));
 
     /// <inheritdoc />
-    public bool IsReadOnly => false;
+    public bool IsReadOnly => _configuration.ReadOnly;
 
     /// <inheritdoc />
     public RemoteDatabase? Remote => null;

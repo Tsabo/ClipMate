@@ -9,13 +9,21 @@ namespace ClipMate.Data.Services;
 public sealed class CaptureTargetResolver : ICaptureTargetResolver
 {
     private readonly ICollectionService _collectionService;
+    private readonly IConfigurationService _configurationService;
+    private readonly IDatabaseContextFactory _databaseContextFactory;
     private readonly IFolderService _folderService;
     private readonly ILogger<CaptureTargetResolver> _logger;
 
-    public CaptureTargetResolver(ICollectionService collectionService, IFolderService folderService, ILogger<CaptureTargetResolver> logger)
+    public CaptureTargetResolver(ICollectionService collectionService,
+        IFolderService folderService,
+        IDatabaseContextFactory databaseContextFactory,
+        IConfigurationService configurationService,
+        ILogger<CaptureTargetResolver> logger)
     {
         _collectionService = collectionService ?? throw new ArgumentNullException(nameof(collectionService));
         _folderService = folderService ?? throw new ArgumentNullException(nameof(folderService));
+        _databaseContextFactory = databaseContextFactory ?? throw new ArgumentNullException(nameof(databaseContextFactory));
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -24,6 +32,9 @@ public sealed class CaptureTargetResolver : ICaptureTargetResolver
     {
         if (_collectionService.GetActiveDatabaseKey() is not { Length: > 0 } databaseKey)
             return null;
+
+        if (_databaseContextFactory.IsReadOnly(databaseKey))
+            return await ResolveInWritableDatabaseAsync(databaseKey, cancellationToken);
 
         var collection = await _collectionService.GetActiveAsync(cancellationToken);
 
@@ -40,6 +51,53 @@ public sealed class CaptureTargetResolver : ICaptureTargetResolver
         return new CaptureTarget(databaseKey, collection, await GetFolderIdAsync(collection, cancellationToken));
     }
 
+    /// <summary>
+    /// Nothing can be saved in the active Database, so the capture goes to the first one that can be written to, as
+    /// ordered in the Database options, open ones first. One that loads at startup counts even while it is closed, since
+    /// going offline each day closes every Database until the next capture. In it, the capture goes to its first collection that accepts new clips, or just its first collection.
+    /// </summary>
+    private async Task<CaptureTarget?> ResolveInWritableDatabaseAsync(string readOnlyDatabaseKey, CancellationToken cancellationToken)
+    {
+        var openPaths = _databaseContextFactory.GetLoadedDatabasePaths()
+            .Select(GetFullPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var candidates = _configurationService.Configuration.Databases
+            .Where(p => !_databaseContextFactory.IsReadOnly(p.Key))
+            .Select(p => (p.Key, Database: p.Value, IsOpen: openPaths.Contains(GetFullPath(p.Value.FilePath))))
+            .Where(p => p.IsOpen || p.Database.AutoLoad)
+            .OrderByDescending(p => p.IsOpen);
+
+        foreach (var (databaseKey, database, _) in candidates)
+        {
+            var collection = await _collectionService.GetFirstAcceptingCollectionAsync(databaseKey, cancellationToken) ??
+                             (await _collectionService.GetAllByDatabaseKeyAsync(databaseKey, cancellationToken))
+                             .Where(p => !p.IsVirtual)
+                             .OrderBy(p => p.SortKey)
+                             .FirstOrDefault();
+
+            if (collection == null)
+                continue;
+
+            _logger.LogInformation("Capture saved to '{ToCollection}' in database '{ToDatabase}': the active database is read-only",
+                collection.Title, database.Name);
+
+            var rootFolders = await _databaseContextFactory.GetFolderRepository(databaseKey).GetRootFoldersAsync(collection.Id, cancellationToken);
+
+            return new CaptureTarget(databaseKey, collection, FindInbox(rootFolders));
+        }
+
+        _logger.LogWarning("Capture has nowhere to go: the active database {DatabaseKey} is read-only and no other one can be written to",
+            readOnlyDatabaseKey);
+
+        return null;
+    }
+
+    private static string GetFullPath(string filePath) => Path.GetFullPath(Environment.ExpandEnvironmentVariables(filePath));
+
+    private static Guid? FindInbox(IEnumerable<Folder> rootFolders) =>
+        rootFolders.FirstOrDefault(p => p.FolderType == FolderType.Inbox)?.Id;
+
     private static bool AcceptsCaptures(Collection collection) =>
         collection is { AcceptNewClips: true, ReadOnly: false, IsVirtual: false };
 
@@ -54,6 +112,6 @@ public sealed class CaptureTargetResolver : ICaptureTargetResolver
 
         var rootFolders = await _folderService.GetRootFoldersAsync(collection.Id, cancellationToken);
 
-        return rootFolders.FirstOrDefault(p => p.FolderType == FolderType.Inbox)?.Id;
+        return FindInbox(rootFolders);
     }
 }

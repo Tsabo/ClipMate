@@ -104,7 +104,8 @@ public partial class ClipListViewModel : ObservableObject,
     private bool _isRemoteDatabase;
 
     /// <summary>
-    /// Whether the list shows a Database nothing may be written to (every Remote Database): nothing in this view may
+    /// Whether the list shows a Database nothing may be written to (every Remote Database, and a local one with
+    /// Read Only set): nothing in this view may
     /// modify, move, rename or delete its clips, and it never receives captures.
     /// </summary>
     [ObservableProperty]
@@ -219,6 +220,9 @@ public partial class ClipListViewModel : ObservableObject,
 
         // The Peer of an open Remote Database view says when that collection changed
         _remoteDatabaseService.RemoteCollectionChanged += OnRemoteCollectionChanged;
+
+        // Read Only can be turned on or off for the Database shown
+        _databases.Changed += OnDatabasesChanged;
     }
 
     /// <summary>
@@ -228,6 +232,7 @@ public partial class ClipListViewModel : ObservableObject,
     {
         _messenger.UnregisterAll(this);
         _remoteDatabaseService.RemoteCollectionChanged -= OnRemoteCollectionChanged;
+        _databases.Changed -= OnDatabasesChanged;
         _debouncedClipSelection?.Dispose();
         _loadCts?.Cancel();
     }
@@ -478,6 +483,30 @@ public partial class ClipListViewModel : ObservableObject,
     private void OnRemoteCollectionChanged(object? sender, RemoteCollectionChangedEventArgs e)
     {
         UiThread.Run(() => _ = ReloadChangedRemoteViewAsync(e));
+    }
+
+    private void OnDatabasesChanged(object? sender, EventArgs e) => UiThread.Run(UpdateIsReadOnly);
+
+    private void UpdateIsReadOnly()
+    {
+        if (CurrentDatabaseKey == null)
+            return;
+
+        try
+        {
+            var isReadOnly = _databases.Get(CurrentDatabaseKey).IsReadOnly;
+            if (isReadOnly == IsReadOnly)
+                return;
+
+            _logger.LogInformation("Database {DatabaseKey} is now {State}", CurrentDatabaseKey, isReadOnly ? "read-only" : "writable");
+            IsReadOnly = isReadOnly;
+            if (_currentScope != null)
+                _ = RefreshAsync();
+        }
+        catch (DatabaseUnavailableException)
+        {
+            // Removed or no longer shared: the view keeps what it shows until another one is picked
+        }
     }
 
     private async Task ReloadChangedRemoteViewAsync(RemoteCollectionChangedEventArgs change)

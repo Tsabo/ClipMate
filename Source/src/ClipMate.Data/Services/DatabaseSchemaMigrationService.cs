@@ -24,7 +24,8 @@ public class DatabaseSchemaMigrationService
     }
 
     /// <summary>
-    /// Migrates the database schema to match the EF Core model.
+    /// Migrates the database schema to match the EF Core model. A read-only database is only checked: nothing is written
+    /// to it, so one from an older version keeps its schema until Read Only is turned off.
     /// </summary>
     /// <param name="context">The database context to migrate.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -86,6 +87,18 @@ public class DatabaseSchemaMigrationService
             // Compare schemas
             var comparer = new SqliteSchemaComparer(options);
             var diff = comparer.Compare(currentSchema, expectedSchema);
+
+            if (context.IsReadOnly())
+            {
+                if (diff.HasChanges)
+                {
+                    _logger?.LogWarning("The read-only database {DatabasePath} was last updated by another version of ClipMate ({OperationCount} " +
+                                        "schema changes are waiting), so some of its clips may not be shown. Turn off Read Only in its properties and " +
+                                        "restart ClipMate once to update it", connection.DataSource, diff.Operations.Count);
+                }
+
+                return;
+            }
 
             if (diff.HasChanges)
                 await ApplySchemaChangesAsync(diff, connectionString, connection, cancellationToken);

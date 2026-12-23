@@ -51,8 +51,20 @@ Each database is a single file named `clipmate.db`, in its own folder.
 | **Directory** | Path to database (local or mapped network drive) |
 | **Database ID** | Permanent identifier stored inside the database file (read-only). It stays the same if you rename the database or copy its file. A database created by an earlier version gets one the next time it's opened. |
 | **Auto Load at Startup** | Whether to load when ClipMate starts |
-| **Read-Only** | Prevents writing (must have at least one read/write database) |
+| **Read Only?** | Keeps the database exactly as it is (see [Read-only databases](#read-only-databases)). Off by default. |
 | **Share with Peers** | Lets your paired Devices browse this database, read-only, while networking is on (see [Devices](devices.md)). Off by default. A database whose file was copied from another shared database has the same Database ID; click **Give this Database a new ID** to share both. |
+
+### Read-only databases
+
+Turn on **Read Only?** for a database you want to keep but not change, such as an archive of old clips. You can still browse it, search it, paste its clips, copy them to another database, back it up and share it with your other Devices.
+
+ClipMate refuses anything that would change it, such as editing, renaming, deleting or moving clips, changing collections, or importing or restoring into it, and shows "This database is read-only, so nothing in it can be changed." Cleanup, Trashcan emptying and repairs leave it alone too.
+
+If you copy something while a collection of a read-only database is selected, the new clip goes to your first database that isn't read-only, and the Event Log says where. For that reason at least one database must stay writable: ClipMate won't let you make the last one read-only or delete it.
+
+:::note Databases from an earlier version
+A new version of ClipMate sometimes has to update a database's file before it can show everything in it. It doesn't do that to a read-only database. If the Event Log says one is waiting for an update, turn off **Read Only?**, restart ClipMate, then turn it on again.
+:::
 
 ### Maintenance Settings
 

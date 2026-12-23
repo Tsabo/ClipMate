@@ -40,6 +40,13 @@ public interface IDatabaseContextFactory : IDisposable
     IReadOnlyCollection<string> GetLoadedDatabasePaths();
 
     /// <summary>
+    /// Whether nothing may be written to a Database: Read Only is set in its properties, or it is a Remote Database. Its
+    /// contexts are opened so that SQLite refuses every write.
+    /// </summary>
+    /// <param name="databaseKeyOrPath">The Database's configuration key or file path.</param>
+    bool IsReadOnly(string databaseKeyOrPath);
+
+    /// <summary>
     /// Creates a ClipRepository instance for the specified database.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>

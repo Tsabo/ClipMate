@@ -2,7 +2,9 @@ using System.Buffers.Binary;
 using System.Text;
 using ClipMate.Core.Constants;
 using ClipMate.Core.Models;
+using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Models.Import;
+using ClipMate.Core.Services.Abstractions;
 using ClipMate.Core.ValueObjects;
 using ClipMate.Data;
 using ClipMate.Data.Legacy.Dbisam;
@@ -44,8 +46,14 @@ public class ClipMate7ImportServiceTests
             File.Delete(_targetPath);
     }
 
-    private static ClipMate7ImportService CreateService() =>
-        new(new SetupService(A.Fake<ILogger<SetupService>>()), new AesEncryptionService(), A.Fake<ILogger<ClipMate7ImportService>>());
+    private static ClipMate7ImportService CreateService(ClipMateConfiguration? configuration = null)
+    {
+        var configurationService = A.Fake<IConfigurationService>();
+        A.CallTo(() => configurationService.Configuration).Returns(configuration ?? new ClipMateConfiguration());
+
+        return new ClipMate7ImportService(new SetupService(A.Fake<ILogger<SetupService>>()), new AesEncryptionService(), configurationService,
+            A.Fake<ILogger<ClipMate7ImportService>>());
+    }
 
     private ClipMateDbContext CreateTargetContext() =>
         new(new DbContextOptionsBuilder<ClipMateDbContext>().UseSqlite($"Data Source={_targetPath}").Options);
@@ -54,6 +62,29 @@ public class ClipMate7ImportServiceTests
     {
         await using var context = CreateTargetContext();
         await context.Database.EnsureCreatedAsync();
+    }
+
+    [Test]
+    [Category("Integration")]
+    [Category("ClipMate7Import")]
+    public async Task ImportAsync_IntoAReadOnlyDatabase_IsRefused()
+    {
+        // Arrange
+        await CreateEmptyTargetAsync();
+        var configuration = new ClipMateConfiguration
+        {
+            Databases = { ["db_archive"] = new DatabaseConfiguration { Name = "Archive", FilePath = _targetPath, ReadOnly = true } },
+        };
+
+        // Act & Assert
+        await Assert.That(async () => await CreateService(configuration).ImportAsync(new ClipMate7ImportOptions
+        {
+            SourceFolder = FixtureFolder,
+            TargetDatabasePath = _targetPath,
+        })).Throws<InvalidOperationException>();
+
+        await using var context = CreateTargetContext();
+        await Assert.That(await context.Clips.AnyAsync()).IsFalse();
     }
 
     // ==================== DBISAM reader ====================

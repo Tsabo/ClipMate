@@ -97,4 +97,28 @@ public class ClipMateConfiguration
     /// Gets or sets the reset to carry out the next time ClipMate starts. Use <see cref="SettingsReset" />.
     /// </summary>
     public PendingSettingsReset PendingSettingsReset { get; set; }
+
+    /// <summary>
+    /// Whether Read Only is set in the properties of the configured Database with this key or file path. A Database is
+    /// also looked up by path because some callers only know its file.
+    /// </summary>
+    public bool IsDatabaseReadOnly(string databaseKeyOrPath)
+    {
+        var path = Databases.TryGetValue(databaseKeyOrPath, out var configured)
+            ? configured.FilePath
+            : databaseKeyOrPath;
+
+        if (configured is { ReadOnly: true })
+            return true;
+
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        var fullPath = GetFullPath(path);
+
+        return Databases.Values.Any(p => p.ReadOnly && !string.IsNullOrWhiteSpace(p.FilePath) &&
+                                         string.Equals(GetFullPath(p.FilePath), fullPath, StringComparison.OrdinalIgnoreCase));
+
+        static string GetFullPath(string filePath) => Path.GetFullPath(Environment.ExpandEnvironmentVariables(filePath));
+    }
 }

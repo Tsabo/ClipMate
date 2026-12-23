@@ -79,6 +79,14 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
             return;
         }
 
+        // Nothing can be dropped into, or rearranged in, a read-only Database
+        if (DataContext is CollectionTreeViewModel tree && tree.IsReadOnlyDatabase(targetTreeNode))
+        {
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
         // Clips dragged out of a Remote Database: Copy to local onto a local collection, never a move
         if (e.Data.GetDataPresent(typeof(RemoteClipDragData)))
         {

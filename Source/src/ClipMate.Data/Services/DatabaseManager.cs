@@ -125,11 +125,13 @@ internal class DatabaseManager : IDatabaseManager
 
     /// <summary>
     /// Creates the database file if needed and migrates its schema, which also assigns a Database ID to databases
-    /// created before the Database ID existed.
+    /// created before the Database ID existed. A read-only database is only checked, never created or changed.
     /// </summary>
     private async Task OpenDatabaseAsync(ClipMateDbContext context, CancellationToken cancellationToken)
     {
-        await context.Database.EnsureCreatedAsync(cancellationToken);
+        if (!context.IsReadOnly())
+            await context.Database.EnsureCreatedAsync(cancellationToken);
+
         await _migrationService.MigrateAsync(context, cancellationToken);
     }
 

@@ -51,7 +51,7 @@ public class DatabaseContextFactory : IDatabaseContextFactory
     /// The context is NOT cached - caller is responsible for disposal.
     /// Also registers the database path as "loaded" if not already registered.
     /// </summary>
-    /// <param name="databasePath">Full path to the SQLite database file.</param>
+    /// <param name="databasePath">The Database's configuration key, or the full path to its SQLite file.</param>
     /// <returns>A new ClipMateDbContext instance for the database.</returns>
     public ClipMateDbContext CreateContext(string databasePath)
     {
@@ -60,8 +60,8 @@ public class DatabaseContextFactory : IDatabaseContextFactory
         if (string.IsNullOrWhiteSpace(databasePath))
             throw new ArgumentException("Database path cannot be null or empty.", nameof(databasePath));
 
-        ThrowIfRemote(databasePath);
-        var normalizedPath = Path.GetFullPath(databasePath);
+        // Some callers pass the configuration key, which must not be taken for a file name
+        var normalizedPath = Path.GetFullPath(ResolveDatabaseKeyToPath(databasePath));
 
         lock (_lock)
         {
@@ -71,14 +71,22 @@ public class DatabaseContextFactory : IDatabaseContextFactory
         _logger.LogDebug("Creating context for database: {DatabasePath}", normalizedPath);
 
         var optionsBuilder = new DbContextOptionsBuilder<ClipMateDbContext>();
-        optionsBuilder.UseSqlite($"Data Source={normalizedPath}");
+
+        // A read-only Database is opened so that SQLite itself refuses any write the services let through, and a missing
+        // file is never created
+        var isReadOnly = IsReadOnly(databasePath);
+        optionsBuilder.UseSqlite(isReadOnly
+            ? $"Data Source={normalizedPath};Mode=ReadOnly"
+            : $"Data Source={normalizedPath}");
+
         if (_changeMonitor != null)
             optionsBuilder.AddInterceptors(_changeMonitor);
 
         var context = new ClipMateDbContext(optionsBuilder.Options);
 
-        // Apply SQLite pragmas based on configuration
-        ApplySqlitePragmas(context, normalizedPath);
+        // Apply SQLite pragmas based on configuration; changing the journal mode writes to the file
+        if (!isReadOnly)
+            ApplySqlitePragmas(context, normalizedPath);
 
         return context;
     }
@@ -142,6 +150,10 @@ public class DatabaseContextFactory : IDatabaseContextFactory
 
         return true;
     }
+
+    /// <inheritdoc />
+    public bool IsReadOnly(string databaseKeyOrPath) =>
+        RemoteDatabaseKey.IsRemote(databaseKeyOrPath) || _configurationService.Configuration.IsDatabaseReadOnly(databaseKeyOrPath);
 
     /// <summary>
     /// Creates a ClipRepository instance for the specified database.

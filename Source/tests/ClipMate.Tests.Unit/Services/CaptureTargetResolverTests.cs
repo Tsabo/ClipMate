@@ -1,5 +1,7 @@
 using ClipMate.Core.Models;
+using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Data;
 using ClipMate.Data.Services;
 using FakeItEasy;
 using Microsoft.Extensions.Logging;
@@ -12,7 +14,9 @@ namespace ClipMate.Tests.Unit.Services;
 /// </summary>
 public class CaptureTargetResolverTests
 {
+    private readonly ClipMateConfiguration _configuration = new();
     private ICollectionService _collections = null!;
+    private IDatabaseContextFactory _contextFactory = null!;
     private IFolderService _folders = null!;
     private CaptureTargetResolver _resolver = null!;
 
@@ -23,7 +27,10 @@ public class CaptureTargetResolverTests
         A.CallTo(() => _collections.GetActiveDatabaseKey()).Returns("db");
         _folders = A.Fake<IFolderService>();
         A.CallTo(() => _folders.GetActiveAsync(A<CancellationToken>._)).Returns((Folder?)null);
-        _resolver = new CaptureTargetResolver(_collections, _folders, A.Fake<ILogger<CaptureTargetResolver>>());
+        _contextFactory = A.Fake<IDatabaseContextFactory>();
+        var configurationService = A.Fake<IConfigurationService>();
+        A.CallTo(() => configurationService.Configuration).Returns(_configuration);
+        _resolver = new CaptureTargetResolver(_collections, _folders, _contextFactory, configurationService, A.Fake<ILogger<CaptureTargetResolver>>());
     }
 
     [Test]
@@ -102,6 +109,37 @@ public class CaptureTargetResolverTests
     {
         // Arrange
         A.CallTo(() => _collections.GetActiveDatabaseKey()).Returns(null);
+
+        // Act & Assert
+        await Assert.That(await _resolver.ResolveAsync()).IsNull();
+    }
+
+    [Test]
+    public async Task ReadOnlyActiveDatabase_UsesAnOpenWritableDatabaseBeforeAClosedOne()
+    {
+        // Arrange
+        _configuration.Databases["db"] = new DatabaseConfiguration { FilePath = @"C:\clips\active.db", ReadOnly = true };
+        _configuration.Databases["closed"] = new DatabaseConfiguration { FilePath = @"C:\clips\closed.db" };
+        _configuration.Databases["open"] = new DatabaseConfiguration { FilePath = @"C:\clips\open.db" };
+        A.CallTo(() => _contextFactory.IsReadOnly("db")).Returns(true);
+        A.CallTo(() => _contextFactory.GetLoadedDatabasePaths()).Returns([@"C:\clips\active.db", @"C:\clips\open.db"]);
+        var inbox = Collection("Inbox");
+        A.CallTo(() => _collections.GetFirstAcceptingCollectionAsync("open", A<CancellationToken>._)).Returns(inbox);
+
+        // Act
+        var target = await _resolver.ResolveAsync();
+
+        // Assert
+        await Assert.That(target!.DatabaseKey).IsEqualTo("open");
+        await Assert.That(target.Collection).IsSameReferenceAs(inbox);
+    }
+
+    [Test]
+    public async Task EveryDatabaseReadOnly_HasNoTarget()
+    {
+        // Arrange
+        _configuration.Databases["db"] = new DatabaseConfiguration { FilePath = @"C:\clips\active.db", ReadOnly = true };
+        A.CallTo(() => _contextFactory.IsReadOnly(A<string>._)).Returns(true);
 
         // Act & Assert
         await Assert.That(await _resolver.ResolveAsync()).IsNull();

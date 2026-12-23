@@ -105,6 +105,54 @@ public class DatabaseEditViewModelTests
             .MustNotHaveHappened();
     }
 
+    [Test]
+    public async Task ReadOnly_WhenEveryOtherDatabaseIsReadOnly_CannotBeAccepted()
+    {
+        // Arrange
+        var viewModel = new DatabaseEditViewModel();
+        viewModel.LoadFrom(new DatabaseConfiguration { Name = "Main", FilePath = typeof(DatabaseEditViewModelTests).Assembly.Location });
+        viewModel.UseSharingChecks(new DatabaseSharingContext(A.Fake<ISharedDatabaseService>(), A.Fake<IDatabaseIdService>(),
+            [new DatabaseConfiguration { Name = "Archive", FilePath = @"C:\clips\archive.db", ReadOnly = true }]));
+
+        // Act
+        viewModel.ReadOnly = true;
+
+        // Assert
+        await Assert.That(viewModel.HasReadOnlyConflict).IsTrue();
+        await Assert.That(viewModel.CanAccept).IsFalse();
+
+        viewModel.ReadOnly = false;
+        await Assert.That(viewModel.CanAccept).IsTrue();
+    }
+
+    [Test]
+    public async Task ReadOnly_WithAnotherWritableDatabase_CanBeAccepted()
+    {
+        // Arrange
+        var (viewModel, _, _) = CreateWithSharing();
+        viewModel.DatabaseFilePath = typeof(DatabaseEditViewModelTests).Assembly.Location;
+
+        // Act
+        viewModel.ReadOnly = true;
+
+        // Assert
+        await Assert.That(viewModel.CanAccept).IsTrue();
+    }
+
+    [Test]
+    public async Task ReadOnly_ForADatabaseWithNoFileYet_CannotBeAccepted()
+    {
+        // Arrange: nothing is created in a read-only database, so its file would never be made
+        var (viewModel, _, _) = CreateWithSharing();
+        viewModel.DatabaseFilePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+
+        // Act
+        viewModel.ReadOnly = true;
+
+        // Assert
+        await Assert.That(viewModel.CanAccept).IsFalse();
+    }
+
     private static (DatabaseEditViewModel ViewModel, ISharedDatabaseService SharedDatabases, IDatabaseIdService DatabaseIds) CreateWithSharing()
     {
         var sharedDatabases = A.Fake<ISharedDatabaseService>();

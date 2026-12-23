@@ -27,6 +27,8 @@ public sealed class ClipStore : IClipStore
         ArgumentException.ThrowIfNullOrEmpty(databaseKey);
         ArgumentNullException.ThrowIfNull(clip);
 
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+
         clip.CollectionId = collectionId;
         clip.FolderId = folderId;
 

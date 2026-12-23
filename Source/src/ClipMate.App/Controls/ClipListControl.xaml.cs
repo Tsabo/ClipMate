@@ -639,6 +639,15 @@ public partial class ClipListControl
             return;
         }
 
+        // A read-only Database's clips can be copied, never moved, and dropping them on a collection is a move
+        if (viewModel?.IsReadOnly == true)
+        {
+            _logger.LogDebug("Drag refused: the clips are in a read-only database");
+            e.Handled = true;
+            e.AllowDrag = false;
+            return;
+        }
+
         // Get the dragged clips
         var draggedClips = e.Records.OfType<Clip>().ToList();
         if (draggedClips.Count != 0)

@@ -342,9 +342,12 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         _coordinator.Receive(new DecryptClipsRequestedEvent(ids));
         _coordinator.Receive(new ConvertFilePointerRequestedEvent());
         _coordinator.Receive(new MoveClipSortOrderRequestedEvent(true));
+        _coordinator.Receive(new CreateNewClipRequestedEvent(Guid.NewGuid()));
+        _coordinator.Receive(new ToggleMacroRequestedEvent());
         await Task.Delay(100);
 
         // Assert
+        await Assert.That(clip.Macro).IsFalse();
         A.CallTo(_mockClipService).Where(p => p.Method.Name != nameof(IClipService.GetByIdAsync)).MustNotHaveHappened();
     }
 

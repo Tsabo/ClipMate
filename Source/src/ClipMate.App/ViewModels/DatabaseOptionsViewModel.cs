@@ -9,6 +9,7 @@ using ClipMate.Data.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using DevExpress.Xpf.Core;
 using Microsoft.Extensions.Logging;
 using Application = System.Windows.Application;
 
@@ -250,6 +251,16 @@ public partial class DatabaseOptionsViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Whether a Database can be removed: not when it would leave only read-only ones.
+    /// </summary>
+    internal bool CanDelete(DatabaseConfigurationViewModel database)
+    {
+        var others = Databases.Where(p => p != database).ToList();
+
+        return others.Count == 0 || others.Any(p => !p.Configuration.ReadOnly);
+    }
+
+    /// <summary>
     /// Deletes the selected database configuration.
     /// </summary>
     [RelayCommand]
@@ -258,6 +269,15 @@ public partial class DatabaseOptionsViewModel : ObservableObject
         if (SelectedDatabase == null)
         {
             _logger.LogWarning("No database selected for deletion");
+            return;
+        }
+
+        if (!CanDelete(SelectedDatabase))
+        {
+            DXMessageBox.Show(Application.Current.GetDialogOwner(),
+                "The other databases are all read-only. Turn off Read Only for one of them first, so ClipMate has somewhere to save new clips.",
+                "Delete Database", MessageBoxButton.OK, MessageBoxImage.Warning);
+
             return;
         }
 

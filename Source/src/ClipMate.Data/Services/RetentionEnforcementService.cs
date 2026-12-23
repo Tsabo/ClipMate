@@ -30,6 +30,12 @@ public class RetentionEnforcementService : IRetentionEnforcementService
     /// <returns>Number of clips moved/deleted.</returns>
     public async Task<int> EnforceRetentionAsync(string databaseKey, Guid collectionId)
     {
+        if (_contextFactory.IsReadOnly(databaseKey))
+        {
+            _logger.LogDebug("Skipping retention in read-only database {DatabaseKey}", databaseKey);
+            return 0;
+        }
+
         _logger.LogDebug("Enforcing retention for collection {CollectionId} in database {DatabaseKey}", collectionId, databaseKey);
 
         var clipRepository = _contextFactory.GetClipRepository(databaseKey);
@@ -117,6 +123,12 @@ public class RetentionEnforcementService : IRetentionEnforcementService
     /// <inheritdoc />
     public async Task<int> EnforceAllCollectionsAsync(string databaseKey)
     {
+        if (_contextFactory.IsReadOnly(databaseKey))
+        {
+            _logger.LogDebug("Skipping retention in read-only database {DatabaseKey}", databaseKey);
+            return 0;
+        }
+
         _logger.LogInformation("Enforcing retention across all collections in database {DatabaseKey}", databaseKey);
 
         var collectionRepository = _contextFactory.GetCollectionRepository(databaseKey);

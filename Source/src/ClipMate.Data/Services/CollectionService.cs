@@ -28,6 +28,8 @@ public class CollectionService : ICollectionService
         if (_activeDatabaseKey == null)
             throw new InvalidOperationException("No active database set. Cannot create collection.");
 
+        _contextFactory.ThrowIfReadOnly(_activeDatabaseKey);
+
         var collection = new Collection
         {
             Id = Guid.NewGuid(),
@@ -91,13 +93,17 @@ public class CollectionService : ICollectionService
 
     public string? GetActiveDatabaseKey() => _activeDatabaseKey;
 
-    public async Task<Collection?> GetFirstAcceptingCollectionAsync(CancellationToken cancellationToken = default)
+    public async Task<Collection?> GetFirstAcceptingCollectionAsync(CancellationToken cancellationToken = default) =>
+        _activeDatabaseKey == null
+            ? null
+            : await GetFirstAcceptingCollectionAsync(_activeDatabaseKey, cancellationToken);
+
+    public async Task<Collection?> GetFirstAcceptingCollectionAsync(string databaseKey, CancellationToken cancellationToken = default)
     {
-        if (_activeDatabaseKey == null)
-            return null;
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseKey);
 
         // Use contextFactory which handles both config keys and file paths
-        var repository = _contextFactory.GetCollectionRepository(_activeDatabaseKey);
+        var repository = _contextFactory.GetCollectionRepository(databaseKey);
         var collections = await repository.GetAllAsync(cancellationToken);
 
         // Find first non-virtual collection that accepts new clips, ordered by SortKey
@@ -131,6 +137,8 @@ public class CollectionService : ICollectionService
         if (_activeDatabaseKey == null)
             throw new InvalidOperationException("No active database set. Cannot update collection.");
 
+        _contextFactory.ThrowIfReadOnly(_activeDatabaseKey);
+
         collection.ModifiedAt = DateTime.UtcNow;
 
         var repository = _contextFactory.GetCollectionRepository(_activeDatabaseKey);
@@ -144,6 +152,8 @@ public class CollectionService : ICollectionService
     {
         if (_activeDatabaseKey == null)
             throw new InvalidOperationException("No active database set. Cannot delete collection.");
+
+        _contextFactory.ThrowIfReadOnly(_activeDatabaseKey);
 
         var databaseKey = _activeDatabaseKey; // Save before potentially clearing
 
@@ -210,6 +220,8 @@ public class CollectionService : ICollectionService
         string databaseKey,
         CancellationToken cancellationToken = default)
     {
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
                                     ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
 
@@ -241,6 +253,8 @@ public class CollectionService : ICollectionService
     /// </summary>
     private async Task<bool> MoveCollectionAsync(Guid collectionId, int offset, string databaseKey, CancellationToken cancellationToken)
     {
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
                                     ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
 
@@ -290,6 +304,8 @@ public class CollectionService : ICollectionService
 
     public async Task<int> ResequenceSortKeysAsync(string databaseKey, CancellationToken cancellationToken = default)
     {
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
                                     ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
 
@@ -321,6 +337,7 @@ public class CollectionService : ICollectionService
     public async Task<Collection> CreateAsync(string name, Guid? parentId, string databaseKey, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        _contextFactory.ThrowIfReadOnly(databaseKey);
 
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
                                     ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");

@@ -401,8 +401,8 @@ public class ClipboardCoordinator : IHostedService,
     private async Task AppendAsync(IClipAppendService clipAppendService, AppendVerdict append, CancellationToken cancellationToken)
     {
         var preferences = _configurationService.Configuration.Preferences;
-        var updatedClip = await clipAppendService.AppendCapturedTextAsync(append.GrowingClipId, append.Text, preferences.AppendSeparatorString,
-            preferences.StripTrailingLineBreak, cancellationToken);
+        var updatedClip = await clipAppendService.AppendCapturedTextAsync(append.DatabaseKey, append.GrowingClipId, append.Text,
+            preferences.AppendSeparatorString, preferences.StripTrailingLineBreak, cancellationToken);
 
         _logger.LogInformation("Auto-Append: added the captured text to the growing clip {ClipId}", updatedClip.Id);
         _messenger.Send(new ClipContentUpdatedEvent(updatedClip.Id, append.DatabaseKey, updatedClip.TextContent ?? string.Empty,

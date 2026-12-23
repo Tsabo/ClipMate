@@ -356,6 +356,10 @@ public partial class ExplorerWindow : IWindow,
             {
                 foreach (var (databaseKey, context) in databaseContexts)
                 {
+                    // Nothing can be copied or moved into a read-only Database
+                    if (_configurationService.Configuration.IsDatabaseReadOnly(databaseKey))
+                        continue;
+
                     // Get all collections from this database, then filter non-virtual in memory
                     var allCollections = context.Collections
                         .OrderBy(p => p.SortKey)
@@ -446,6 +450,10 @@ public partial class ExplorerWindow : IWindow,
             {
                 foreach (var (databaseKey, context) in databaseContexts)
                 {
+                    // Nothing can be copied or moved into a read-only Database
+                    if (_configurationService.Configuration.IsDatabaseReadOnly(databaseKey))
+                        continue;
+
                     // Get all collections from this database, then filter non-virtual in memory
                     var allCollections = context.Collections
                         .OrderBy(p => p.SortKey)

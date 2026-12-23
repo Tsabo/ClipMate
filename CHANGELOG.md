@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
+### Fixed
+- **Read-Only Databases** - The **Read Only?** setting of a database now works. It was saved but ignored, so ClipMate kept writing to the database. Now nothing in it can be added, changed, moved or deleted, by you, by an import, a restore or the SQL window, or by automatic cleanup, and ClipMate says why when it refuses. You can still browse, search, paste, copy out, back up and share it. New clips copied while it is selected go to the first database that isn't read-only, with a note in the Event Log, and at least one database has to stay writable.
+- **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
+
 ### Security
 - **Documentation Site Packages** - The packages used to build the documentation website are updated, which clears 20 Dependabot alerts in them (2 critical and 13 high severity among them), including cross-spawn, websocket-driver, ws, webpack-dev-middleware, http-proxy-middleware, css-what and terser. These packages are only used to build and preview the website, not by ClipMate itself.
 

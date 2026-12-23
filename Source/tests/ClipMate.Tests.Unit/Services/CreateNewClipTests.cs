@@ -31,6 +31,7 @@ public class CreateNewClipTests : TestFixtureBase
         // Setup factory to return mock repository
         A.CallTo(() => _mockContextFactory.GetClipRepository(A<string>.Ignored))
             .Returns(_mockClipRepository);
+        A.CallTo(() => _mockContextFactory.IsReadOnly(A<string>.Ignored)).Returns(false);
     }
 
     private ClipService CreateService() => new(

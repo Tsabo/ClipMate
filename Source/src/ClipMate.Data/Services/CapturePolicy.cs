@@ -38,11 +38,12 @@ public sealed class CapturePolicy : ICapturePolicy
         ArgumentNullException.ThrowIfNull(attempt);
 
         // Auto-Append comes before the Application Profile: the clipboard's text goes onto the growing clip. A copy with no
-        // text, or a growing clip that is gone, ends Append mode and the copy is captured normally
+        // text, or a growing clip that is gone or whose Database became read-only, ends Append mode and the copy is captured normally
         var endsAppendMode = false;
         if (_appendMode is { IsActive: true, GrowingClipId: { } growingClipId, DatabaseKey: { } appendDatabaseKey })
         {
-            if (!string.IsNullOrEmpty(attempt.PlainText) && await GrowingClipExistsAsync(appendDatabaseKey, growingClipId, cancellationToken))
+            if (!string.IsNullOrEmpty(attempt.PlainText) && !_databaseContextFactory.IsReadOnly(appendDatabaseKey) &&
+                await GrowingClipExistsAsync(appendDatabaseKey, growingClipId, cancellationToken))
                 return new AppendVerdict(appendDatabaseKey, growingClipId, attempt.PlainText);
 
             endsAppendMode = true;
@@ -65,7 +66,7 @@ public sealed class CapturePolicy : ICapturePolicy
         }
 
         if (target == null)
-            return new RejectedVerdict(CaptureRejection.Error, "No Database is active.");
+            return new RejectedVerdict(CaptureRejection.Error, "No Database that captures can be saved to is open.");
 
         if (attempt.Kind != CaptureKind.CaptureSpecial &&
             attempt.SourceApplication == ClipboardService.NoOwnerApplication &&

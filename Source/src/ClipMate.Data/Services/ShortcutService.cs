@@ -142,6 +142,8 @@ public class ShortcutService
         if (context == null)
             throw new InvalidOperationException($"Database '{databaseKey}' is not loaded");
 
+        context.ThrowIfReadOnly();
+
         _logger.LogInformation("Got context for database '{DatabaseKey}', Database path: {DatabasePath}",
             databaseKey, context.Database.GetDbConnection().DataSource);
 
@@ -241,6 +243,8 @@ public class ShortcutService
         if (context == null)
             throw new InvalidOperationException($"Database '{databaseKey}' is not loaded");
 
+        context.ThrowIfReadOnly();
+
         var shortcut = await context.Shortcuts.FindAsync([shortcutId], cancellationToken);
         if (shortcut != null)
         {
@@ -261,6 +265,8 @@ public class ShortcutService
         await using var context = _databaseManager.CreateDatabaseContext(databaseKey);
         if (context == null)
             throw new InvalidOperationException($"Database '{databaseKey}' is not loaded");
+
+        context.ThrowIfReadOnly();
 
         var shortcuts = await context.Shortcuts
             .Where(p => p.ClipId == clipId)

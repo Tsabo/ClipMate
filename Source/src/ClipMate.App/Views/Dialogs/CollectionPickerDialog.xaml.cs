@@ -55,6 +55,11 @@ public partial class CollectionPickerDialog : INotifyPropertyChanged
     } = "Select a target collection:";
 
     /// <summary>
+    /// Whether to leave out read-only Databases, because the picked collection receives clips.
+    /// </summary>
+    public bool WritableOnly { get; init; }
+
+    /// <summary>
     /// Currently selected collection.
     /// </summary>
     public CollectionTreeNode? SelectedCollection
@@ -118,7 +123,13 @@ public partial class CollectionPickerDialog : INotifyPropertyChanged
             TreeNodeType.VirtualCollection | TreeNodeType.SpecialCollection, cancellationToken);
 
         foreach (var item in treeNodes)
+        {
+            if (WritableOnly && item is DatabaseTreeNode database &&
+                _configurationService.Configuration.IsDatabaseReadOnly(database.DatabasePath))
+                continue;
+
             RootNodes.Add(item);
+        }
 
         // If ReuseLastSelectedMoveTarget is enabled, try to pre-select the last used collection
         var preferences = _configurationService.Configuration.Preferences;
