@@ -171,6 +171,14 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
+    public async Task<int> ResequenceSortKeysAsync(string databaseKey, IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default)
+    {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        var repository = GetRepository(databaseKey);
+        return await repository.ResequenceSortKeysAsync(clipIds, start, step, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<Clip> CopyClipAsync(string databaseKey, Guid sourceClipId, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
         _databaseContextFactory.ThrowIfReadOnly(databaseKey);

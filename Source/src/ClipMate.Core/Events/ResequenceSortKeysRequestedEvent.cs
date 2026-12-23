@@ -1,7 +1,6 @@
 namespace ClipMate.Core.Events;
 
 /// <summary>
-/// Request to resequence sort keys for collections in the current database.
-/// Normalizes SortKey values to 10, 20, 30, etc. for cleaner ordering.
+/// File > Resequence Sort Keys: asks for a start and a step, and gives the clips shown new sort keys in their order.
 /// </summary>
 public record ResequenceSortKeysRequestedEvent;

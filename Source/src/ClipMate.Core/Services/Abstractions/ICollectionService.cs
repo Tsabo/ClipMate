@@ -143,23 +143,6 @@ public interface ICollectionService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Resequences sort keys for all collections in the specified database.
-    /// Normalizes SortKey values to 10, 20, 30, etc. for cleaner ordering.
-    /// </summary>
-    /// <param name="databaseKey">The database key.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The number of collections updated.</returns>
-    Task<int> ResequenceSortKeysAsync(string databaseKey, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets the first collection marked as favorite in the specified database.
-    /// </summary>
-    /// <param name="databaseKey">The database key.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The favorite collection, or null if none is marked as favorite.</returns>
-    Task<Collection?> GetFavoriteCollectionAsync(string databaseKey, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// Creates a new collection with optional parent.
     /// </summary>
     /// <param name="name">Collection name.</param>

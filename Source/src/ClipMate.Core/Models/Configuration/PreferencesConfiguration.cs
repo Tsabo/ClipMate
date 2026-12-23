@@ -336,6 +336,17 @@ public class PreferencesConfiguration
     public bool SortCollectionsAlphabetically { get; set; } = false;
 
     /// <summary>
+    /// Gets or sets the sort key Resequence Sort Keys last started with.
+    /// </summary>
+    public int ResequenceStart { get; set; } = 10_000;
+
+    /// <summary>
+    /// Gets or sets what Resequence Sort Keys last added from one clip to the next. A negative step keeps the first clip on top
+    /// in the usual order, highest sort key first.
+    /// </summary>
+    public int ResequenceStep { get; set; } = -10;
+
+    /// <summary>
     /// Gets or sets whether the mouse wheel selects the previous or next clip instead of scrolling the clip list.
     /// Holding Ctrl or Shift does the other of the two.
     /// </summary>

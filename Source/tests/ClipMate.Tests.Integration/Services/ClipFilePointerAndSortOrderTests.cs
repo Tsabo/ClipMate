@@ -164,6 +164,44 @@ public class ClipFilePointerAndSortOrderTests : IntegrationTestBase
     }
 
     [Test]
+    [Arguments(10000, -10, 10000, 9990)]
+    [Arguments(5, 100, 5, 105)]
+    public async Task ResequenceSortKeysAsync_NumbersTheClipsInTheOrderGiven_AndNoOthers(int start, int step, int expectedFirst, int expectedSecond)
+    {
+        // Arrange - given in another order than their sort keys
+        var clipService = CreateClipService();
+        var other = await CreateTextClipAsync("other");
+        var second = await CreateTextClipAsync("second");
+        var first = await CreateTextClipAsync("first");
+        var otherSortKey = other.SortKey;
+
+        // Act
+        var count = await clipService.ResequenceSortKeysAsync(_testDatabaseKey, [first.Id, second.Id], start, step);
+
+        // Assert
+        await Assert.That(count).IsEqualTo(2);
+        await Assert.That((await DbContext.Clips.FindAsync(first.Id))!.SortKey).IsEqualTo(expectedFirst);
+        await Assert.That((await DbContext.Clips.FindAsync(second.Id))!.SortKey).IsEqualTo(expectedSecond);
+        await Assert.That((await DbContext.Clips.FindAsync(other.Id))!.SortKey).IsEqualTo(otherSortKey);
+    }
+
+    [Test]
+    public async Task ResequenceSortKeysAsync_OutOfRange_ChangesNothing()
+    {
+        // Arrange
+        var first = await CreateTextClipAsync("first");
+        var second = await CreateTextClipAsync("second");
+        var sortKey = first.SortKey;
+
+        // Act & Assert
+        await Assert.That(() => CreateClipService().ResequenceSortKeysAsync(_testDatabaseKey, [first.Id, second.Id], int.MaxValue, 1)).Throws<OverflowException>();
+        await Assert.That((await DbContext.Clips.FindAsync(first.Id))!.SortKey).IsEqualTo(sortKey);
+    }
+
+    private Task<Clip> CreateTextClipAsync(string text) =>
+        CreateClipService().CreateAsync(_testDatabaseKey, new Clip { Type = ClipType.Text, TextContent = text, ContentHash = text, CapturedAt = DateTime.UtcNow });
+
+    [Test]
     public async Task MoveClipSortOrderAsync_ToTop_ShouldExceedAllSiblingSortKeys()
     {
         // Arrange

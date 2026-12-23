@@ -469,6 +469,24 @@ public class ClipRepository : IClipRepository
         return true;
     }
 
+    /// <inheritdoc />
+    public async Task<int> ResequenceSortKeysAsync(IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default)
+    {
+        var sortKeys = new Dictionary<Guid, int>(clipIds.Count);
+        for (var i = 0; i < clipIds.Count; i++)
+            sortKeys[clipIds[i]] = checked((int)(start + (long)step * i));
+
+        var clips = await _context.Clips
+            .Where(p => clipIds.Contains(p.Id))
+            .ToListAsync(cancellationToken);
+
+        foreach (var clip in clips)
+            clip.SortKey = sortKeys[clip.Id];
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return clips.Count;
+    }
+
     public async Task<IReadOnlyList<ClipData>> GetClipFormatsAsync(Guid clipId, CancellationToken cancellationToken = default)
     {
         return await _context.ClipData

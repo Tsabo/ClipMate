@@ -291,36 +291,6 @@ public class CollectionServiceDatabaseTests
     }
 
     [Test]
-    public async Task ResequenceSortKeysAsync_LeavesVirtualCollectionsAlone()
-    {
-        // Arrange
-        var inbox = await AddAsync("InBox", 7);
-        var today = await AddAsync("Today", 3, listType: CollectionListType.Smart);
-
-        // Act
-        var count = await CreateCollectionService().ResequenceSortKeysAsync(_databaseKey);
-
-        // Assert
-        await Assert.That(count).IsEqualTo(1);
-        await Assert.That(await SortKeyOfAsync(inbox.Id)).IsEqualTo(10);
-        await Assert.That(await SortKeyOfAsync(today.Id)).IsEqualTo(3);
-    }
-
-    [Test]
-    public async Task GetFavoriteCollectionAsync_FavoriteVirtualCollection_IsSkipped()
-    {
-        // Arrange
-        await AddAsync("Today", 100, listType: CollectionListType.SqlBased, favorite: true);
-        var safe = await AddAsync("Safe", 200, favorite: true);
-
-        // Act
-        var favorite = await CreateCollectionService().GetFavoriteCollectionAsync(_databaseKey);
-
-        // Assert
-        await Assert.That(favorite?.Id).IsEqualTo(safe.Id);
-    }
-
-    [Test]
     public async Task CreateAsync_WithParent_GoesAfterTheLastNonVirtualSibling()
     {
         // Arrange

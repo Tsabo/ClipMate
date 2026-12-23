@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Settings Without Effect** - **PBKDF2 Iterations** (Encryption options), **Temp File Location** (database properties) and **Use Pictures From Browser Cache** (HTML tab) are gone, because they never did anything. Your encrypted clips are not affected.
 - **Undo** - **Edit** > **Undo** now works. It was always grayed out. It takes back the last edit you made in the editor, or the last case conversion, text clean-up, line break removal or shift, including one that changed several clips. As in ClipMate 7, it goes back one step only.
 - **Text Cleanup in the Editor** - **Undo** on the editor's toolbar now also takes back **Text Cleanup**.
+- **Resequence Sort Keys** - **File** > **Resequence Sort Keys** now renumbers clips, as in ClipMate 7. It used to renumber your collections instead. It asks for a start and a step, which can be negative, and numbers the selected clips, or the whole list if you haven't selected several, in the order shown.
+- **Switch to Favorite Collection** - F6 now goes to the next favorite after the current collection, in every database, and starts over after the last one, as in ClipMate 7. It always went to the same one.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

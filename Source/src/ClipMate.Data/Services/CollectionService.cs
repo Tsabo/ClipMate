@@ -367,38 +367,6 @@ public class CollectionService : ICollectionService
             collections[i].SortKey = (i + 1) * 100;
     }
 
-    public async Task<int> ResequenceSortKeysAsync(string databaseKey, CancellationToken cancellationToken = default)
-    {
-        _contextFactory.ThrowIfReadOnly(databaseKey);
-
-        await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
-                                    ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
-
-        // Get all non-virtual collections ordered by current SortKey
-        var collections = await dbContext.Collections
-            .Where(Collection.NotVirtual)
-            .OrderBy(p => p.SortKey)
-            .ToListAsync(cancellationToken);
-
-        // Reassign SortKey values as 10, 20, 30, etc.
-        for (var i = 0; i < collections.Count; i++)
-            collections[i].SortKey = (i + 1) * 10;
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return collections.Count;
-    }
-
-    public async Task<Collection?> GetFavoriteCollectionAsync(string databaseKey, CancellationToken cancellationToken = default)
-    {
-        await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
-                                    ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
-
-        return await dbContext.Collections
-            .Where(Collection.NotVirtual)
-            .Where(p => p.Favorite)
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
     public async Task<Collection> CreateAsync(string name, Guid? parentId, string databaseKey, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);

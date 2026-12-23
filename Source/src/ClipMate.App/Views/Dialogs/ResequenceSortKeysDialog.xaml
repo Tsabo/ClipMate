@@ -1,0 +1,51 @@
+<dx:ThemedWindow x:Class="ClipMate.App.Views.Dialogs.ResequenceSortKeysDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
+                 xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
+                 xmlns:dxlc="http://schemas.devexpress.com/winfx/2008/xaml/layoutcontrol"
+                 Title="Resequence Sort Keys"
+                 Width="440"
+                 WindowStartupLocation="CenterOwner"
+                 ResizeMode="NoResize"
+                 ShowInTaskbar="False"
+                 SizeToContent="Height">
+
+    <dx:ThemedWindow.DialogButtons>
+        <dx:ThemedWindowDialogButton x:Name="OkButton"
+                                     Content="OK"
+                                     IsDefault="True"
+                                     DialogResult="OK" />
+        <dx:ThemedWindowDialogButton Content="Cancel"
+                                     IsCancel="True"
+                                     DialogResult="Cancel" />
+    </dx:ThemedWindow.DialogButtons>
+
+    <dxlc:LayoutControl Orientation="Vertical" Padding="16">
+        <TextBlock x:Name="ClipsText"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8" />
+        <dxlc:LayoutItem Label="Start with:">
+            <dxe:SpinEdit x:Name="StartEdit"
+                          IsFloatValue="False"
+                          Increment="100"
+                          EditValueChanged="OnValueChanged"
+                          ToolTip="The sort key of the first clip" />
+        </dxlc:LayoutItem>
+        <dxlc:LayoutItem Label="Step:">
+            <dxe:SpinEdit x:Name="StepEdit"
+                          IsFloatValue="False"
+                          Increment="10"
+                          EditValueChanged="OnValueChanged"
+                          ToolTip="What to add from one clip to the next. It can be negative." />
+        </dxlc:LayoutItem>
+        <TextBlock x:Name="ResultText"
+                   TextWrapping="Wrap"
+                   Margin="0,8,0,0" />
+        <TextBlock Text="With the highest sort key on top, the usual order, a negative step keeps the clips in the order they are in now. This can't be undone."
+                   Foreground="Gray"
+                   FontSize="11"
+                   TextWrapping="Wrap"
+                   Margin="0,8,0,0" />
+    </dxlc:LayoutControl>
+</dx:ThemedWindow>

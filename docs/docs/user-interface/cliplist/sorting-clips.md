@@ -23,10 +23,27 @@ After moving clips, none of the usual sort criteria (alphabetic, date, size) app
 
 ## SortKey Assignment
 
-New clips get assigned a SortKey value of the Clip ID multiplied by 100. This means:
+New clips get a SortKey of 100 for each clip in the database. This means:
 - The sequence grows automatically
 - There's lots of room between clips for insertions
 - You won't run out of numbers (wraps around at ~2 billion)
+
+## Resequence Sort Keys
+
+Moving clips around can leave their SortKey values too close together, or in the wrong order. To give them new ones:
+
+1. Arrange the clips in the order you want, for example by clicking the **Date/Time** heading.
+2. To renumber only some of them, select those clips. Otherwise, ClipMate renumbers the whole list.
+3. Choose **File** > **Resequence Sort Keys**.
+4. Enter the first clip's SortKey in **Start with**, and what to add for each clip after it in **Step**. Then click **OK**.
+
+Use a negative step if you sort with the largest SortKey on top. For example, a start of 10000 and a step of -10 give 10000, 9990, 9980 and so on, so the clips stay in the order they're in.
+
+ClipMate remembers both values for next time. Resequencing can't be undone.
+
+:::tip Choose a start that isn't too high
+New clips get a SortKey of 100 for each clip in the database. If you start much higher than the highest SortKey the clips have now, which the window shows, new clips appear below them.
+:::
 
 ## Tips
 

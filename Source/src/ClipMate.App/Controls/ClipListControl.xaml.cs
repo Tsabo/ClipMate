@@ -185,6 +185,7 @@ public partial class ClipListControl
 
         // Register for clip updated messages
         _messenger.Register<ClipUpdatedMessage>(this, OnClipUpdated);
+        _messenger.Register<DisplayedClipsQuery>(this, OnDisplayedClipsQuery);
 
         // Attach keyboard event handlers to the UserControl itself to capture events
         // before DevExpress GridControl can handle them
@@ -335,6 +336,19 @@ public partial class ClipListControl
         SelectedItem = clip;
         SelectedItems?.Clear();
         SelectedItems?.Add(clip);
+    }
+
+    private void OnDisplayedClipsQuery(object recipient, DisplayedClipsQuery query)
+    {
+        if (!IsVisible)
+            return;
+
+        var clips = Enumerable.Range(0, ClipDataGrid.VisibleRowCount)
+            .Select(p => ClipDataGrid.GetRow(ClipDataGrid.GetRowHandleByVisibleIndex(p)))
+            .OfType<Clip>()
+            .ToList();
+
+        query.Answer(clips, Window.GetWindow(this)?.IsActive == true);
     }
 
     private void SyncGridFocusedRow(Clip? clip)

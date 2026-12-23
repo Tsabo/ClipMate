@@ -241,4 +241,15 @@ public interface IClipRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>True if moved successfully; otherwise, false.</returns>
     Task<bool> MoveClipSortOrderAsync(Guid clipId, bool toTop, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gives clips new sort keys: <paramref name="start" /> for the first, and <paramref name="step" /> more for each one after it.
+    /// </summary>
+    /// <param name="clipIds">The clips, in order.</param>
+    /// <param name="start">The first clip's sort key.</param>
+    /// <param name="step">What to add from one clip to the next; it can be negative.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>How many clips were found and renumbered.</returns>
+    /// <exception cref="OverflowException">The last sort key would be out of range. No clip is changed.</exception>
+    Task<int> ResequenceSortKeysAsync(IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default);
 }
