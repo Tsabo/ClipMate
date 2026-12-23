@@ -207,7 +207,12 @@ public class ClipService : IClipService
         // Create new clip with same content
         var copiedClip = new Clip
         {
-            Title = $"{sourceClip.Title} (Copy)",
+            Title = TitleOfCopy(sourceClip),
+            CustomTitle = sourceClip is { Encrypted: true, CustomTitle: true },
+            Encrypted = sourceClip.Encrypted,
+            EncryptionSalt = sourceClip.EncryptionSalt,
+            EncryptionIv = sourceClip.EncryptionIv,
+            EncryptionMethod = sourceClip.EncryptionMethod,
             TextContent = sourceClip.TextContent,
             RtfContent = sourceClip.RtfContent,
             HtmlContent = sourceClip.HtmlContent,
@@ -298,7 +303,12 @@ public class ClipService : IClipService
         // Create new clip in target database
         var copiedClip = new Clip
         {
-            Title = $"{sourceClip.Title} (Copy)",
+            Title = TitleOfCopy(sourceClip),
+            CustomTitle = sourceClip is { Encrypted: true, CustomTitle: true },
+            Encrypted = sourceClip.Encrypted,
+            EncryptionSalt = sourceClip.EncryptionSalt,
+            EncryptionIv = sourceClip.EncryptionIv,
+            EncryptionMethod = sourceClip.EncryptionMethod,
             // NOTE: Don't copy non-persisted properties (TextContent, RtfContent, HtmlContent, ImageData, FilePathsJson)
             // These are loaded from BLOB tables when needed and aren't stored in the Clips table
             ContentHash = sourceClip.ContentHash,
@@ -421,6 +431,14 @@ public class ClipService : IClipService
 
         return await clipRepository.GetByIdAsync(copy.Id, cancellationToken) ?? copy;
     }
+
+    /// <summary>
+    /// The title of a copy. An encrypted title is kept as stored: text added to it would make it impossible to decrypt.
+    /// A custom title is never encrypted, so a copy of an encrypted clip must also keep that it is custom.
+    /// </summary>
+    private static string? TitleOfCopy(Clip source) => source is { Encrypted: true, CustomTitle: false }
+        ? source.Title
+        : $"{source.Title} (Copy)";
 
     /// <summary>
     /// Builds the new local clip for Copy to local: every stored field of the original, including the encryption

@@ -292,6 +292,42 @@ public class EncryptedClipContentTests : IntegrationTestBase
         await AssertOpensWithItsPassphraseAsync(_clip.Id);
     }
 
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task CopyingToAnotherCollection_KeepsTheClipEncrypted(bool unlocked)
+    {
+        // Arrange
+        if (unlocked)
+            await UnlockAsync();
+
+        // Act
+        var copy = await _clips.CopyClipAsync(_databaseKey, _clip.Id, _clip.CollectionId!.Value);
+
+        // Assert
+        await AssertOpensWithItsPassphraseAsync(copy.Id);
+    }
+
+    [Test]
+    public async Task CopyingToAnotherDatabase_KeepsTheClipEncrypted()
+    {
+        // Act
+        var copy = await _clips.CopyClipCrossDatabaseAsync(_databaseKey, _clip.Id, _databaseKey, _clip.CollectionId!.Value);
+
+        // Assert
+        await AssertOpensWithItsPassphraseAsync(copy.Id);
+    }
+
+    [Test]
+    public async Task MovingToAnotherDatabase_KeepsTheClipEncrypted()
+    {
+        // Act
+        var moved = await _clips.MoveClipCrossDatabaseAsync(_databaseKey, _clip.Id, _databaseKey, _clip.CollectionId!.Value);
+
+        // Assert
+        await AssertOpensWithItsPassphraseAsync(moved.Id);
+    }
+
     private async Task AssertOpensWithItsPassphraseAsync(Guid clipId)
     {
         _unlocked.ClearClip(clipId);
