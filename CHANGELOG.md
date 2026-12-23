@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Titles of Encrypted Clips** - Turning an unlocked clip into a macro, or saving its properties or shortcut, no longer stores its title unencrypted. Encrypting a clip also removes its earlier text from **Undo**.
 - **Time of New Clips** - A clip made with **New**, **Create New** or **Save as New Clip** on the Markdown tab, or copied to another collection, now gets the local time. It was listed with UTC time, hours off in most places. Clips made before are now listed with the right time too.
 - **Pasting Encrypted Clips** - An unlocked encrypted clip now pastes, exports to files and appends as readable content, in every format it has. Before, it gave its encrypted text, which looks like random characters, and so did a locked clip. A locked clip is no longer copied, pasted, appended or exported to a file, and ClipMate says so. Unlocking a clip by selecting it now also copies it. In an XML export, encrypted clips stay encrypted, and the same passphrase opens them after an import.
+- **Append and Encrypted Clips** - Encrypting the clip that **Append** is adding to now turns **Append** off, and your next copy is captured as a new clip. Before, new text was added to the encrypted clip without encryption, and the clip could then no longer be unlocked.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

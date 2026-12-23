@@ -411,11 +411,12 @@ public class ClipboardCoordinator : IHostedService,
 
     private async Task SaveAsync(ISoundService soundService, SaveVerdict save, CancellationToken cancellationToken)
     {
-        // A copy with no text ends Auto-Append, as in ClipMate 7, and is then captured normally
+        // A copy with no text ends Auto-Append, as in ClipMate 7, and so does a growing clip that can't grow; the copy is
+        // then captured normally
         if (save.EndsAppendMode)
         {
             _appendMode.Stop();
-            _logger.LogInformation("Auto-Append ended by a copy with no text");
+            _logger.LogInformation("Auto-Append ended: the copy has no text, or the growing clip can no longer take any");
         }
 
         var target = save.Target;

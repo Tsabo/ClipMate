@@ -275,6 +275,37 @@ public class EncryptedClipContentTests : IntegrationTestBase
         await Assert.That(appended.TextContent).IsEqualTo("Plain");
     }
 
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task AppendingACapture_ToAnEncryptedClip_IsRefusedAndLeavesItIntact(bool unlocked)
+    {
+        // Arrange
+        if (unlocked)
+            await UnlockAsync();
+
+        // Act
+        var append = async () => await _append.AppendCapturedTextAsync(_databaseKey, _clip.Id, "New text", "\\n", false);
+
+        // Assert
+        await Assert.That(append).Throws<InvalidOperationException>();
+        await AssertOpensWithItsPassphraseAsync(_clip.Id);
+    }
+
+    private async Task AssertOpensWithItsPassphraseAsync(Guid clipId)
+    {
+        _unlocked.ClearClip(clipId);
+        var stored = (await _clips.GetByIdAsync(_databaseKey, clipId))!;
+        await Assert.That(stored.Encrypted).IsTrue();
+        await Assert.That(stored.Title).IsNotEqualTo(_title);
+
+        await _clips.DecryptClipAsync(_databaseKey, stored, _key);
+        await _clips.LoadBlobDataAsync(_databaseKey, stored);
+
+        await Assert.That(stored.Title).IsEqualTo(_title);
+        await AssertReadableAsync(_writer.Prepare(stored));
+    }
+
     private Task UnlockAsync() => _clips.DecryptClipAsync(_databaseKey, _clip, _key);
 
     private static async Task AssertReadableAsync(IReadOnlyList<ClipboardFormatData> formats)

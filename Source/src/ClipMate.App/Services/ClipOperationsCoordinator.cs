@@ -61,6 +61,7 @@ public class ClipOperationsCoordinator :
     private const string _macroIcon = "⌨";
 
     private readonly IActiveWindowService _activeWindowService;
+    private readonly IAppendMode _appendMode;
     private readonly ClipListViewModel _clipListViewModel;
     private readonly IClipService _clipService;
     private readonly ICollectionService _collectionService;
@@ -94,8 +95,10 @@ public class ClipOperationsCoordinator :
         ICurrentClipWriter currentClipWriter,
         TextTransformService textTransformService,
         IUndoService undoService,
+        IAppendMode appendMode,
         ILogger<ClipOperationsCoordinator> logger)
     {
+        _appendMode = appendMode ?? throw new ArgumentNullException(nameof(appendMode));
         _currentClipWriter = currentClipWriter ?? throw new ArgumentNullException(nameof(currentClipWriter));
         _textTransformService = textTransformService ?? throw new ArgumentNullException(nameof(textTransformService));
         _undoService = undoService ?? throw new ArgumentNullException(nameof(undoService));
@@ -982,6 +985,14 @@ public class ClipOperationsCoordinator :
             var passphraseString = new NetworkCredential(null, passphrase).Password;
             var encryptionKey = EncryptionKey.FromPassphrase(passphraseString);
             await SaveClipEditsAsync();
+
+            // Before the encryption, which takes a while: text added meanwhile would be lost
+            if (_appendMode.DatabaseKey == databaseKey && _appendMode.GrowingClipId is { } growingClipId && clipIds.Contains(growingClipId))
+            {
+                _appendMode.Stop();
+                _logger.LogInformation("Auto-Append ended: the growing clip is being encrypted");
+            }
+
             await _clipService.EncryptClipsAsync(databaseKey, clipIds, encryptionKey);
 
             // Undo keeps the text as it was, not encrypted

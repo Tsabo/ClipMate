@@ -111,6 +111,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
             _currentClipWriter,
             new TextTransformService(),
             _undoService,
+            A.Fake<IAppendMode>(),
             A.Fake<ILogger<ClipOperationsCoordinator>>());
 
     private readonly ICurrentClipWriter _currentClipWriter = A.Fake<ICurrentClipWriter>();

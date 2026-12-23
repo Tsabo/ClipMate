@@ -152,6 +152,10 @@ public class ClipAppendService : IClipAppendService
         var targetClip = await clipRepository.GetByIdAsync(targetClipId, cancellationToken) ??
                          throw new InvalidOperationException($"Clip {targetClipId} was not found.");
 
+        // The Capture Policy ends Append mode for an encrypted clip; this is for one encrypted since it decided
+        if (targetClip.Encrypted)
+            throw new InvalidOperationException($"Clip {targetClipId} is encrypted, so text can't be added to it.");
+
         if (targetClip.CollectionId is { } collectionId)
             await ThrowIfReadOnlyCollectionAsync(databaseKey, collectionId, cancellationToken);
 

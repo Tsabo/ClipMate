@@ -46,6 +46,22 @@ public class AutoAppendCaptureIntegrationTests : CapturePipelineTestBase
         await Assert.That(AppendMode.IsActive).IsFalse();
     }
 
+    [Test]
+    public async Task Capture_AfterGrowingClipEncrypted_EndsAutoAppendAndIsSaved()
+    {
+        var growing = await StartAutoAppendAsync();
+        await CaptureAsync(TextClip("first line"), () => WasUpdated(growing.Id));
+        growing.Encrypted = true;
+        await ClipRepository.UpdateAsync(growing);
+
+        var copy = TextClip("second line");
+        await CaptureAsync(copy);
+
+        await Assert.That(await IsSavedAsync(copy)).IsTrue();
+        await Assert.That(GrowingText(growing)).IsEqualTo("first line");
+        await Assert.That(AppendMode.IsActive).IsFalse();
+    }
+
     // The empty growing clip the Append command creates
     private async Task<Clip> StartAutoAppendAsync()
     {

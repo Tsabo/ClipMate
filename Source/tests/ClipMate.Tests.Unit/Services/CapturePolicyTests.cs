@@ -162,6 +162,21 @@ public class CapturePolicyTests
         await Assert.That(verdict).IsEqualTo(new SaveVerdict(clip, _target, true, true));
     }
 
+    [Test]
+    public async Task AutoAppend_GrowingClipEncrypted_EndsItAndIsSaved()
+    {
+        // Arrange: text can't be added to an encrypted clip, so the copy must not be lost or go into it
+        var growingId = StartAutoAppend();
+        A.CallTo(() => _clipRepository.GetByIdAsync(growingId, A<CancellationToken>._)).Returns(new Clip { Id = growingId, Encrypted = true });
+        var clip = TextClip("more");
+
+        // Act
+        var verdict = await _policy.DecideAsync(new CaptureAttempt(clip, "more", "NOTEPAD", CaptureKind.Monitored, 10));
+
+        // Assert
+        await Assert.That(verdict).IsEqualTo(new SaveVerdict(clip, _target, true, true));
+    }
+
     private Guid StartAutoAppend()
     {
         var growingId = Guid.NewGuid();

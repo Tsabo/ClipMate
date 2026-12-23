@@ -38,12 +38,13 @@ public sealed class CapturePolicy : ICapturePolicy
         ArgumentNullException.ThrowIfNull(attempt);
 
         // Auto-Append comes before the Application Profile: the clipboard's text goes onto the growing clip. A copy with no
-        // text, or a growing clip that is gone or whose Database became read-only, ends Append mode and the copy is captured normally
+        // text, or a growing clip that is gone, encrypted or whose Database became read-only, ends Append mode and the copy is
+        // captured normally
         var endsAppendMode = false;
         if (_appendMode is { IsActive: true, GrowingClipId: { } growingClipId, DatabaseKey: { } appendDatabaseKey })
         {
             if (!string.IsNullOrEmpty(attempt.PlainText) && !_databaseContextFactory.IsReadOnly(appendDatabaseKey) &&
-                await GrowingClipExistsAsync(appendDatabaseKey, growingClipId, cancellationToken))
+                await CanGrowAsync(appendDatabaseKey, growingClipId, cancellationToken))
                 return new AppendVerdict(appendDatabaseKey, growingClipId, attempt.PlainText);
 
             endsAppendMode = true;
@@ -80,6 +81,7 @@ public sealed class CapturePolicy : ICapturePolicy
         return new SaveVerdict(clip, target, rejectDuplicate, endsAppendMode);
     }
 
-    private async Task<bool> GrowingClipExistsAsync(string databaseKey, Guid growingClipId, CancellationToken cancellationToken) =>
-        await _databaseContextFactory.GetClipRepository(databaseKey).GetByIdAsync(growingClipId, cancellationToken) != null;
+    // Text added to an encrypted clip would be stored readable, and the clip could no longer be unlocked
+    private async Task<bool> CanGrowAsync(string databaseKey, Guid growingClipId, CancellationToken cancellationToken) =>
+        await _databaseContextFactory.GetClipRepository(databaseKey).GetByIdAsync(growingClipId, cancellationToken) is { Encrypted: false };
 }
