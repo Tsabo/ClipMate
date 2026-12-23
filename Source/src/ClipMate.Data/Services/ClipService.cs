@@ -216,7 +216,7 @@ public class ClipService : IClipService
             ContentHash = sourceClip.ContentHash,
             Type = sourceClip.Type,
             CollectionId = targetCollectionId,
-            CapturedAt = DateTime.UtcNow,
+            CapturedAt = DateTimeOffset.Now,
         };
 
         var createdClip = ((ClipAdded)await _clipStore.AddAsync(databaseKey, copiedClip, targetCollectionId, null, false, cancellationToken)).Clip;

@@ -756,7 +756,7 @@ public class ClipOperationsCoordinator :
                 Title = "New Clip",
                 TextContent = string.Empty,
                 CollectionId = currentCollectionId.Value,
-                CapturedAt = DateTimeOffset.UtcNow,
+                CapturedAt = DateTimeOffset.Now,
                 Type = ClipType.Text,
             };
 

@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unlocked Clips in the List** - An encrypted clip that you have unlocked now stays shown as unlocked, with its title, until it is locked again. When you selected another clip or the list was loaded again, it went back to the lock and "This clip is encrypted", although its text was still open in the editor.
 - **Locking Clips** - **Lock**, the passphrase's time running out and locking Windows now always lock every unlocked clip. A clip unlocked a second time was left out and stayed readable. Locking also clears every tab of the editor, the status bar and the title of the floating viewer, and saves an edit you were making first, encrypted. Forgetting the passphrase now locks the clips it opened.
 - **Titles of Encrypted Clips** - Turning an unlocked clip into a macro, or saving its properties or shortcut, no longer stores its title unencrypted. Encrypting a clip also removes its earlier text from **Undo**.
+- **Time of New Clips** - A clip made with **New**, **Create New** or **Save as New Clip** on the Markdown tab, or copied to another collection, now gets the local time. It was listed with UTC time, hours off in most places. Clips made before are now listed with the right time too.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

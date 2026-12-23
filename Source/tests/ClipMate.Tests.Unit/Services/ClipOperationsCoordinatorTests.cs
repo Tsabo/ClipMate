@@ -143,6 +143,23 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
     }
 
     [Test]
+    public async Task CreateNewClip_IsDatedInLocalTime()
+    {
+        // Arrange
+        Clip? created = null;
+        A.CallTo(() => _mockClipService.CreateAsync(A<string>._, A<Clip>._, A<CancellationToken>._))
+            .Invokes(call => created = call.GetArgument<Clip>(1));
+        _mockClipListViewModel.CurrentCollectionId = Guid.NewGuid();
+
+        // Act
+        _coordinator.Receive(new CreateNewClipRequestedEvent(Guid.NewGuid()));
+
+        // Assert - the clip list shows the time as stored, so UTC would look hours off
+        await Assert.That(created).IsNotNull();
+        await Assert.That(created!.CapturedAt.Offset).IsEqualTo(TimeZoneInfo.Local.GetUtcOffset(created.CapturedAt));
+    }
+
+    [Test]
     public async Task PassphraseTimeIsUp_TellsEveryViewerWhichClipsWereLocked()
     {
         // Arrange

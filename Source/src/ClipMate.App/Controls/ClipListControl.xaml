@@ -533,7 +533,7 @@
                                         Width="140">
                             <dxg:GridColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Value, StringFormat='M/d/yyyy h:mm tt'}"
+                                    <TextBlock Text="{Binding RowData.Row.CapturedAtDisplay, StringFormat='M/d/yyyy h:mm tt'}"
                                                VerticalAlignment="Center"
                                                Padding="2,0" />
                                 </DataTemplate>

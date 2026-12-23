@@ -290,7 +290,7 @@ public partial class MarkdownViewerViewModel : ObservableObject
                 TextContent = MarkdownText,
                 ContentHash = ContentHasher.HashText(MarkdownText),
                 CollectionId = _collectionId,
-                CapturedAt = DateTimeOffset.UtcNow,
+                CapturedAt = DateTimeOffset.Now,
                 Type = ClipType.Text,
             };
 
