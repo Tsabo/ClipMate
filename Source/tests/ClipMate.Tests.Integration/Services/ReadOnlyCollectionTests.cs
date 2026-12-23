@@ -38,7 +38,7 @@ public class ReadOnlyCollectionTests : IntegrationTestBase
         A.CallTo(() => _factory.GetBlobRepository(_databaseKey)).Returns(new BlobRepository(DbContext));
         A.CallTo(() => _factory.GetCollectionRepository(_databaseKey)).Returns(new CollectionRepository(DbContext));
 
-        _collections = new CollectionService(A.Fake<IDatabaseManager>(), _factory);
+        _collections = new CollectionService(A.Fake<IDatabaseManager>(), _factory, A.Fake<IConfigurationService>());
         _clips = new ClipService(_factory, new ClipStore(_factory, NullLogger<ClipStore>.Instance), A.Fake<IConfigurationService>(),
             new AesEncryptionService(), A.Fake<IDecryptedBlobCacheService>(), new RepositoryDatabases(_factory), A.Fake<IMessenger>(),
             NullLogger<ClipService>.Instance);

@@ -71,7 +71,7 @@ public class ReadOnlyDatabaseTests
         _databaseManager = new DatabaseManager(_configurationService, _factory, NullLogger<DatabaseManager>.Instance, A.Fake<IMessenger>(),
             new DatabaseSchemaMigrationService());
 
-        _collections = new CollectionService(_databaseManager, _factory);
+        _collections = new CollectionService(_databaseManager, _factory, A.Fake<IConfigurationService>());
         _folders = new FolderService(_factory, _collections);
         _clips = new ClipService(_factory, new ClipStore(_factory, NullLogger<ClipStore>.Instance), _configurationService,
             new AesEncryptionService(), A.Fake<IDecryptedBlobCacheService>(), new RepositoryDatabases(_factory), A.Fake<IMessenger>(),

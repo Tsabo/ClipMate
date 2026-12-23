@@ -59,9 +59,6 @@ public partial class GeneralOptionsViewModel : ObservableObject
     private bool _startWithWindows;
 
     [ObservableProperty]
-    private IconLeftClickAction _taskbarIconLeftClickAction;
-
-    [ObservableProperty]
     private IconLeftClickAction _trayIconLeftClickAction;
 
     [ObservableProperty]
@@ -98,7 +95,6 @@ public partial class GeneralOptionsViewModel : ObservableObject
         ShowTrayIcon = config.ShowTrayIcon;
         ShowTaskbarIcon = config.ShowTaskbarIcon;
         TrayIconLeftClickAction = config.TrayIconLeftClickAction;
-        TaskbarIconLeftClickAction = config.TaskbarIconLeftClickAction;
         ClipBarPopupLocation = config.ClipBarPopupLocation;
 
         // Load the current startup state from registry
@@ -143,7 +139,6 @@ public partial class GeneralOptionsViewModel : ObservableObject
         config.ShowTrayIcon = ShowTrayIcon;
         config.ShowTaskbarIcon = ShowTaskbarIcon;
         config.TrayIconLeftClickAction = TrayIconLeftClickAction;
-        config.TaskbarIconLeftClickAction = TaskbarIconLeftClickAction;
         config.ClipBarPopupLocation = ClipBarPopupLocation;
 
         // Send events to update UI components
@@ -188,13 +183,12 @@ public partial class GeneralOptionsViewModel : ObservableObject
         CheckUpdatesAutomatically = true;
         UpdateCheckIntervalDays = 5;
         SortCollectionsAlphabetically = false;
-        MousewheelSelectsClip = true;
+        MousewheelSelectsClip = false;
         CollectionIconClickBehavior = CollectionIconClickBehavior.MenuAppears;
         ExplorerLayout = ExplorerLayoutMode.FullWidthEditor;
         ShowTrayIcon = true;
         ShowTaskbarIcon = true;
         TrayIconLeftClickAction = IconLeftClickAction.ShowExplorerWindow;
-        TaskbarIconLeftClickAction = IconLeftClickAction.ShowExplorerWindow;
         ClipBarPopupLocation = ClipBarPopupLocation.RememberLastLocation;
 
         _logger.LogInformation("General settings reset to defaults");

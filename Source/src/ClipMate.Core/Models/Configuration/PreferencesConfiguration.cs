@@ -30,12 +30,6 @@ public class PreferencesConfiguration
     public IconLeftClickAction TrayIconLeftClickAction { get; set; } = IconLeftClickAction.ShowExplorerWindow;
 
     /// <summary>
-    /// Gets or sets the action to perform when left-clicking the taskbar icon.
-    /// Note: WPF has limited support for taskbar icon click detection.
-    /// </summary>
-    public IconLeftClickAction TaskbarIconLeftClickAction { get; set; } = IconLeftClickAction.ShowExplorerWindow;
-
-    /// <summary>
     /// Gets or sets where the ClipBar popup window should appear.
     /// </summary>
     public ClipBarPopupLocation ClipBarPopupLocation { get; set; } = ClipBarPopupLocation.RememberLastLocation;
@@ -342,12 +336,13 @@ public class PreferencesConfiguration
     public bool SortCollectionsAlphabetically { get; set; } = false;
 
     /// <summary>
-    /// Gets or sets whether mouse wheel scrolling selects a clip.
+    /// Gets or sets whether the mouse wheel selects the previous or next clip instead of scrolling the clip list.
+    /// Holding Ctrl or Shift does the other of the two.
     /// </summary>
     public bool MousewheelSelectsClip { get; set; } = false;
 
     /// <summary>
-    /// Gets or sets what happens when clicking a collection icon.
+    /// Gets or sets what Select Collection does, from the toolbar button, the View menu or F8.
     /// </summary>
     public CollectionIconClickBehavior CollectionIconClickBehavior { get; set; } = CollectionIconClickBehavior.MenuAppears;
 

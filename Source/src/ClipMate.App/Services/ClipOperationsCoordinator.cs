@@ -754,14 +754,15 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
-    /// Handles DeleteClipsRequestedEvent to delete selected clips with confirmation.
+    /// Handles DeleteClipsRequestedEvent to send the selected clips to the Trashcan, asking first for clips in a safe collection.
     /// </summary>
     public async void Receive(DeleteClipsRequestedEvent message)
     {
         if (RejectIfReadOnlyDatabase())
             return;
 
-        var selectedClips = _clipListViewModel.SelectedClips;
+        // A copy: the selection can change while ClipMate looks up the collections or asks
+        var selectedClips = _clipListViewModel.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -770,18 +771,6 @@ public class ClipOperationsCoordinator :
         }
 
         var clipCount = selectedClips.Count;
-        var confirmMessage = clipCount == 1
-            ? $"Delete '{selectedClips[0].Title}'?"
-            : $"Delete {clipCount} clips?";
-
-        var result = DXMessageBox.Show(
-            confirmMessage,
-            "Confirm Delete",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (result != MessageBoxResult.Yes)
-            return;
 
         try
         {
@@ -792,6 +781,16 @@ public class ClipOperationsCoordinator :
                 _logger.LogError("Cannot delete clips: database key not found");
                 SendStatus("Error: database not found", true);
                 return;
+            }
+
+            if (await NeedsDeleteConfirmationAsync(databaseKey, selectedClips))
+            {
+                var question = clipCount == 1
+                    ? $"'{selectedClips[0].Title}' is in a safe collection, which is never purged. Are you sure you want to delete it?"
+                    : $"Some of these {clipCount} clips are in a safe collection, which is never purged. Are you sure you want to delete them?";
+
+                if (DXMessageBox.Show(question, "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
             }
 
             var deletedIds = new List<Guid>();
@@ -813,6 +812,27 @@ public class ClipOperationsCoordinator :
             _logger.LogError(ex, "Failed to delete clips");
             SendStatus("Error deleting clips", true);
         }
+    }
+
+    /// <summary>
+    /// Whether to ask before deleting <paramref name="clips" />: one is in a collection that is never purged, and the General
+    /// options say to confirm those.
+    /// </summary>
+    internal async Task<bool> NeedsDeleteConfirmationAsync(string databaseKey, IReadOnlyList<Clip> clips)
+    {
+        if (!_configurationService.Configuration.Preferences.ConfirmDeletionFromSafeCollections)
+            return false;
+
+        var collectionIds = clips.Where(p => !p.Del)
+            .Select(p => p.CollectionId)
+            .OfType<Guid>()
+            .ToHashSet();
+
+        if (collectionIds.Count == 0)
+            return false;
+
+        var collections = await _collectionService.GetAllByDatabaseKeyAsync(databaseKey);
+        return collections.Any(p => collectionIds.Contains(p.Id) && p.PurgePolicy == PurgePolicy.Never);
     }
 
     /// <summary>

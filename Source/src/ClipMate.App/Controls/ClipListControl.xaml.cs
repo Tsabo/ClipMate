@@ -146,6 +146,7 @@ public partial class ClipListControl
             typeof(RoutedEventHandler),
             typeof(ClipListControl));
 
+    private readonly IConfigurationService? _configurationService;
     private readonly ICurrentClipWriter? _currentClipWriter;
     private readonly ILogger<ClipListControl> _logger;
     private readonly IMessenger _messenger;
@@ -177,6 +178,7 @@ public partial class ClipListControl
         _quickPasteService = app.ServiceProvider.GetService<IQuickPasteService>();
         _pasteTargetTracker = app.ServiceProvider.GetService<IPasteTargetTracker>();
         _currentClipWriter = app.ServiceProvider.GetService<ICurrentClipWriter>();
+        _configurationService = app.ServiceProvider.GetService<IConfigurationService>();
         _logger = app.ServiceProvider.GetService<ILogger<ClipListControl>>()!;
         var options = app.ServiceProvider.GetService<IOptions<ClipMateConfiguration>>();
         _preferences = options?.Value.Preferences ?? new PreferencesConfiguration();
@@ -187,6 +189,7 @@ public partial class ClipListControl
         // Attach keyboard event handlers to the UserControl itself to capture events
         // before DevExpress GridControl can handle them
         PreviewKeyDown += ClipDataGrid_PreviewKeyDown;
+        PreviewMouseWheel += OnPreviewMouseWheel;
 
         Loaded += (_, _) => AppFonts.ApplyClipList(this);
     }
@@ -308,6 +311,30 @@ public partial class ClipListControl
             return;
 
         control.SyncGridFocusedRow(e.NewValue as Clip);
+    }
+
+    /// <summary>
+    /// Selects the previous or next clip instead of scrolling, when the General options or a held Ctrl or Shift say so.
+    /// </summary>
+    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_isInShortcutMode || _configurationService == null ||
+            !ClipListWheel.SelectsClip(_configurationService.Configuration.Preferences.MousewheelSelectsClip, Keyboard.Modifiers))
+            return;
+
+        e.Handled = true;
+
+        // The rows as shown, which a column's sorting can put in another order than the clips
+        var row = ClipListWheel.NextRow(ClipDataGrid.GetRowVisibleIndexByHandle(ClipTableView.FocusedRowHandle), e.Delta, ClipDataGrid.VisibleRowCount);
+        if (ClipDataGrid.GetRow(ClipDataGrid.GetRowHandleByVisibleIndex(row)) is not Clip clip || clip == SelectedItem)
+        {
+            _logger.LogDebug("Mouse wheel ignored: no clip further that way");
+            return;
+        }
+
+        SelectedItem = clip;
+        SelectedItems?.Clear();
+        SelectedItems?.Add(clip);
     }
 
     private void SyncGridFocusedRow(Clip? clip)

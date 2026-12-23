@@ -84,7 +84,7 @@ public class CollectionServiceTests
         A.CallTo(() => _mockDatabaseManager.CreateAllDatabaseContexts())
             .ReturnsLazily(() => [(_testDatabaseKey, CreateContext())]);
 
-        return new CollectionService(_mockDatabaseManager, mockContextFactory);
+        return new CollectionService(_mockDatabaseManager, mockContextFactory, A.Fake<IConfigurationService>());
     }
 
     private Collection CreateTestCollection(Guid? id = null, string name = "Test Collection") =>

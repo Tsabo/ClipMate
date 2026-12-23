@@ -8,8 +8,10 @@ using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
 using ClipMate.Core.Events;
+using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data.Services;
+using ClipMate.Platform.Helpers;
 using ClipMate.Platform.ScreenCapture;
 using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
@@ -29,7 +31,8 @@ namespace ClipMate.App;
 /// </summary>
 public partial class ExplorerWindow : IWindow,
     IRecipient<ShowExplorerWindowEvent>,
-    IRecipient<ShowTaskbarIconChangedEvent>
+    IRecipient<ShowTaskbarIconChangedEvent>,
+    IRecipient<PreferencesChangedEvent>
 {
     private readonly IActiveWindowService _activeWindowService;
     private readonly IConfigurationService _configurationService;
@@ -83,9 +86,12 @@ public partial class ExplorerWindow : IWindow,
         // Apply ShowTaskbarIcon configuration
         ShowInTaskbar = _configurationService.Configuration.Preferences.ShowTaskbarIcon;
 
+        ApplyLayout();
+
         // Register for hotkey events and configuration changes
         _messenger.Register<ShowExplorerWindowEvent>(this);
         _messenger.Register<ShowTaskbarIconChangedEvent>(this);
+        _messenger.Register<PreferencesChangedEvent>(this);
 
         Loaded += ExplorerWindow_Loaded;
         Closing += ExplorerWindow_Closing;
@@ -111,6 +117,27 @@ public partial class ExplorerWindow : IWindow,
             ShowAsBefore();
             _logger?.LogDebug("ExplorerWindow shown from hotkey");
         });
+    }
+
+    /// <summary>
+    /// Handles PreferencesChangedEvent: the Explorer layout may have changed.
+    /// </summary>
+    public void Receive(PreferencesChangedEvent message) => UiThread.Run(ApplyLayout);
+
+    /// <summary>
+    /// Puts the Collections panel where the Explorer layout option says. Only that panel moves, so the editor keeps its state.
+    /// </summary>
+    private void ApplyLayout()
+    {
+        var group = _configurationService.Configuration.Preferences.ExplorerLayout == ExplorerLayoutMode.FullHeightCollectionTree
+            ? LayoutRoot
+            : TreeAndClipsGroup;
+
+        if (group.Items.Contains(CollectionsPanel))
+            return;
+
+        CollectionsPanel.Parent?.Items.Remove(CollectionsPanel);
+        group.Items.Insert(0, CollectionsPanel);
     }
 
     /// <summary>
@@ -326,6 +353,15 @@ public partial class ExplorerWindow : IWindow,
         // now sends LockClipsRequestedEvent directly via messenger.
         // Keeping the method stub for now in case there are manual subscriptions,
         // but it should be removed in a future cleanup.
+    }
+
+    /// <summary>
+    /// Fills the toolbar's Select Collection menu as it opens.
+    /// </summary>
+    private void SelectCollectionMenu_Opening(object? sender, CancelEventArgs e)
+    {
+        if (sender is PopupMenu menu)
+            SelectCollectionMenu.Populate(menu, _serviceProvider.GetRequiredService<CollectionTreeViewModel>());
     }
 
     /// <summary>

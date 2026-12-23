@@ -82,7 +82,7 @@
             <dxlc:LayoutItem>
                 <dxe:CheckEdit Content="Confirm deletion from safe collections"
                                IsChecked="{Binding ConfirmDeletionFromSafeCollections}"
-                               ToolTip="Show confirmation dialog when deleting items from safe collections" />
+                               ToolTip="Ask before deleting clips from a collection that is never purged" />
             </dxlc:LayoutItem>
 
             <!-- Sort Collections Alphabetically -->
@@ -132,18 +132,6 @@
                                  GroupName="TrayIconClick" />
                 </StackPanel>
             </dxlc:LayoutItem>
-
-            <!-- Taskbar Icon Click Action -->
-            <dxlc:LayoutItem Label="Taskbar icon left-click action:">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton Content="Show Main Window"
-                                 IsChecked="{Binding TaskbarIconLeftClickAction, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static models:IconLeftClickAction.ShowExplorerWindow}}"
-                                 GroupName="TaskbarIconClick" Margin="0,0,5,0" />
-                    <RadioButton Content="Show ClipBar"
-                                 IsChecked="{Binding TaskbarIconLeftClickAction, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static models:IconLeftClickAction.ShowClassWindow}}"
-                                 GroupName="TaskbarIconClick" />
-                </StackPanel>
-            </dxlc:LayoutItem>
         </dxlc:LayoutGroup>
 
         <!-- UI Behavior Section -->
@@ -153,7 +141,7 @@
             <dxlc:LayoutItem>
                 <dxe:CheckEdit Content="Mousewheel selects clip"
                                IsChecked="{Binding MousewheelSelectsClip}"
-                               ToolTip="Allow using mouse wheel to select clips in the list" />
+                               ToolTip="Turning the mouse wheel over the clip list selects the previous or next clip. Hold Ctrl or Shift to scroll instead." />
             </dxlc:LayoutItem>
 
             <!-- Explorer Layout -->

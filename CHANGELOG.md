@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Deleting a Collection** - The clips of a deleted collection now go to the Trashcan, as in ClipMate 7, so you can restore them. They used to be deleted for good.
 - **Purging by Age** - Clips that pass a collection's age limit now go to the Trashcan, as in ClipMate 7, instead of being deleted for good. These collections are also no longer underlined as if they were never purged.
 - **Since Last Import and Since Last Export** - These two collections now start at the time of your last import or export. They always showed the last 30 days instead. A ClipMate 7 import counts too. Until you have imported or exported once, they still show 30 days.
+- **Options That Did Nothing** - These settings were saved but ignored, and now work: **Confirm deletion from safe collections**, **Collection icon click behavior**, **Mousewheel selects clip** and **Explorer layout mode** on the General tab, and **New collections accept clips from clipboard by default** on the Capturing tab. Explorer and Classic have a **Select Collection** button on the toolbar.
+- **Deleting Clips** - ClipMate asks before deleting clips only when they are in a collection that is never purged, as in ClipMate 7. Other clips go straight to the Trashcan, where you can restore them. ClipMate used to ask every time.
+- **Duplicates in New Collections** - A new collection no longer accepts duplicates unless you turn that on in its properties, as in ClipMate 7. Existing collections keep their setting.
+- **Taskbar Icon Setting** - **Taskbar icon left-click action** is gone from the General options. It never did anything, because Windows itself decides what a click on a taskbar button does.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

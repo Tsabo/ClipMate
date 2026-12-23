@@ -50,6 +50,19 @@ public class TomlSerializationTests
     }
 
     [Test]
+    public async Task Deserialize_RemovedTaskbarIconClickSetting_IsIgnored()
+    {
+        // Arrange - it never did anything: Windows decides what a click on a taskbar button does
+        const string toml = "[preferences]\ntaskbar_icon_left_click_action = \"ShowClassWindow\"\nmousewheel_selects_clip = true\n";
+
+        // Act
+        var configuration = TomlSerializer.Deserialize<ClipMateConfiguration>(toml, TomlSerialization.Options)!;
+
+        // Assert - the rest of the file still loads
+        await Assert.That(configuration.Preferences.MousewheelSelectsClip).IsTrue();
+    }
+
+    [Test]
     public async Task WindowVisibility_RoundTrips()
     {
         // Arrange

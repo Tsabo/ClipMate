@@ -32,9 +32,9 @@ To delete all clips in a collection:
 
 ## Safe Collections Warning
 
-If you attempt to delete clips from a collection marked as "Safe" (never delete), you'll receive a confirmation dialog asking "Are you sure?" This extra protection prevents accidental deletion of important clips.
+Before it deletes clips from a safe collection (one that is never purged), ClipMate asks "Are you sure?" Clips in other collections go to the Trashcan without a question.
 
-You can enable or disable this confirmation in **Options → General → Confirm When Deleting Items From "Safe" Collections**.
+To turn this off, clear **Options → General → Confirm deletion from safe collections**.
 
 ## Recovery
 

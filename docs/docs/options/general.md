@@ -37,7 +37,7 @@ When enabled, ClipMate starts automatically when you sign in to Windows.
 
 ### Confirm When Deleting Items From "Safe" Collections
 
-Provides extra protection for collections marked as "never delete." You'll receive an "Are you sure?" confirmation dialog before deletion.
+With **Confirm deletion from safe collections** on, ClipMate asks "Are you sure?" before it deletes clips from a safe collection, which is one that is never purged. Clips in other collections go to the Trashcan without a question.
 
 ### Check for Updates Automatically
 
@@ -49,7 +49,20 @@ Controls the order of collections in the Collection Tree and menus:
 - **Alphabetically** - A-Z ordering
 - **By Sort Key** - Custom ordering (move with +/- keys)
 
+### Collection Icon Click Behavior
+
+Sets what the [Select Collection](../user-interface/main-toolbar/select-collection.md) button and **F8** do:
+
+- **Menu appears** - Choose a collection from a list
+- **Next collection selected** - Show the next collection in the Collection Tree, starting again at the top after the last one
+
+### Mousewheel Selects Clip
+
+With **Mousewheel selects clip** on, turning the mouse wheel over the ClipList selects the previous or next clip instead of scrolling. Hold **Ctrl** or **Shift** while you turn the wheel to do the opposite of this setting.
+
 ## Explorer Layout
+
+Set this with **Explorer layout mode**. It takes effect when you click **OK**.
 
 | Option | Effect |
 |--------|--------|

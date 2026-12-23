@@ -1,4 +1,5 @@
 using ClipMate.Core.Models;
+using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data;
 using ClipMate.Data.Repositories;
@@ -15,6 +16,7 @@ namespace ClipMate.Tests.Integration.Services;
 public class CollectionServiceDatabaseTests
 {
     private const string _databaseKey = "db_work";
+    private readonly ClipMateConfiguration _configuration = new();
     private SqliteConnection _connection = null!;
     private DbContextOptions<ClipMateDbContext> _options = null!;
 
@@ -34,11 +36,18 @@ public class CollectionServiceDatabaseTests
 
     private ClipMateDbContext CreateContext() => new(_options);
 
+    private IConfigurationService CreateConfigurationService()
+    {
+        var configurationService = A.Fake<IConfigurationService>();
+        A.CallTo(() => configurationService.Configuration).Returns(_configuration);
+        return configurationService;
+    }
+
     private CollectionService CreateCollectionService()
     {
         var databaseManager = A.Fake<IDatabaseManager>();
         A.CallTo(() => databaseManager.CreateDatabaseContext(_databaseKey)).ReturnsLazily(CreateContext);
-        return new CollectionService(databaseManager, A.Fake<IDatabaseContextFactory>());
+        return new CollectionService(databaseManager, A.Fake<IDatabaseContextFactory>(), CreateConfigurationService());
     }
 
     private async Task<Collection> AddAsync(string title, int sortKey, Guid? parentId = null,
@@ -276,7 +285,7 @@ public class CollectionServiceDatabaseTests
         A.CallTo(() => databaseManager.CreateDatabaseContext(_databaseKey)).ReturnsLazily(CreateContext);
         var factory = A.Fake<IDatabaseContextFactory>();
         A.CallTo(() => factory.GetCollectionRepository(_databaseKey)).ReturnsLazily(() => new CollectionRepository(CreateContext()));
-        var service = new CollectionService(databaseManager, factory);
+        var service = new CollectionService(databaseManager, factory, CreateConfigurationService());
         await service.SetActiveAsync(collectionId, _databaseKey);
         return service;
     }
@@ -323,6 +332,22 @@ public class CollectionServiceDatabaseTests
 
         // Assert
         await Assert.That(created.SortKey).IsEqualTo(110);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task CreateAsync_AcceptsNewClipsAsTheOptionSaysAndNoDuplicates(bool acceptNewClips)
+    {
+        // Arrange
+        _configuration.Preferences.DefaultAcceptClipsFromClipboard = acceptNewClips;
+
+        // Act
+        var created = await CreateCollectionService().CreateAsync("Notes", null, _databaseKey);
+
+        // Assert
+        await Assert.That(created.AcceptNewClips).IsEqualTo(acceptNewClips);
+        await Assert.That(created.AcceptDuplicates).IsFalse();
     }
 
     [Test]

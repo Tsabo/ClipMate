@@ -229,6 +229,15 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     }
 
     /// <summary>
+    /// Fills the toolbar's Select Collection menu as it opens.
+    /// </summary>
+    private void SelectCollectionMenu_Opening(object? sender, CancelEventArgs e)
+    {
+        if (sender is PopupMenu menu)
+            SelectCollectionMenu.Populate(menu, _serviceProvider.GetRequiredService<CollectionTreeViewModel>());
+    }
+
+    /// <summary>
     /// Dynamically populates Copy to Collection dropdown when opened.
     /// </summary>
     private void CopyToCollectionDropdown_GetItemData(object sender, EventArgs e)

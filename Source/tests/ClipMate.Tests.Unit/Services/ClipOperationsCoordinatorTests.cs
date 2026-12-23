@@ -353,6 +353,62 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
 
     #endregion
 
+    #region Deleting from safe collections
+
+    [Test]
+    [Arguments(true, 0, 0, false, true)]
+    [Arguments(true, 200, 0, false, false)]
+    [Arguments(true, 0, 30, false, false)]
+    [Arguments(true, 0, 0, true, false)]
+    [Arguments(false, 0, 0, false, false)]
+    public async Task NeedsDeleteConfirmation_OnlyForAClipInACollectionThatIsNeverPurged(bool confirm, int retentionLimit, int maxAgeDays,
+        bool alreadyInTrashcan, bool expected)
+    {
+        // Arrange
+        var collection = new Collection { Id = Guid.NewGuid(), Name = "Safe", RetentionLimit = retentionLimit, MaxAgeDays = maxAgeDays };
+        SetConfirmDeletion(confirm);
+        A.CallTo(() => _mockCollectionService.GetAllByDatabaseKeyAsync("db", A<CancellationToken>._))
+            .Returns([collection, new Collection { Id = Guid.NewGuid(), Name = "Other" }]);
+
+        // Act
+        var needed = await _coordinator.NeedsDeleteConfirmationAsync("db",
+            [new Clip { Id = Guid.NewGuid(), CollectionId = collection.Id, Del = alreadyInTrashcan }]);
+
+        // Assert
+        await Assert.That(needed).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task DeleteClips_WithoutConfirmation_DeletesEverySelectedClip()
+    {
+        // Arrange
+        SetConfirmDeletion(false);
+        Clip[] clips = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid() }];
+        foreach (var clip in clips)
+            _mockClipListViewModel.SelectedClips.Add(clip);
+
+        // Act
+        _coordinator.Receive(new DeleteClipsRequestedEvent([.. clips.Select(p => p.Id)]));
+
+        // Assert
+        foreach (var clip in clips)
+        {
+            var id = clip.Id;
+            A.CallTo(() => _mockClipService.DeleteAsync("test-database-path", id, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        }
+
+        await Task.CompletedTask;
+    }
+
+    private void SetConfirmDeletion(bool confirm)
+    {
+        var configuration = new ClipMateConfiguration();
+        configuration.Preferences.ConfirmDeletionFromSafeCollections = confirm;
+        A.CallTo(() => _mockConfigurationService.Configuration).Returns(configuration);
+    }
+
+    #endregion
+
     #region Copy to local
 
     private static readonly RemoteDatabaseAddress _remoteAddress = new(DeviceId.FromCertificateBytes([9]), Guid.NewGuid());

@@ -10,13 +10,15 @@ namespace ClipMate.Data.Services;
 /// </summary>
 public class CollectionService : ICollectionService
 {
+    private readonly IConfigurationService _configurationService;
     private readonly IDatabaseContextFactory _contextFactory;
     private readonly IDatabaseManager _databaseManager;
     private Guid? _activeCollectionId;
     private string? _activeDatabaseKey;
 
-    public CollectionService(IDatabaseManager databaseManager, IDatabaseContextFactory contextFactory)
+    public CollectionService(IDatabaseManager databaseManager, IDatabaseContextFactory contextFactory, IConfigurationService configurationService)
     {
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _databaseManager = databaseManager ?? throw new ArgumentNullException(nameof(databaseManager));
         _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
     }
@@ -37,6 +39,7 @@ public class CollectionService : ICollectionService
             Description = description,
             CreatedAt = DateTime.UtcNow,
             ModifiedAt = DateTime.UtcNow,
+            AcceptNewClips = _configurationService.Configuration.Preferences.DefaultAcceptClipsFromClipboard,
         };
 
         var repository = _contextFactory.GetCollectionRepository(_activeDatabaseKey);
@@ -419,8 +422,7 @@ public class CollectionService : ICollectionService
             SortKey = maxSortKey + 10,
             CreatedAt = DateTime.UtcNow,
             ModifiedAt = DateTime.UtcNow,
-            AcceptNewClips = true,
-            AcceptDuplicates = true,
+            AcceptNewClips = _configurationService.Configuration.Preferences.DefaultAcceptClipsFromClipboard,
             LmType = CollectionLmType.Normal,
             ListType = CollectionListType.Normal,
         };

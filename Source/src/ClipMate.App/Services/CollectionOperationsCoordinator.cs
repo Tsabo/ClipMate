@@ -32,6 +32,7 @@ public class CollectionOperationsCoordinator :
     IRecipient<MoveToNamedCollectionRequestedEvent>,
     IRecipient<SelectNamedCollectionRequestedEvent>,
     IRecipient<SelectCollectionRequestedEvent>,
+    IRecipient<SelectNextCollectionRequestedEvent>,
     IRecipient<ShowCollectionPropertiesRequestedEvent>
 {
     private readonly IActiveWindowService _activeWindowService;
@@ -94,6 +95,7 @@ public class CollectionOperationsCoordinator :
         _messenger.Register<MoveToNamedCollectionRequestedEvent>(this);
         _messenger.Register<SelectNamedCollectionRequestedEvent>(this);
         _messenger.Register<SelectCollectionRequestedEvent>(this);
+        _messenger.Register<SelectNextCollectionRequestedEvent>(this);
         _messenger.Register<ShowCollectionPropertiesRequestedEvent>(this);
 
         // Track selection changes for "Switch to Last Collection" feature
@@ -619,6 +621,17 @@ public class CollectionOperationsCoordinator :
         {
             _logger.LogError(ex, "Failed to select a collection");
         }
+    }
+
+    /// <summary>
+    /// Handles SelectNextCollectionRequestedEvent: shows the next collection in the tree, then starts again at the top.
+    /// </summary>
+    public void Receive(SelectNextCollectionRequestedEvent message)
+    {
+        if (CollectionTreeNavigator.Next(_collectionTreeViewModel.RootNodes, _collectionTreeViewModel.SelectedNode) is { } node)
+            _collectionTreeViewModel.SelectedNode = node;
+        else
+            _logger.LogDebug("Next collection skipped: the tree has no collections");
     }
 
     /// <summary>

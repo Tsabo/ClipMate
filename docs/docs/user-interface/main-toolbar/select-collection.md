@@ -13,16 +13,14 @@ Switches to a different collection, loading its clips into the ClipList. This is
 Click the arrow to see a menu of available collections. Select one to load it.
 
 ### Icon Button
-Click the icon to advance to the next collection in the tree (if this option is enabled in **Options → General**).
-
-The icon represents the currently loaded collection.
+Click the icon to open the same menu. If **Collection icon click behavior** in **Options → General** is set to **Next collection selected**, it shows the next collection in the tree instead.
 
 ## Alternative Methods
 
 | Method | Action |
 |--------|--------|
 | Collection Tree | Click any collection in Explorer's Collection Tree |
-| Keyboard | Use arrow keys in the Collection Tree |
+| Keyboard | Use arrow keys in the Collection Tree, or press **F8** |
 
 ## Same As Collection Tree
 

@@ -157,6 +157,12 @@ public partial class MainMenuViewModel : ObservableObject,
     public bool IsAutoAppendActive => _appendMode.IsActive;
 
     /// <summary>
+    /// Gets whether the toolbar's Select Collection button opens its menu, instead of going to the next collection.
+    /// </summary>
+    public bool SelectCollectionShowsMenu =>
+        _configurationService.Configuration.Preferences.CollectionIconClickBehavior == CollectionIconClickBehavior.MenuAppears;
+
+    /// <summary>
     /// Gets whether QuickPrint is enabled (bypasses print preview dialog).
     /// This property is read directly from configuration for live state.
     /// </summary>
@@ -269,6 +275,7 @@ public partial class MainMenuViewModel : ObservableObject,
         OnPropertyChanged(nameof(IsExplodeMode));
         OnPropertyChanged(nameof(IsLoopMode));
         OnPropertyChanged(nameof(IsOutboundFilterEnabled));
+        OnPropertyChanged(nameof(SelectCollectionShowsMenu));
     }
 
     /// <summary>
@@ -800,7 +807,13 @@ public partial class MainMenuViewModel : ObservableObject,
     private void SwitchToFavoriteCollection() => _messenger.Send(new SwitchToFavoriteCollectionRequestedEvent());
 
     [RelayCommand]
-    private void SelectCollection() => _messenger.Send(new SelectCollectionRequestedEvent());
+    private void SelectCollection()
+    {
+        if (SelectCollectionShowsMenu)
+            _messenger.Send(new SelectCollectionRequestedEvent());
+        else
+            _messenger.Send(new SelectNextCollectionRequestedEvent());
+    }
 
     [RelayCommand]
     private void OpenSourceUrl() => _messenger.Send(new OpenSourceUrlRequestedEvent());
