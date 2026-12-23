@@ -21,6 +21,20 @@ public partial class Clip
     }
 
     /// <summary>
+    /// Drops the content loaded into this clip; the stored content isn't changed.
+    /// </summary>
+    public void ClearContent()
+    {
+        TextContent = null;
+        RtfContent = null;
+        HtmlContent = null;
+        ImageData = null;
+        FilePathsJson = null;
+        FileDropEffect = null;
+        RawFormats = [];
+    }
+
+    /// <summary>
     /// Unique identifier for the clip (CLIP_GUID in ClipMate 7.5).
     /// </summary>
     public Guid Id { get; set; }

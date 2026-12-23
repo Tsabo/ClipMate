@@ -1,3 +1,4 @@
+using ClipMate.Core.Constants;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Configuration;
@@ -22,6 +23,7 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
     private readonly IMessenger _messenger;
     private readonly ISoundService _soundService;
     private readonly ITemplateService _templateService;
+    private readonly IDecryptedBlobCacheService _unlockedClips;
     private CurrentClip? _currentClip;
 
     // The Current Clip was captured from another program and is still on the clipboard as that program put it there
@@ -29,6 +31,7 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
 
     public CurrentClipWriter(IClipboardService clipboardService,
         IDatabases databases,
+        IDecryptedBlobCacheService unlockedClips,
         ITemplateService templateService,
         IConfigurationService configurationService,
         ISoundService soundService,
@@ -37,6 +40,7 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
     {
         _clipboardService = clipboardService ?? throw new ArgumentNullException(nameof(clipboardService));
         _databases = databases ?? throw new ArgumentNullException(nameof(databases));
+        _unlockedClips = unlockedClips ?? throw new ArgumentNullException(nameof(unlockedClips));
         _templateService = templateService ?? throw new ArgumentNullException(nameof(templateService));
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _soundService = soundService ?? throw new ArgumentNullException(nameof(soundService));
@@ -67,17 +71,27 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
     }
 
     /// <inheritdoc />
-    public Task PutOnClipboardAsync(Clip content, WriteOptions options = default, CancellationToken cancellationToken = default)
+    public async Task PutOnClipboardAsync(Clip content, WriteOptions options = default, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        return WriteAsync(content, null, ShouldFilter(content, options), cancellationToken);
+        if (IsLocked(content))
+        {
+            await ReportLockedAsync(content.Id);
+
+            return;
+        }
+
+        await WriteAsync(content, null, ShouldFilter(content, options), cancellationToken);
     }
 
     /// <inheritdoc />
     public IReadOnlyList<ClipboardFormatData> Prepare(Clip clip, WriteOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(clip);
+
+        if (IsLocked(clip))
+            return [];
 
         var formats = _clipboardService.GetClipboardFormats(clip, ShouldFilter(clip, options));
         SetCurrentClip(new CurrentClip(clip, null), false);
@@ -93,8 +107,10 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
             case null:
                 return false;
             case { DatabaseKey: { } databaseKey } currentClip:
-                await MakeCurrentAsync(databaseKey, currentClip.Clip.Id, options, cancellationToken);
-                return true;
+                return await MakeCurrentAsync(databaseKey, currentClip.Clip.Id, options, cancellationToken) != null;
+            case var currentClip when IsLocked(currentClip.Clip):
+                await ReportLockedAsync(currentClip.Clip.Id);
+                return false;
             case var currentClip:
                 await PutOnClipboardAsync(currentClip.Clip, options, cancellationToken);
                 return true;
@@ -149,7 +165,8 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
         return true;
     }
 
-    private async Task<Clip?> LoadAsync(string databaseKey, Guid clipId, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<Clip?> LoadAsync(string databaseKey, Guid clipId, CancellationToken cancellationToken = default)
     {
         // Read the clip and its content from its Database (a Remote Database is read from its Peer)
         var content = await _databases.Get(databaseKey).GetClipContentAsync(clipId, cancellationToken);
@@ -161,9 +178,26 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
         }
 
         var clip = content.Clip;
-        content.PopulateContent(clip);
+        if (content.PopulateReadableContent(clip, _unlockedClips.GetDecryptedBlobs(clipId)))
+            return clip;
 
-        return clip;
+        await ReportLockedAsync(clipId);
+
+        return null;
+    }
+
+    private bool IsLocked(Clip clip) => clip.Encrypted && _unlockedClips.GetDecryptedBlobs(clip.Id) == null;
+
+    private async Task ReportLockedAsync(Guid clipId)
+    {
+        _logger.LogInformation("Clip {ClipId} is encrypted and locked, so it isn't put on the clipboard", clipId);
+
+        await UiThread.RunAsync(() =>
+        {
+            // Selecting a clip may have unlocked it meanwhile
+            if (_unlockedClips.GetDecryptedBlobs(clipId) == null)
+                _messenger.Send(new StatusUpdateEvent(EncryptionMessages.LockedNotCopied));
+        });
     }
 
     private async Task WriteAsync(Clip clip, string? databaseKey, bool filtered, CancellationToken cancellationToken)

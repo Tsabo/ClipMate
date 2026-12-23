@@ -54,7 +54,7 @@ public class CurrentClipWriterTests
         A.CallTo(() => configurationService.Configuration).Returns(configuration);
         _soundService = A.Fake<ISoundService>();
 
-        _writer = new CurrentClipWriter(_clipboard, databases, _templateService, configurationService, _soundService, _messenger,
+        _writer = new CurrentClipWriter(_clipboard, databases, A.Fake<IDecryptedBlobCacheService>(), _templateService, configurationService, _soundService, _messenger,
             A.Fake<ILogger<CurrentClipWriter>>());
     }
 

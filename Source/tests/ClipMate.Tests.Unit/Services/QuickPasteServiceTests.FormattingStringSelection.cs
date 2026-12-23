@@ -69,7 +69,6 @@ public partial class QuickPasteServiceTests
             _mockWin32,
             CreateMockPasteTarget(),
             _mockCurrentClipWriter,
-            A.Fake<IDatabases>(),
             _mockConfigurationService,
             messenger,
             _mockMacroExecutionService,

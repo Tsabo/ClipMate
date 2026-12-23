@@ -519,7 +519,11 @@ public class ClipService : IClipService
                 return;
             }
 
-            content.PopulateContent(clip);
+            if (!content.PopulateReadableContent(clip, _blobCacheService.GetDecryptedBlobs(clip.Id)))
+            {
+                _logger.LogDebug("Clip {ClipId} is encrypted and locked, so its content isn't loaded", clip.Id);
+                return;
+            }
 
             _logger.LogDebug("Loaded blob data for clip: {ClipId} from database {DatabaseKey}", clip.Id, databaseKey);
         }
@@ -1286,7 +1290,8 @@ public class ClipService : IClipService
             {
                 // Hashed from a scratch clip, so the stored clip's transient content stays unloaded
                 var hashSource = new Clip { Id = clip.Id };
-                await LoadBlobDataAsync(databaseKey, hashSource, cancellationToken);
+                var content = await _databases.Get(databaseKey).GetClipContentAsync(clip.Id, cancellationToken);
+                content?.PopulateContent(hashSource);
                 clip.ContentHash = ContentHasher.HashClip(hashSource);
                 clip.Checksum = ContentHasher.Checksum(clip.ContentHash);
             }
@@ -1402,71 +1407,17 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
-    public async Task LoadEncryptedContentAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default)
+    public async Task<Clip> GetStoredCopyAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(clip);
 
-        // Only load if clip is encrypted and NOT already decrypted (decrypted content comes from cache)
-        if (!clip.Encrypted || clip.IsDecrypted)
-        {
-            _logger.LogDebug("Clip {ClipId} is not encrypted or already decrypted, skipping encrypted content load", clip.Id);
-            return;
-        }
+        var copy = clip.WithText(null);
+        copy.ShowLocked(); // The stored title, not the decrypted one
+        copy.ClearContent();
+        var content = await _databases.Get(databaseKey).GetClipContentAsync(clip.Id, cancellationToken);
+        content?.PopulateContent(copy);
 
-        var blobRepository = _databaseContextFactory.GetBlobRepository(databaseKey);
-
-        // Load encrypted base64 data from BLOB tables into transient properties
-        switch (clip.Type)
-        {
-            case ClipType.Text:
-            case ClipType.Html:
-            case ClipType.RichText:
-                var textBlobs = await blobRepository.GetTextByClipIdAsync(clip.Id, cancellationToken);
-                if (textBlobs.Count > 0)
-                {
-                    // Set encrypted base64 data into TextContent
-                    clip.TextContent = textBlobs[0].Data;
-                    _logger.LogDebug("Loaded encrypted text content (base64) for clip {ClipId}", clip.Id);
-                }
-
-                break;
-
-            case ClipType.Image:
-                // Try PNG first, then JPG
-                var pngBlobs = await blobRepository.GetPngByClipIdAsync(clip.Id, cancellationToken);
-                if (pngBlobs.Count > 0)
-                {
-                    clip.ImageData = pngBlobs[0].Data;
-                    _logger.LogDebug("Loaded encrypted PNG content for clip {ClipId}", clip.Id);
-                }
-                else
-                {
-                    var jpgBlobs = await blobRepository.GetJpgByClipIdAsync(clip.Id, cancellationToken);
-                    if (jpgBlobs.Count > 0)
-                    {
-                        clip.ImageData = jpgBlobs[0].Data;
-                        _logger.LogDebug("Loaded encrypted JPG content for clip {ClipId}", clip.Id);
-                    }
-                }
-
-                break;
-
-            case ClipType.Files:
-                // Files typically stored as binary BLOBs
-                var binaryBlobs = await blobRepository.GetBlobByClipIdAsync(clip.Id, cancellationToken);
-                if (binaryBlobs.Count > 0)
-                {
-                    // Store in TextContent as base64 for file paths JSON
-                    var textBlobsForFiles = await blobRepository.GetTextByClipIdAsync(clip.Id, cancellationToken);
-                    if (textBlobsForFiles.Count > 0)
-                    {
-                        clip.FilePathsJson = textBlobsForFiles[0].Data;
-                        _logger.LogDebug("Loaded encrypted file paths for clip {ClipId}", clip.Id);
-                    }
-                }
-
-                break;
-        }
+        return copy;
     }
 
     #endregion

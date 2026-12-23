@@ -221,10 +221,7 @@ public partial class Clip : INotifyPropertyChanged
         if (IsDecrypted)
         {
             Title = LockedTitle ?? Title;
-            TextContent = null;
-            RtfContent = null;
-            HtmlContent = null;
-            ImageData = null;
+            ClearContent();
         }
 
         LockedTitle = null;

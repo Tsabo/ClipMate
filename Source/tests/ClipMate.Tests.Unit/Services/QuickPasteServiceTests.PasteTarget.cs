@@ -29,7 +29,6 @@ public partial class QuickPasteServiceTests
             desktop,
             pasteTarget,
             CreateMockCurrentClipWriter(),
-            A.Fake<IDatabases>(),
             configurationService,
             new StrongReferenceMessenger(),
             CreateMockMacroExecutionService(),
@@ -56,7 +55,7 @@ public partial class QuickPasteServiceTests
         var configurationService = A.Fake<IConfigurationService>();
         A.CallTo(() => configurationService.Configuration).Returns(new ClipMateConfiguration());
         var writer = A.Fake<ICurrentClipWriter>();
-        var service = new QuickPasteService(desktop, pasteTarget, writer, A.Fake<IDatabases>(), configurationService,
+        var service = new QuickPasteService(desktop, pasteTarget, writer, configurationService,
             new StrongReferenceMessenger(), CreateMockMacroExecutionService(), CreateMockTemplateService(), CreateMockDialogService(),
             CreateMockLogger());
         var row = new Clip { Id = Guid.NewGuid(), Type = ClipType.Text, Title = "Hello" };
@@ -66,6 +65,31 @@ public partial class QuickPasteServiceTests
 
         // Assert: the writer loads the clip from its Database
         A.CallTo(() => writer.MakeCurrentAsync("db", row.Id, A<WriteOptions>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public async Task PasteClipAsync_LockedMacro_TypesNothing()
+    {
+        // Arrange: the writer loads nothing for a locked clip
+        var desktop = new FakeDesktop();
+        var word = desktop.Open("winword", "OpusApp", "Document1 - Word");
+        var pasteTarget = CreateMockPasteTarget();
+        A.CallTo(() => pasteTarget.Window).Returns(new PasteTargetWindow(word.Handle, "WINWORD", "OPUSAPP", word.Title));
+        var configurationService = A.Fake<IConfigurationService>();
+        A.CallTo(() => configurationService.Configuration).Returns(new ClipMateConfiguration());
+        var writer = A.Fake<ICurrentClipWriter>();
+        var macros = CreateMockMacroExecutionService();
+        var row = new Clip { Id = Guid.NewGuid(), Type = ClipType.Text, Macro = true, Encrypted = true };
+        A.CallTo(() => writer.LoadAsync("db", row.Id, A<CancellationToken>._)).Returns((Clip?)null);
+        var service = new QuickPasteService(desktop, pasteTarget, writer, configurationService, new StrongReferenceMessenger(), macros,
+            CreateMockTemplateService(), CreateMockDialogService(), CreateMockLogger());
+
+        // Act
+        var pasted = await service.PasteClipAsync("db", row);
+
+        // Assert
+        await Assert.That(pasted).IsFalse();
+        A.CallTo(() => macros.ExecuteMacroAsync(A<string>._, A<CancellationToken>._)).MustNotHaveHappened();
     }
 
     [Test]

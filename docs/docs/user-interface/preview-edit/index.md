@@ -22,7 +22,7 @@ You can view and copy these clips, but not edit them:
 
 - **Clips in a read-only collection.** If **Read Only** is on in a collection's properties, its clips can't be edited, cleaned up, appended or encrypted. ClipMate says why when you try. You can still move or delete them, so to edit one, move or copy it to another collection. A read-only collection also takes no new clips and is never purged.
 - **Clips in a [read-only database](../../options/databases.md#read-only-databases)**, including your other Devices' databases.
-- **Encrypted clips**, until you enter their passphrase. Your edits are saved encrypted with the same passphrase. If ClipMate no longer remembers it, or the clip was encrypted by an early beta, ClipMate says that the edit wasn't saved.
+- **Encrypted clips**, until you enter their passphrase. Until then, you also can't view them, copy them, paste them, append them or export them to files. Your edits are saved encrypted with the same passphrase. If ClipMate no longer remembers it, or the clip was encrypted by an early beta, ClipMate says that the edit wasn't saved.
 
 ## Docked and Floating Modes
 

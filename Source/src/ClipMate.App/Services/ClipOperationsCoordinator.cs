@@ -78,6 +78,7 @@ public class ClipOperationsCoordinator :
 
     // Guard flag to prevent infinite decryption loop
     private bool _isDecryptingClip;
+    private Guid? _selectedClipId;
 
     public ClipOperationsCoordinator(IActiveWindowService activeWindowService,
         ClipListViewModel clipListViewModel,
@@ -358,6 +359,8 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ClipSelectedEvent message)
     {
+        _selectedClipId = message.SelectedClip?.Id;
+
         // Selections PowerPaste makes itself (following the sequence) are not the user's
         if (_powerPaste.State == PowerPasteState.Active
             && message is { IsUserSelection: true, SelectedClip: not null })
@@ -489,6 +492,10 @@ public class ClipOperationsCoordinator :
 
             // Send ClipSelectedEvent to update ClipViewer with decrypted content
             _messenger.Send(new ClipSelectedEvent(message.SelectedClip, databaseKey));
+
+            // The clip was locked when it was selected, so it wasn't copied then
+            if (message.IsUserSelection && _selectedClipId == message.SelectedClip.Id && _powerPaste.State != PowerPasteState.Active)
+                await _currentClipWriter.MakeCurrentAsync(databaseKey, message.SelectedClip.Id);
         }
         catch (Exception ex)
         {
@@ -1413,16 +1420,20 @@ public class ClipOperationsCoordinator :
     {
         var wasActive = _powerPaste.State == PowerPasteState.Active;
         var clipCount = 0;
+        var lockedCount = 0;
         var databaseKey = GetDatabaseKeyForSelectedNode();
 
         try
         {
             await command(direction =>
                 {
-                    var clips = _clipListViewModel.GetClipsForPowerPaste(direction);
+                    // A locked clip has nothing to paste
+                    var listed = _clipListViewModel.GetClipsForPowerPaste(direction);
+                    var clips = listed.Where(p => p is not { Encrypted: true, IsDecrypted: false }).ToList();
                     clipCount = clips.Count;
+                    lockedCount = listed.Count - clips.Count;
                     if (clips.Count == 0)
-                        SendStatus("No clips selected for PowerPaste");
+                        SendStatus(lockedCount > 0 ? "PowerPaste has nothing to paste: the clips are encrypted and locked" : "No clips selected for PowerPaste");
 
                     return clips;
                 },
@@ -1439,7 +1450,8 @@ public class ClipOperationsCoordinator :
         }
 
         if (clipCount > 0)
-            SendStatus($"PowerPaste {_powerPaste.Direction} started with {clipCount} clip(s)");
+            SendStatus($"PowerPaste {_powerPaste.Direction} started with {clipCount} clip(s)" +
+                       (lockedCount > 0 ? $" (left out {lockedCount} encrypted and locked)" : string.Empty));
         else if (wasActive && _powerPaste.State != PowerPasteState.Active)
             SendStatus("PowerPaste stopped");
     }

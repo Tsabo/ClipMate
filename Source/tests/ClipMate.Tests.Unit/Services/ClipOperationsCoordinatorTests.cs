@@ -108,10 +108,12 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
             messenger,
             _databases,
             _mockServiceProvider,
-            A.Fake<ICurrentClipWriter>(),
+            _currentClipWriter,
             new TextTransformService(),
             _undoService,
             A.Fake<ILogger<ClipOperationsCoordinator>>());
+
+    private readonly ICurrentClipWriter _currentClipWriter = A.Fake<ICurrentClipWriter>();
 
     [After(Test)]
     public void Cleanup()
@@ -574,6 +576,27 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
 
         // Assert
         A.CallTo(() => _mockClipService.DecryptClipAsync("db", clip, A<EncryptionKey>._, A<bool>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task SelectingAnEncryptedClip_ThatIsUnlocked_CopiesItOnlyWhenTheUserPickedIt(bool isUserSelection)
+    {
+        // Arrange: the clip was locked when the clip list tried to copy it
+        SetAutoPrompt(false);
+        var remembered = new EncryptionKeyDialogViewModel(_mockMessenger);
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(Guid.NewGuid());
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true, IconGlyph = "🔒" };
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db", isUserSelection));
+
+        // Assert
+        A.CallTo(() => _currentClipWriter.MakeCurrentAsync("db", clip.Id, A<WriteOptions>._, A<CancellationToken>._))
+            .MustHaveHappened(isUserSelection ? 1 : 0, Times.Exactly);
         await Task.CompletedTask;
     }
 

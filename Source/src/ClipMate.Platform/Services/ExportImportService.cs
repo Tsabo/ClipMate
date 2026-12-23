@@ -215,6 +215,19 @@ public class ExportImportService
                 {
                     // Load blob data from database before extracting content
                     await _clipService.LoadBlobDataAsync(databaseKey, item, cancellationToken);
+                    if (item is { Encrypted: true, TextContent: null, RtfContent: null, HtmlContent: null, ImageData: null, FilePathsJson: null })
+                    {
+                        progressCallback?.Invoke(new ExportProgressMessage
+                        {
+                            IsComplete = false,
+                            Message = $"Not exported, encrypted and locked: {item.DisplayTitle}",
+                            Successful = false,
+                            ProcessedCount = ++processed,
+                            TotalCount = clipList.Count,
+                        });
+
+                        continue;
+                    }
 
                     var fileName = namingStrategy switch
                     {

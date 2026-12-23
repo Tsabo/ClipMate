@@ -208,6 +208,7 @@ public interface IClipService
     /// <summary>
     /// Loads blob data (TextContent, ImageData, etc.) for a clip from the specified database.
     /// This populates the transient content properties that are not stored in the Clips table.
+    /// An Encrypted Clip gets its decrypted content while it is unlocked, and none while it is locked.
     /// Use this before exporting or when full content is needed without setting the clipboard.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>
@@ -295,15 +296,13 @@ public interface IClipService
     Task<IReadOnlyList<Guid>> LockClipsAsync(string databaseKey, IReadOnlyList<Guid>? clipIds = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads encrypted BLOB content into a clip's transient properties (TextContent, ImageData, etc.)
-    /// for pasting encrypted base64 data to clipboard.
-    /// Use this before calling IClipboardService.SetClipboardContentAsync for encrypted clips
-    /// that haven't been temporarily decrypted.
+    /// A copy of the clip with its content as it is stored: an Encrypted Clip's content and title stay encrypted, even
+    /// while it is unlocked. For an XML export, which the same passphrase opens again after an import.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>
-    /// <param name="clip">The clip to load encrypted content into.</param>
+    /// <param name="clip">The clip to copy; it isn't changed.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task LoadEncryptedContentAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default);
+    Task<Clip> GetStoredCopyAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Converts a Files-type clip's HDROP data into plain text listing the file paths, switching
