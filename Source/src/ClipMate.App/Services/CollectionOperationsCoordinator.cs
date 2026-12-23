@@ -260,6 +260,15 @@ public class CollectionOperationsCoordinator :
                 if (RejectIfReadOnlyDatabase(databaseKey))
                     return;
 
+                // The new clip goes into the first clip's collection
+                if (await _collectionService.AnyReadOnlyAsync(databaseKey!, [selectedClips[0].CollectionId]))
+                {
+                    _logger.LogDebug("Append refused: the clips' collection is read-only");
+                    SendStatus(CollectionMessages.ReadOnly, true);
+
+                    return;
+                }
+
                 // Append takes the plain text of any clip that has it; clips without any (an image, say) are left out
                 foreach (var item in selectedClips.Where(p => string.IsNullOrEmpty(p.TextContent)))
                     await _clipService.LoadBlobDataAsync(databaseKey!, item);

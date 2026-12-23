@@ -199,6 +199,18 @@ public class CollectionService : ICollectionService
             throw new InvalidOperationException($"Failed to delete collection {id}.");
     }
 
+    public async Task<bool> AnyReadOnlyAsync(string databaseKey, IEnumerable<Guid?> collectionIds, CancellationToken cancellationToken = default)
+    {
+        var repository = _contextFactory.GetCollectionRepository(databaseKey);
+        foreach (var item in collectionIds.OfType<Guid>().Distinct())
+        {
+            if (await repository.GetByIdAsync(item, cancellationToken) is { ReadOnly: true })
+                return true;
+        }
+
+        return false;
+    }
+
     public async Task<int> GetCollectionItemCountAsync(Guid collectionId, string databaseKey, CancellationToken cancellationToken = default)
     {
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)

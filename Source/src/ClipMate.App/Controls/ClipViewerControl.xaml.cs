@@ -56,6 +56,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _textTransformService = serviceProvider.GetRequiredService<TextTransformService>();
         _databaseContextFactory = serviceProvider.GetRequiredService<IDatabaseContextFactory>();
         _clipService = serviceProvider.GetRequiredService<IClipService>();
+        _collectionService = serviceProvider.GetRequiredService<ICollectionService>();
         _currentClipWriter = serviceProvider.GetRequiredService<ICurrentClipWriter>();
         _blobCacheService = serviceProvider.GetRequiredService<IDecryptedBlobCacheService>();
         _databases = serviceProvider.GetRequiredService<IDatabases>();
@@ -259,7 +260,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             return;
 
         message.Handled = true;
-        _ = HandleCheckSpellingAsync();
+        EditText(HandleCheckSpellingAsync);
     }
 
     public void Receive(PowerPasteFragmentChangedEvent message)
@@ -325,6 +326,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     private readonly TextTransformService _textTransformService;
     private readonly IDatabaseContextFactory _databaseContextFactory;
     private readonly IClipService _clipService;
+    private readonly ICollectionService _collectionService;
     private readonly ICurrentClipWriter _currentClipWriter;
     private readonly IDecryptedBlobCacheService _blobCacheService;
     private readonly IDatabases _databases;
@@ -609,14 +611,15 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             // Load everything in one atomic operation
             await TextEditor.LoadContentAsync(blobData.Data, savedLanguage, editorState?.ViewState);
 
-            // A read-only Database's clips can be viewed and copied, never edited
-            var isReadOnly = IsReadOnlyDatabase();
+            // The clips of a read-only Database or collection can be viewed and copied, never edited
+            var isReadOnly = IsReadOnlyDatabase() || await IsInReadOnlyCollectionAsync(_currentClip?.CollectionId);
+            cancellationToken.ThrowIfCancellationRequested();
             TextEditor.IsReadOnly = isReadOnly;
             TextEditor.Visibility = Visibility.Visible;
             NoTextMessage.Visibility = Visibility.Collapsed;
             TextTab.Visibility = Visibility.Visible;
 
-            // Track the ClipData ID for saving changes (never for a read-only Database's clip)
+            // Track the ClipData ID for saving changes (never for a clip that can't be edited)
             _textFormatClipDataId = isReadOnly ? null : textFormat.Id;
 
             await ShowFragmentAsync();
@@ -1152,6 +1155,31 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         }
     }
 
+    /// <summary>
+    /// Whether a clip can't be edited because Read Only is set for its collection.
+    /// </summary>
+    private async Task<bool> IsInReadOnlyCollectionAsync(Guid? collectionId) =>
+        !string.IsNullOrEmpty(_currentDatabaseKey) && !IsReadOnlyDatabase() &&
+        await _collectionService.AnyReadOnlyAsync(_currentDatabaseKey, [collectionId]);
+
+    /// <summary>
+    /// Runs a toolbar command that changes the text, or says why the clip shown can't be edited.
+    /// </summary>
+    private void EditText(Func<Task> edit) => Dispatcher.Invoke(async () =>
+    {
+        if (!TextEditor.IsReadOnly)
+        {
+            await edit();
+            return;
+        }
+
+        _logger.LogDebug("[ClipViewer] Edit refused: the text shown is read-only");
+        if (IsReadOnlyDatabase())
+            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
+        else if (await IsInReadOnlyCollectionAsync(_currentClip?.CollectionId))
+            _messenger.Send(new StatusUpdateEvent(CollectionMessages.ReadOnly, true));
+    });
+
     public async Task SaveTextEditorAsync()
     {
         if (_textFormatClipDataId == null)
@@ -1187,6 +1215,19 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             var blobRepository = _databaseContextFactory.GetBlobRepository(_currentDatabaseKey);
             var monacoStateRepository = _databaseContextFactory.GetMonacoEditorStateRepository(_currentDatabaseKey);
             var clipRepository = _databaseContextFactory.GetClipRepository(_currentDatabaseKey);
+
+            // Read Only can be set, or the clip moved, after the clip was shown
+            var editedClipId = _currentClipData.FirstOrDefault(p => p.Id == _textFormatClipDataId.Value)?.ClipId;
+            var editedClip = editedClipId == null ? null : await clipRepository.GetByIdAsync(editedClipId.Value);
+            if (await IsInReadOnlyCollectionAsync(editedClip?.CollectionId))
+            {
+                _logger.LogDebug("[ClipViewer] Edit of clip {ClipId} not saved: its collection is read-only", editedClipId);
+                TextEditor.IsReadOnly = true;
+                _textEditorTextDirty = false;
+                _textEditorLanguageDirty = false;
+                _messenger.Send(new StatusUpdateEvent(CollectionMessages.ReadOnly, true));
+                return;
+            }
 
             // Save text content to BlobTxt only if text changed
             if (textChanged && _textBlobs.TryGetValue(_textFormatClipDataId.Value, out var blob))
@@ -1622,17 +1663,17 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         };
 
         // Wire up toolbar command handlers
-        _toolbarViewModel.OnNewClipRequested = () => Dispatcher.Invoke(HandleNewClip);
-        _toolbarViewModel.OnCutRequested = () => Dispatcher.Invoke(async () => await HandleCutAsync());
+        _toolbarViewModel.OnNewClipRequested = () => EditText(() => { HandleNewClip(); return Task.CompletedTask; });
+        _toolbarViewModel.OnCutRequested = () => EditText(HandleCutAsync);
         _toolbarViewModel.OnCopyRequested = () => Dispatcher.Invoke(async () => await HandleCopyAsync());
-        _toolbarViewModel.OnPasteRequested = () => Dispatcher.Invoke(async () => await HandlePasteAsync());
-        _toolbarViewModel.OnRemoveLineBreaksRequested = mode => Dispatcher.Invoke(async () => await HandleRemoveLineBreaksAsync(mode));
-        _toolbarViewModel.OnConvertCaseRequested = caseType => Dispatcher.Invoke(async () => await HandleConvertCaseAsync(caseType));
-        _toolbarViewModel.OnTrimRequested = () => Dispatcher.Invoke(async () => await HandleTrimAsync());
-        _toolbarViewModel.OnCheckSpellingRequested = () => Dispatcher.Invoke(async () => await HandleCheckSpellingAsync());
-        _toolbarViewModel.OnShiftRequested = (right, anyCharacter) => Dispatcher.Invoke(async () => await HandleShiftAsync(right, anyCharacter));
-        _toolbarViewModel.OnOpenTextCleanupDialogRequested = () => Dispatcher.Invoke(HandleOpenTextCleanupDialog);
-        _toolbarViewModel.OnUndoRequested = () => Dispatcher.Invoke(async () => await HandleUndoAsync());
+        _toolbarViewModel.OnPasteRequested = () => EditText(HandlePasteAsync);
+        _toolbarViewModel.OnRemoveLineBreaksRequested = mode => EditText(() => HandleRemoveLineBreaksAsync(mode));
+        _toolbarViewModel.OnConvertCaseRequested = caseType => EditText(() => HandleConvertCaseAsync(caseType));
+        _toolbarViewModel.OnTrimRequested = () => EditText(HandleTrimAsync);
+        _toolbarViewModel.OnCheckSpellingRequested = () => EditText(HandleCheckSpellingAsync);
+        _toolbarViewModel.OnShiftRequested = (right, anyCharacter) => EditText(() => HandleShiftAsync(right, anyCharacter));
+        _toolbarViewModel.OnOpenTextCleanupDialogRequested = () => EditText(() => { HandleOpenTextCleanupDialog(); return Task.CompletedTask; });
+        _toolbarViewModel.OnUndoRequested = () => EditText(HandleUndoAsync);
         _toolbarViewModel.OnFindRequested = () => Dispatcher.Invoke(async () => await HandleFindAsync());
         _toolbarViewModel.OnShowHelpRequested = () => Dispatcher.Invoke(HandleShowHelp);
         _toolbarViewModel.OnLanguageChanged = language => Dispatcher.Invoke(() => TextEditor.Language = language);

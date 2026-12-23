@@ -78,6 +78,16 @@ public interface ICollectionService
     Task SetActiveAsync(Guid id, string databaseKey, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Whether Read Only is set for any of these collections, so their clips can be moved and deleted but not edited. This
+    /// is <see cref="Collection.ReadOnly" />, not <see cref="Collection.IsReadOnly" />, which also covers collections that
+    /// only don't accept new clips.
+    /// </summary>
+    /// <param name="databaseKey">The Database the collections are in.</param>
+    /// <param name="collectionIds">The collections; a clip in none (null) is never read-only.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> AnyReadOnlyAsync(string databaseKey, IEnumerable<Guid?> collectionIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Updates an existing collection.
     /// </summary>
     /// <param name="collection">The collection to update.</param>

@@ -179,6 +179,9 @@ public class ClipOperationsCoordinator :
             return;
         }
 
+        if (await RejectIfInReadOnlyCollectionAsync(_clipListViewModel.GetSelectedClipsInDisplayOrder()))
+            return;
+
         var dialog = _serviceProvider.GetRequiredService<TextCleanupDialog>();
         dialog.Owner = _activeWindowService.DialogOwner;
         if (dialog.ShowDialog() != true)
@@ -210,6 +213,9 @@ public class ClipOperationsCoordinator :
             SendStatus("Error: database not found", true);
             return;
         }
+
+        if (await RejectIfInReadOnlyCollectionAsync(selectedClips))
+            return;
 
         try
         {
@@ -434,6 +440,9 @@ public class ClipOperationsCoordinator :
             SendStatus("Error: database not found", true);
             return;
         }
+
+        if (await RejectIfInReadOnlyCollectionAsync(selectedClips))
+            return;
 
         try
         {
@@ -823,6 +832,9 @@ public class ClipOperationsCoordinator :
             DXMessageBox.Show("Please select one or more clips to encrypt.", "No Selection", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+
+        if (await RejectIfInReadOnlyCollectionAsync(_clipListViewModel.Clips.Where(p => clipIds.Contains(p.Id))))
+            return;
 
         try
         {
@@ -1559,8 +1571,7 @@ public class ClipOperationsCoordinator :
     /// <param name="isError">Whether this is an error message.</param>
     /// <summary>
     /// A read-only Database (every Remote Database, and a local one with Read Only set) can't be changed: refuses any
-    /// request that would add, change, move,
-    /// rename, delete, encrypt or decrypt the clips it shows.
+    /// request that would add, change, move, rename, delete, encrypt or decrypt the clips it shows.
     /// </summary>
     /// <returns><c>true</c> if the request was refused.</returns>
     private bool RejectIfReadOnlyDatabase()
@@ -1569,6 +1580,33 @@ public class ClipOperationsCoordinator :
             return false;
 
         SendStatus(DatabaseMessages.ReadOnly, true);
+        return true;
+    }
+
+    /// <summary>
+    /// The clips of a collection with Read Only set can be moved and deleted, but not edited: refuses a request that would
+    /// edit any of these.
+    /// </summary>
+    /// <returns><c>true</c> if the request was refused.</returns>
+    private async Task<bool> RejectIfInReadOnlyCollectionAsync(IEnumerable<Clip> clips)
+    {
+        if (GetDatabaseKeyForSelectedNode() is not { Length: > 0 } databaseKey)
+            return false;
+
+        try
+        {
+            if (!await _collectionService.AnyReadOnlyAsync(databaseKey, clips.Select(p => p.CollectionId)))
+                return false;
+        }
+        catch (Exception ex)
+        {
+            // The edit itself checks again
+            _logger.LogError(ex, "Failed to check whether the clips' collection is read-only");
+            return false;
+        }
+
+        _logger.LogDebug("Edit refused: a selected clip is in a read-only collection");
+        SendStatus(CollectionMessages.ReadOnly, true);
         return true;
     }
 

@@ -49,6 +49,10 @@ public class ClipAppendService : IClipAppendService
 
         _contextFactory.ThrowIfReadOnly(databaseKey);
 
+        // The new clip goes into the first clip's collection
+        if (clipList[0].CollectionId is { } collectionId)
+            await ThrowIfReadOnlyCollectionAsync(databaseKey, collectionId, cancellationToken);
+
         _logger.LogInformation("Appending {Count} clips together", clipList.Count);
 
         try
@@ -124,6 +128,12 @@ public class ClipAppendService : IClipAppendService
         }
     }
 
+    private async Task ThrowIfReadOnlyCollectionAsync(string databaseKey, Guid collectionId, CancellationToken cancellationToken)
+    {
+        if (await _contextFactory.GetCollectionRepository(databaseKey).GetByIdAsync(collectionId, cancellationToken) is { ReadOnly: true })
+            throw new InvalidOperationException(CollectionMessages.ReadOnly);
+    }
+
     /// <inheritdoc />
     public async Task<Clip> AppendCapturedTextAsync(string databaseKey,
         Guid targetClipId,
@@ -141,6 +151,9 @@ public class ClipAppendService : IClipAppendService
 
         var targetClip = await clipRepository.GetByIdAsync(targetClipId, cancellationToken) ??
                          throw new InvalidOperationException($"Clip {targetClipId} was not found.");
+
+        if (targetClip.CollectionId is { } collectionId)
+            await ThrowIfReadOnlyCollectionAsync(databaseKey, collectionId, cancellationToken);
 
         try
         {

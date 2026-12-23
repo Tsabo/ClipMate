@@ -139,6 +139,7 @@ public class ClipService : IClipService
     public async Task<bool> ConvertFilePointerToTextAsync(string databaseKey, Guid clipId, CancellationToken cancellationToken = default)
     {
         _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [clipId], cancellationToken);
         var repository = GetRepository(databaseKey);
         return await repository.ConvertFilePointerToTextAsync(clipId, cancellationToken);
     }
@@ -147,6 +148,7 @@ public class ClipService : IClipService
     public async Task<Clip?> TransformTextAsync(string databaseKey, Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default)
     {
         _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [clipId], cancellationToken);
         var repository = GetRepository(databaseKey);
         return await repository.TransformTextAsync(clipId, transform, titleTransform, cancellationToken);
     }
@@ -806,6 +808,40 @@ public class ClipService : IClipService
         return databaseKeyOrPath;
     }
 
+    /// <summary>
+    /// Throws if any of these clips is in a collection with Read Only set, whose clips can be moved and deleted but not
+    /// edited, as in ClipMate 7.
+    /// </summary>
+    private async Task ThrowIfInReadOnlyCollectionAsync(string databaseKey, IReadOnlyList<Guid> clipIds, CancellationToken cancellationToken)
+    {
+        var clipRepository = GetRepository(databaseKey);
+        var collectionRepository = _databaseContextFactory.GetCollectionRepository(databaseKey);
+        var editable = new HashSet<Guid>();
+
+        foreach (var item in clipIds)
+        {
+            Clip? clip;
+            try
+            {
+                clip = await clipRepository.GetByIdAsync(item, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The edit fails on this clip in the same way, and must still reach the others
+                _logger.LogWarning(ex, "Clip {ClipId} could not be read to check its collection", item);
+                continue;
+            }
+
+            if (clip?.CollectionId is not { } collectionId || editable.Contains(collectionId))
+                continue;
+
+            if (await collectionRepository.GetByIdAsync(collectionId, cancellationToken) is { ReadOnly: true })
+                throw new InvalidOperationException(CollectionMessages.ReadOnly);
+
+            editable.Add(collectionId);
+        }
+    }
+
     #region Encryption Methods
 
     /// <inheritdoc />
@@ -814,6 +850,9 @@ public class ClipService : IClipService
         _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         ArgumentNullException.ThrowIfNull(clipIds);
         ArgumentNullException.ThrowIfNull(encryptionKey);
+
+        // Checked for all of them first: a failure of a single clip below is logged and skipped
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, clipIds, cancellationToken);
 
         var encryptedCount = 0;
         var clipRepository = GetRepository(databaseKey);
