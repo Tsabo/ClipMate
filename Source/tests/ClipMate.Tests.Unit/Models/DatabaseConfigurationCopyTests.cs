@@ -40,6 +40,22 @@ public class DatabaseConfigurationCopyTests
     }
 
     [Test]
+    public async Task DatabaseProperties_SavedWithoutChanges_KeepEverySetting()
+    {
+        // Arrange
+        var original = CreateWithEverySettingChanged();
+        var viewModel = new DatabaseEditViewModel();
+        viewModel.LoadFrom(original);
+
+        // Act
+        var copy = viewModel.ToConfiguration();
+
+        // Assert
+        await Assert.That(copy).IsNotSameReferenceAs(original);
+        await Assert.That(DifferingSettings(original, copy)).IsEmpty();
+    }
+
+    [Test]
     public async Task MultipleDatabaseBackup_SelectedDatabases_KeepEverySettingButTheBackupFolder()
     {
         // Arrange

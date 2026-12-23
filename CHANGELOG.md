@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Resequence Sort Keys** - **File** > **Resequence Sort Keys** now renumbers clips, as in ClipMate 7. It used to renumber your collections instead. It asks for a start and a step, which can be negative, and numbers the selected clips, or the whole list if you haven't selected several, in the order shown.
 - **Switch to Favorite Collection** - F6 now goes to the next favorite after the current collection, in every database, and starts over after the last one, as in ClipMate 7. It always went to the same one.
 - **Editing Encrypted Clips** - Editing an encrypted clip while it was unlocked stored the new text without encryption, and the clip could then no longer be unlocked. The text now stays encrypted. If ClipMate no longer remembers the clip's passphrase, it doesn't save the edit and says so.
+- **Database Properties** - Saving a database's properties cleared its last backup date, last cleanup date, backup folder and other settings the window doesn't show, even if you changed nothing. They are now kept.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

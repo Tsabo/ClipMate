@@ -84,6 +84,9 @@ public partial class DatabaseEditViewModel : ObservableObject
 
     private DatabaseSharingContext? _sharing;
 
+    // A new Database starts with the defaults
+    private DatabaseConfiguration _originalConfig = new();
+
     /// <summary>
     /// True when another Shared Database already uses this Database's Database ID.
     /// </summary>
@@ -177,6 +180,7 @@ public partial class DatabaseEditViewModel : ObservableObject
 
     public void LoadFrom(DatabaseConfiguration config)
     {
+        _originalConfig = config;
         DatabaseName = config.Name;
         DatabaseFilePath = config.FilePath;
         AutoLoad = config.AutoLoad;
@@ -192,20 +196,19 @@ public partial class DatabaseEditViewModel : ObservableObject
 
     public DatabaseConfiguration ToConfiguration()
     {
-        return new DatabaseConfiguration
-        {
-            Name = DatabaseName,
-            FilePath = DatabaseFilePath,
-            AutoLoad = AutoLoad,
-            MultiUser = MultiUser,
-            UserName = UserName,
-            AllowBackup = AllowBackup,
-            ReadOnly = ReadOnly,
-            PurgeDays = PurgeDays,
-            CleanupMethod = CleanupMethod,
-            UseModificationTimeStamp = true,
-            ShareWithPeers = ShareWithPeers,
-        };
+        // Every setting of the original, with only the ones the dialog shows updated
+        var configuration = _originalConfig.Clone();
+        configuration.Name = DatabaseName;
+        configuration.FilePath = DatabaseFilePath;
+        configuration.AutoLoad = AutoLoad;
+        configuration.MultiUser = MultiUser;
+        configuration.UserName = UserName;
+        configuration.AllowBackup = AllowBackup;
+        configuration.ReadOnly = ReadOnly;
+        configuration.PurgeDays = PurgeDays;
+        configuration.CleanupMethod = CleanupMethod;
+        configuration.ShareWithPeers = ShareWithPeers;
+        return configuration;
     }
 
     /// <summary>
