@@ -19,7 +19,7 @@ Sometimes clips need fixing before they're ready to paste. You could paste into 
 
 You can create clips from scratch:
 
-1. Click the **New Clip** button in the editor toolbar
+1. Click the **New** button in the editor toolbar
 2. Type or paste your content
 3. The clip is saved automatically
 

@@ -1779,7 +1779,6 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         };
 
         // Wire up toolbar command handlers
-        _toolbarViewModel.OnNewClipRequested = () => EditText(() => { HandleNewClip(); return Task.CompletedTask; });
         _toolbarViewModel.OnCutRequested = () => EditText(HandleCutAsync);
         _toolbarViewModel.OnCopyRequested = () => Dispatcher.Invoke(async () => await HandleCopyAsync());
         _toolbarViewModel.OnPasteRequested = () => EditText(HandlePasteAsync);
@@ -1793,19 +1792,6 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _toolbarViewModel.OnFindRequested = () => Dispatcher.Invoke(async () => await HandleFindAsync());
         _toolbarViewModel.OnShowHelpRequested = () => Dispatcher.Invoke(HandleShowHelp);
         _toolbarViewModel.OnLanguageChanged = language => Dispatcher.Invoke(() => TextEditor.Language = language);
-    }
-
-    private void HandleNewClip()
-    {
-        try
-        {
-            TextEditor.Text = string.Empty;
-            _logger.LogDebug("New clip created");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error creating new clip");
-        }
     }
 
     private async Task HandleCutAsync()

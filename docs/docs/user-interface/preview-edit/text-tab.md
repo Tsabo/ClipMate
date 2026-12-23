@@ -23,7 +23,7 @@ The editor toolbar provides quick access to many text manipulation features:
 | **Tack** | Pins the current clip in the editor |
 | **Word Wrap** | Toggles word wrap on/off |
 | **Non-Printing** | Shows spaces, tabs, line endings |
-| **New Clip** | Creates a new empty clip |
+| **New** | Creates a new, empty clip in the current collection, like **File** > **Create New, Empty Clip** |
 | **Cut/Copy/Paste** | Standard clipboard operations |
 | **Shift Left/Right** | Under **Transform**. Shift Right adds a space to the start of each line. Shift Left removes one leading space; hold Ctrl to remove the first character whatever it is, such as the `>` of quoted email. Works on the selection, or on all the text if nothing is selected |
 | **Remove Line Breaks** | Joins lines together |

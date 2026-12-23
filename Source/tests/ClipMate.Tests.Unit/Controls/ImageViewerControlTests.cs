@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using ClipMate.App.Controls;
 using ClipMate.App.ViewModels;
 using ClipMate.Core.Models.Configuration;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Core.Executors;
 
@@ -117,7 +118,7 @@ public class ImageViewerControlTests
     public async Task IsTacked_SharedWithTheTextTab_ShowsInEveryViewer()
     {
         // Arrange: the Bitmap and Picture tabs bind to the Text tab toolbar's Tack, as the clip viewer does
-        var toolbar = new ClipViewerToolbarViewModel(NullLogger<ClipViewerToolbarViewModel>.Instance);
+        var toolbar = new ClipViewerToolbarViewModel(new StrongReferenceMessenger(), NullLogger<ClipViewerToolbarViewModel>.Instance);
         var bitmapViewer = ViewerTackedTo(toolbar);
         var pictureViewer = ViewerTackedTo(toolbar);
 
