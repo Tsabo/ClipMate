@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text;
 using System.Text.Json;
+using ClipMate.Core.Helpers;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Search;
 using ClipMate.Core.Repositories;
@@ -488,6 +489,27 @@ public class ClipRepository : IClipRepository
         await _context.SaveChangesAsync(cancellationToken);
 
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task PlaceClipsInSortOrderAsync(IReadOnlyList<Guid> clipIds, IReadOnlyCollection<Guid> movedClipIds, bool ascending,
+        CancellationToken cancellationToken = default)
+    {
+        var clipsById = await _context.Clips
+            .Where(p => clipIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        // A clip deleted since the list was shown has no place in it any more
+        var clips = clipIds.Where(clipsById.ContainsKey).Select(p => clipsById[p]).ToList();
+        var sortKeys = SortKeyPlacement.Place(
+            clips.ConvertAll(p => p.SortKey),
+            clips.ConvertAll(p => movedClipIds.Contains(p.Id)),
+            ascending);
+
+        for (var i = 0; i < clips.Count; i++)
+            clips[i].SortKey = sortKeys[i];
+
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     /// <inheritdoc />

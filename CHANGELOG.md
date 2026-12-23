@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **QuickPick** - Type `?` and part of a title in the clip list to see only the clips with that text in their title, as in ClipMate 7. They are listed above the others, separated by a blue bar, with the first one selected. The arrow keys move through them, **Enter** pastes and **Esc** goes back to the whole list. Locked encrypted clips are found only by a title you gave them yourself.
 - **Sorting for Each Collection** - Each collection now keeps its own sort column and direction, as in ClipMate 7. Click a column heading to sort, and the collection is sorted that way whenever you open it. Collections imported from ClipMate 7, including those you've already imported, use the sorting they had there. **Next**, **Previous** and PowerPaste follow the order you see.
+- **Arrange Clips by Dragging** - In a collection sorted by **SortKey**, drag one or more clips up or down the list to put them in the order you want, as in ClipMate 7.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed

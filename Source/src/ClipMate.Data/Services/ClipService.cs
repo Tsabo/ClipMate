@@ -188,6 +188,15 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
+    public async Task PlaceClipsInSortOrderAsync(string databaseKey, IReadOnlyList<Guid> clipIds, IReadOnlyCollection<Guid> movedClipIds, bool ascending,
+        CancellationToken cancellationToken = default)
+    {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        var repository = GetRepository(databaseKey);
+        await repository.PlaceClipsInSortOrderAsync(clipIds, movedClipIds, ascending, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<int> ResequenceSortKeysAsync(string databaseKey, IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default)
     {
         _databaseContextFactory.ThrowIfReadOnly(databaseKey);

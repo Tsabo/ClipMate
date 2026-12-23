@@ -61,6 +61,24 @@ public class ClipFilePointerAndSortOrderTests : IntegrationTestBase
         await Assert.That(added.SortKey).IsLessThan(10_000);
     }
 
+    [Test]
+    public async Task PlaceClipsInSortOrderAsync_ClipDroppedBetweenTwoOthers_IsSavedBetweenTheirSortKeys()
+    {
+        // Arrange: 100, 200 and 300
+        var service = CreateClipService();
+        var first = await CreateTextClipAsync(service, "First");
+        var second = await CreateTextClipAsync(service, "Second");
+        var third = await CreateTextClipAsync(service, "Third");
+
+        // Act: the list, sorted descending, has a clip deleted since it was shown
+        await service.PlaceClipsInSortOrderAsync(_testDatabaseKey, [Guid.NewGuid(), second.Id, third.Id, first.Id], [third.Id], false);
+
+        // Assert
+        await Assert.That((await service.GetByIdAsync(_testDatabaseKey, third.Id))!.SortKey).IsEqualTo(150);
+        await Assert.That((await service.GetByIdAsync(_testDatabaseKey, second.Id))!.SortKey).IsEqualTo(200);
+        await Assert.That((await service.GetByIdAsync(_testDatabaseKey, first.Id))!.SortKey).IsEqualTo(100);
+    }
+
     private static Task<Clip> CreateTextClipAsync(IClipService service, string text) => service.CreateAsync(_testDatabaseKey, new Clip
     {
         Type = ClipType.Text,

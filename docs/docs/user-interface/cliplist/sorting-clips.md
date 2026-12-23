@@ -16,12 +16,20 @@ A new collection is sorted by **SortKey**, with the newest clip on top. Sorting 
 One of the columns is the mysterious but important **SortKey** column. This is used to sort clips the way YOU want.
 
 For example, if you have clips that you need at the top of the collection, you can re-order clips by:
-- Dragging and dropping them on one another
+- Dragging them up or down the list
 - Using right-click **"Move to top/bottom of sort order"**
 
 After moving clips, none of the usual sort criteria (alphabetic, date, size) apply. That's where SortKey comes in. As you move clips around, the SortKey value changes to reflect its position relative to the two clips it falls between.
 
-**Example:** If you drop a clip between two clips with SortKey values of 100 and 200, the dropped clip will be assigned 150. When you sort by SortKey, clips appear in your custom order.
+To arrange clips by dragging:
+
+1. Click the **SortKey** heading, if the collection isn't sorted by it already.
+2. Select the clips to move.
+3. Drag them to where you want them. A line shows where they'll go.
+
+You can't arrange the clips of a Remote Database or a read-only database.
+
+**Example:** If you drop a clip between two clips with SortKey values of 100 and 200, the dropped clip will be assigned 150. When you sort by SortKey, clips appear in your custom order. If there's no number left between the two clips, ClipMate also gives a few of the clips around them new SortKeys.
 
 ## SortKey Assignment
 

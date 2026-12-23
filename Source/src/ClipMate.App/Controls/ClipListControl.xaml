@@ -477,7 +477,11 @@
                                        HorizontalScrollbarVisibility="Auto"
                                        ShowColumnHeaders="True"
                                        AllowDragDrop="True"
+                                       AllowSortedDataDragDrop="True"
                                        StartRecordDrag="TableView_StartRecordDrag"
+                                       DragRecordOver="TableView_DragRecordOver"
+                                       DropRecord="TableView_DropRecord"
+                                       CompleteRecordDragDrop="TableView_CompleteRecordDragDrop"
                                        RowDoubleClick="ClipDataGrid_RowDoubleClick" />
                     </dxg:GridControl.View>
                     <dxg:GridControl.Columns>

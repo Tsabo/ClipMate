@@ -139,6 +139,7 @@ public class ReadOnlyDatabaseTests
             ["sort collection"] = () => _collections.SetSortAsync(_archiveKey, _collection.Id, new ClipListSort(ClipListColumn.Title, true)),
             ["move collection up"] = () => _collections.MoveCollectionUpAsync(_collection.Id, _archiveKey),
             ["move collection down"] = () => _collections.MoveCollectionDownAsync(_collection.Id, _archiveKey),
+            ["arrange clips"] = () => _clips.PlaceClipsInSortOrderAsync(_archiveKey, ids, ids, true),
             ["resequence"] = () => _clips.ResequenceSortKeysAsync(_archiveKey, ids, 1000, 10),
             ["create folder"] = () => _folders.CreateAsync("New", _collection.Id),
             ["update folder"] = () => _folders.UpdateAsync(new Folder { Id = Guid.NewGuid(), Name = "New" }),

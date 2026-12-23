@@ -55,7 +55,8 @@ public class ClipOperationsCoordinator :
     IRecipient<EncryptionKeyExpiredEvent>,
     IRecipient<ShowEncryptionCancelledEvent>,
     IRecipient<ConvertFilePointerRequestedEvent>,
-    IRecipient<MoveClipSortOrderRequestedEvent>
+    IRecipient<MoveClipSortOrderRequestedEvent>,
+    IRecipient<MoveClipsInListRequestedEvent>
 {
     // The clip list's icon for a macro clip
     private const string _macroIcon = "⌨";
@@ -145,6 +146,7 @@ public class ClipOperationsCoordinator :
         _messenger.Register<ShowEncryptionCancelledEvent>(this);
         _messenger.Register<ConvertFilePointerRequestedEvent>(this);
         _messenger.Register<MoveClipSortOrderRequestedEvent>(this);
+        _messenger.Register<MoveClipsInListRequestedEvent>(this);
 
         // The clip list shows the clip waiting to be pasted, and views the Fragment waiting in it
         _powerPaste.PositionChanged += OnPowerPastePositionChanged;
@@ -1236,6 +1238,62 @@ public class ClipOperationsCoordinator :
         {
             _logger.LogError(ex, "Failed to move clip sort order");
             SendStatus("Error moving clip", true);
+        }
+    }
+
+    /// <summary>
+    /// Handles MoveClipsInListRequestedEvent by putting the clips next to the one they were dropped on. As with moving a
+    /// clip to the top or bottom, a collection's Read Only doesn't stop it, since no clip is edited.
+    /// </summary>
+    public async void Receive(MoveClipsInListRequestedEvent message)
+    {
+        if (RejectIfReadOnlyDatabase())
+            return;
+
+        if (_clipListViewModel.Sort is not { Column: ClipListColumn.SortKey } sort)
+        {
+            SendStatus("To arrange clips by dragging, first click the SortKey column heading to sort by it", true);
+            return;
+        }
+
+        if (_clipListViewModel.IsLoading)
+        {
+            SendStatus("The clips are still loading. Try again when they are all shown.");
+            return;
+        }
+
+        if (_clipListViewModel.CurrentDatabaseKey is not { } databaseKey)
+            return;
+
+        try
+        {
+            var query = new DisplayedClipsQuery();
+            _messenger.Send(query);
+            var before = (query.Clips ?? sort.Order(_clipListViewModel.Clips)).Select(p => p.Id).ToList();
+            var moved = before.Where(message.ClipIds.Contains).ToList();
+            var after = before.Except(moved).ToList();
+            var target = after.IndexOf(message.TargetClipId);
+
+            // Dropped on one of the clips being moved
+            if (target < 0 || moved.Count == 0)
+                return;
+
+            after.InsertRange(message.Below
+                ? target + 1
+                : target, moved);
+
+            if (after.SequenceEqual(before))
+                return;
+
+            await _clipService.PlaceClipsInSortOrderAsync(databaseKey, after, moved.ToHashSet(), sort.Ascending);
+            _logger.LogInformation("Moved {Count} clip(s) within the list", moved.Count);
+            SendStatus($"Moved {moved.Count} clip(s) within the collection");
+            _messenger.Send(new ReloadClipsRequestedEvent());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to move clips within the list");
+            SendStatus("Error moving clips", true);
         }
     }
 

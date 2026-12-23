@@ -443,6 +443,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         _coordinator.Receive(new DecryptClipsRequestedEvent(ids));
         _coordinator.Receive(new ConvertFilePointerRequestedEvent());
         _coordinator.Receive(new MoveClipSortOrderRequestedEvent(true));
+        _coordinator.Receive(new MoveClipsInListRequestedEvent(ids, Guid.NewGuid(), true));
         _coordinator.Receive(new CreateNewClipRequestedEvent(Guid.NewGuid()));
         _coordinator.Receive(new ToggleMacroRequestedEvent());
         await Task.Delay(100);
@@ -450,6 +451,54 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         // Assert
         await Assert.That(clip.Macro).IsFalse();
         A.CallTo(_mockClipService).Where(p => p.Method.Name != nameof(IClipService.GetByIdAsync)).MustNotHaveHappened();
+    }
+
+    [Test]
+    [Arguments("b", false, "d,b,c,a")]
+    [Arguments("a,d", true, "c,d,a,b")]
+    public async Task MoveClipsInList_DroppedOnClipC_PlacesThemNextToItInTheirOrder(string dragged, bool below, string expected)
+    {
+        // Arrange: shown as d, c, b, a
+        var clips = AddClipsToArrange(new ClipListSort(ClipListColumn.SortKey, false));
+        var placed = new List<Guid>();
+        A.CallTo(() => _mockClipService.PlaceClipsInSortOrderAsync("local", A<IReadOnlyList<Guid>>._, A<IReadOnlyCollection<Guid>>._, false, A<CancellationToken>._))
+            .Invokes(p => placed.AddRange(p.GetArgument<IReadOnlyList<Guid>>(1)!));
+
+        // Act
+        _coordinator.Receive(new MoveClipsInListRequestedEvent(dragged.Split(',').Select(p => clips[p].Id).ToList(), clips["c"].Id, below));
+
+        // Assert
+        var titles = placed.Select(p => clips.Values.Single(q => q.Id == p).Title);
+        await Assert.That(string.Join(",", titles)).IsEqualTo(expected);
+        A.CallTo(_mockMessenger).Where(p => p.Arguments.OfType<ReloadClipsRequestedEvent>().Any()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public async Task MoveClipsInList_ListSortedByAnotherColumnOrNothingToMove_ChangesNothing()
+    {
+        // Arrange
+        var clips = AddClipsToArrange(new ClipListSort(ClipListColumn.SortKey, false));
+
+        // Act: c is already below d, and b can't go next to itself
+        _coordinator.Receive(new MoveClipsInListRequestedEvent([clips["c"].Id], clips["d"].Id, true));
+        _coordinator.Receive(new MoveClipsInListRequestedEvent([clips["b"].Id], clips["b"].Id, true));
+        _mockClipListViewModel.Sort = new ClipListSort(ClipListColumn.Title, true);
+        _coordinator.Receive(new MoveClipsInListRequestedEvent([clips["b"].Id], clips["d"].Id, false));
+
+        // Assert
+        await Assert.That(Fake.GetCalls(_mockClipService).Count(p => p.Method.Name == nameof(IClipService.PlaceClipsInSortOrderAsync))).IsEqualTo(0);
+    }
+
+    private Dictionary<string, Clip> AddClipsToArrange(ClipListSort sort)
+    {
+        _mockClipListViewModel.CurrentDatabaseKey = "local";
+        _mockClipListViewModel.Sort = sort;
+        var sortKey = 0;
+        var clips = new[] { "a", "b", "c", "d" }.ToDictionary(p => p, p => new Clip { Id = Guid.NewGuid(), Title = p, SortKey = sortKey += 100 });
+        foreach (var item in clips.Values)
+            _mockClipListViewModel.Clips.Add(item);
+
+        return clips;
     }
 
     #endregion
