@@ -10,6 +10,16 @@ namespace ClipMate.Data.Repositories;
 internal static class ClipContentStorage
 {
     /// <summary>
+    /// Whether a clip was made to be typed in: it has no content yet, so the editor needs its empty text to edit.
+    /// </summary>
+    private static bool IsEmptyTextClip(Clip clip) =>
+        clip is { Type: ClipType.Text, TextContent: "", RawFormats.Count: 0 } &&
+        string.IsNullOrEmpty(clip.RtfContent) &&
+        string.IsNullOrEmpty(clip.HtmlContent) &&
+        string.IsNullOrEmpty(clip.FilePathsJson) &&
+        clip.ImageData is not { Length: > 0 };
+
+    /// <summary>
     /// Stores clip content in the appropriate BLOB tables based on available formats.
     /// Creates ClipData entries for each format and stores actual content separately.
     /// Transient properties (TextContent, ImageData, etc.) are NOT persisted to Clips table.
@@ -19,7 +29,7 @@ internal static class ClipContentStorage
         var clipDataEntries = new List<ClipData>();
 
         // Handle text formats (CF_TEXT = 1, CF_UNICODETEXT = 13)
-        if (!string.IsNullOrEmpty(clip.TextContent))
+        if (!string.IsNullOrEmpty(clip.TextContent) || IsEmptyTextClip(clip))
         {
             var clipData = new ClipData
             {
@@ -27,7 +37,7 @@ internal static class ClipContentStorage
                 ClipId = clip.Id,
                 FormatName = Formats.UnicodeText.Name,
                 Format = Formats.UnicodeText.Code,
-                Size = clip.TextContent.Length * 2, // Unicode bytes
+                Size = clip.TextContent!.Length * 2, // Unicode bytes
                 StorageType = 1, // TEXT
             };
 

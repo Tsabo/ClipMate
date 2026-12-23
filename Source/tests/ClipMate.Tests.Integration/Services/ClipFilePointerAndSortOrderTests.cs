@@ -198,6 +198,19 @@ public class ClipFilePointerAndSortOrderTests : IntegrationTestBase
         await Assert.That((await DbContext.Clips.FindAsync(first.Id))!.SortKey).IsEqualTo(sortKey);
     }
 
+    [Test]
+    public async Task CreateAsync_EmptyTextClip_HasATextFormatToTypeInto()
+    {
+        // Act - as Create New, Empty Clip does
+        var clip = await CreateTextClipAsync(string.Empty);
+
+        // Assert
+        var formats = DbContext.ClipData.Where(p => p.ClipId == clip.Id).ToList();
+        await Assert.That(formats).Count().IsEqualTo(1);
+        await Assert.That(formats[0].StorageType).IsEqualTo(StorageType.Text);
+        await Assert.That(DbContext.BlobTxt.Single(p => p.ClipDataId == formats[0].Id).Data).IsEmpty();
+    }
+
     private Task<Clip> CreateTextClipAsync(string text) =>
         CreateClipService().CreateAsync(_testDatabaseKey, new Clip { Type = ClipType.Text, TextContent = text, ContentHash = text, CapturedAt = DateTime.UtcNow });
 
