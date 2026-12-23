@@ -335,8 +335,8 @@ public class ClipboardService : IClipboardService, IDisposable
         // A copy offers its image as a GDI bitmap, which the clipboard keeps as a handle rather than memory; offer the
         // DIB (Windows derives the bitmap from it) so a delayed-rendered copy has the image too
         if (formats.All(p => p.FormatId != (uint)Formats.Dib.Code) &&
-            !(filtered && !string.IsNullOrEmpty(GetPlainText(clip))) &&
-            GetPlainImageData(clip) is { } imageData)
+            !(filtered && !string.IsNullOrEmpty(clip.TextContent)) &&
+            GetImageData(clip) is { } imageData)
         {
             try
             {
@@ -578,21 +578,7 @@ public class ClipboardService : IClipboardService, IDisposable
         }
     }
 
-    /// <summary>
-    /// The clip's image as plain bytes ready for the clipboard: from the decrypted cache for an unlocked encrypted clip,
-    /// null for a locked one (its stored image is ciphertext) or a clip without an image.
-    /// </summary>
-    private byte[]? GetPlainImageData(Clip clip)
-    {
-        if (!clip.Encrypted)
-            return clip.ImageData is { Length: > 0 } ? clip.ImageData : null;
-
-        if (!clip.IsDecrypted)
-            return null;
-
-        var cachedBlobs = _blobCacheService.GetDecryptedBlobs(clip.Id);
-        return cachedBlobs?.PngBlobs.Select(p => p.Data).FirstOrDefault() ?? cachedBlobs?.JpgBlobs.Select(p => p.Data).FirstOrDefault();
-    }
+    private static byte[]? GetImageData(Clip clip) => clip.ImageData is { Length: > 0 } ? clip.ImageData : null;
 
     /// <summary>
     /// Adds a clip's file list to a data object as Explorer offers it: CF_HDROP (with FileName/FileNameW,
@@ -627,6 +613,14 @@ public class ClipboardService : IClipboardService, IDisposable
     /// </summary>
     private WpfDataObject? CreateDataObject(Clip clip, bool filtered)
     {
+        // An unlocked clip was given its decrypted content when it was loaded; it may have been locked since
+        if (clip.Encrypted && _blobCacheService.GetDecryptedBlobs(clip.Id) == null)
+        {
+            _logger.LogWarning("Clip {ClipId} is encrypted and locked: nothing to put on the clipboard", clip.Id);
+
+            return null;
+        }
+
         if (filtered)
             return CreateFilteredDataObject(clip);
 
@@ -645,9 +639,7 @@ public class ClipboardService : IClipboardService, IDisposable
             return null;
         }
 
-        // An encrypted clip's raw formats are not decrypted for the clipboard
-        if (!clip.Encrypted)
-            AddRawFormats(dataObject, clip.RawFormats);
+        AddRawFormats(dataObject, clip.RawFormats);
 
         return dataObject;
     }
@@ -687,9 +679,9 @@ public class ClipboardService : IClipboardService, IDisposable
     private WpfDataObject? CreateFilteredDataObject(Clip clip)
     {
         var dataObject = new WpfDataObject();
-        if (GetPlainText(clip) is { Length: > 0 } text)
+        if (clip.TextContent is { Length: > 0 } text)
             dataObject.SetText(text);
-        else if (GetPlainImageData(clip) is { } imageData)
+        else if (GetImageData(clip) is { } imageData)
             AddImageFormats(dataObject, imageData);
         else
             return null;
@@ -697,36 +689,11 @@ public class ClipboardService : IClipboardService, IDisposable
         return dataObject;
     }
 
-    /// <summary>
-    /// The clip's plain text, decrypted from the cache for an encrypted clip that has been decrypted.
-    /// </summary>
-    private string? GetPlainText(Clip clip)
-    {
-        if (!clip.Encrypted)
-            return clip.TextContent;
-
-        if (clip.IsDecrypted)
-        {
-            if (_blobCacheService.GetDecryptedBlobs(clip.Id) is { TextBlobs.Count: > 0 } cachedBlobs)
-                return cachedBlobs.TextBlobs[0].Data;
-
-            _logger.LogWarning("Clip {ClipId} is marked as decrypted but cache is empty", clip.Id);
-
-            return clip.TextContent;
-        }
-
-        // Encrypted base64 from transient properties, loaded by the caller via IClipService.LoadEncryptedContentAsync
-        if (clip.TextContent == null)
-            _logger.LogWarning("Clip {ClipId} is encrypted but TextContent not loaded. Call IClipService.LoadEncryptedContentAsync first.", clip.Id);
-
-        return clip.TextContent;
-    }
-
     private WpfDataObject CreateTextDataObject(Clip clip)
     {
         try
         {
-            var textContent = GetPlainText(clip);
+            var textContent = clip.TextContent;
             var rtfContent = clip.RtfContent;
             var htmlContent = clip.HtmlContent;
 
@@ -746,7 +713,7 @@ public class ClipboardService : IClipboardService, IDisposable
 
             // Text clips that also carry an image or a file list restore those Formats too, so the Paste Target picks:
             // an image-capable app takes the image, Explorer takes the files, a text-only field takes the text.
-            if (GetPlainImageData(clip) is { } imageData)
+            if (GetImageData(clip) is { } imageData)
             {
                 try
                 {
@@ -776,40 +743,6 @@ public class ClipboardService : IClipboardService, IDisposable
         try
         {
             var imageData = clip.ImageData;
-
-            // Handle encrypted clips - load decrypted content from cache OR encrypted bytes from transient properties
-            if (clip.Encrypted)
-            {
-                if (clip.IsDecrypted)
-                {
-                    // Load decrypted content from cache
-                    var cachedBlobs = _blobCacheService.GetDecryptedBlobs(clip.Id);
-                    if (cachedBlobs != null)
-                    {
-                        // Try PNG first, then JPG
-                        if (cachedBlobs.PngBlobs.Count > 0)
-                        {
-                            imageData = cachedBlobs.PngBlobs[0].Data;
-                            _logger.LogDebug("Loaded decrypted PNG content from cache for clip {ClipId}", clip.Id);
-                        }
-                        else if (cachedBlobs.JpgBlobs.Count > 0)
-                        {
-                            imageData = cachedBlobs.JpgBlobs[0].Data;
-                            _logger.LogDebug("Loaded decrypted JPG content from cache for clip {ClipId}", clip.Id);
-                        }
-                        else
-                            _logger.LogWarning("Clip {ClipId} is marked as decrypted but no image BLOBs in cache", clip.Id);
-                    }
-                    else
-                        _logger.LogWarning("Clip {ClipId} is marked as decrypted but cache is empty", clip.Id);
-                }
-                else
-                {
-                    // Use encrypted binary data from transient properties (loaded by caller via IClipService.LoadEncryptedContentAsync)
-                    if (imageData == null)
-                        _logger.LogWarning("Clip {ClipId} is encrypted but ImageData not loaded. Call IClipService.LoadEncryptedContentAsync first.", clip.Id);
-                }
-            }
 
             if (imageData == null || imageData.Length == 0)
                 throw new InvalidOperationException("Image data is empty");

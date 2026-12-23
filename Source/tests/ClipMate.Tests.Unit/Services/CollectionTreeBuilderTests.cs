@@ -171,6 +171,25 @@ public class CollectionTreeBuilderTests
     }
 
     [Test]
+    public async Task BuildChildrenAsync_CollectionInAFolder_IsShownInTheFolder()
+    {
+        // Arrange
+        var projects = Entry("Projects", CollectionEntryKind.Collection, 1); // A top-level folder is shown as a collection
+        var nested = Entry("Nested", CollectionEntryKind.Folder, 1, projects.Id);
+        var alpha = Entry("Alpha", CollectionEntryKind.Collection, 2, projects.Id);
+        var beta = Entry("Beta", CollectionEntryKind.Collection, 1, nested.Id);
+        var (database, node) = Remote([beta, alpha, nested, projects]);
+
+        // Act
+        var children = await _builder.BuildChildrenAsync(database, node);
+
+        // Assert
+        await Assert.That(string.Join(", ", children.Single().Children.Select(p => p.Name))).IsEqualTo("Nested, Alpha");
+        await Assert.That(children.Single().Children[0].Children.Single().Name).IsEqualTo("Beta");
+        await Assert.That(children.Single().Children[1]).IsTypeOf<RemoteCollectionTreeNode>();
+    }
+
+    [Test]
     public async Task BuildChildrenAsync_FoldersInACycle_AreEachShownOnce()
     {
         // Arrange

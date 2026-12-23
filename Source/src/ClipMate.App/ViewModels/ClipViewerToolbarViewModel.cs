@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using ClipMate.Core.Events;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace ClipMate.App.ViewModels;
@@ -12,6 +14,7 @@ namespace ClipMate.App.ViewModels;
 public partial class ClipViewerToolbarViewModel : ObservableObject
 {
     private readonly ILogger<ClipViewerToolbarViewModel> _logger;
+    private readonly IMessenger _messenger;
 
     [ObservableProperty]
     private bool _isTacked;
@@ -25,8 +28,9 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     [ObservableProperty]
     private bool _showNonPrintingCharacters;
 
-    public ClipViewerToolbarViewModel(ILogger<ClipViewerToolbarViewModel> logger)
+    public ClipViewerToolbarViewModel(IMessenger messenger, ILogger<ClipViewerToolbarViewModel> logger)
     {
+        _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // Available languages will be populated from Monaco Editor after initialization
@@ -57,8 +61,6 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     }
 
     #region Action Handlers (set by ClipViewerControl)
-
-    public Action? OnNewClipRequested { get; set; }
 
     public Action? OnCutRequested { get; set; }
 
@@ -120,7 +122,7 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     private void NewClip()
     {
         _logger.LogDebug("New clip requested");
-        OnNewClipRequested?.Invoke();
+        _messenger.Send(new CreateNewClipRequestedEvent(Guid.Empty));
     }
 
     [RelayCommand]

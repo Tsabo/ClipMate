@@ -379,7 +379,18 @@ public class ClipRepository : IClipRepository
     }
 
     /// <inheritdoc />
-    public async Task<Clip?> TransformTextAsync(Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default)
+    public Task<Clip?> TransformTextAsync(Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default) =>
+        ChangeTextAsync(clipId, transform, titleTransform, false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Clip?> RestoreTextAsync(ClipTextChange change, CancellationToken cancellationToken = default) =>
+        ChangeTextAsync(change.ClipId, _ => change.PreviousText, p => p == change.ChangedTitle ? change.PreviousTitle ?? p : p, true, cancellationToken);
+
+    private async Task<Clip?> ChangeTextAsync(Guid clipId,
+        Func<string, string> transform,
+        Func<string, string>? titleTransform,
+        bool keepOtherFormats,
+        CancellationToken cancellationToken)
     {
         var clip = await _context.Clips.FirstOrDefaultAsync(p => p.Id == clipId && !p.Del, cancellationToken);
         if (clip == null || clip.Encrypted)
@@ -401,20 +412,26 @@ public class ClipRepository : IClipRepository
         if (blobs.Count == 0)
             return null;
 
+        var previousTextSize = textEntries.Sum(p => p.Size);
         foreach (var blob in blobs)
         {
             blob.Data = transform(blob.Data);
             textEntries.First(p => p.Id == blob.ClipDataId).Size = blob.Data.Length * 2;
         }
 
-        // Each removal cascades to its blob row
-        _context.ClipData.RemoveRange(clipDataEntries.Except(textEntries));
-
         var hash = ContentHasher.HashText(blobs[0].Data);
         clip.ContentHash = hash;
         clip.Checksum = ContentHasher.Checksum(hash);
-        clip.Size = textEntries.Sum(p => p.Size);
-        clip.Type = ClipType.Text;
+        if (keepOtherFormats)
+            clip.Size += textEntries.Sum(p => p.Size) - previousTextSize;
+        else
+        {
+            // Each removal cascades to its blob row
+            _context.ClipData.RemoveRange(clipDataEntries.Except(textEntries));
+            clip.Size = textEntries.Sum(p => p.Size);
+            clip.Type = ClipType.Text;
+        }
+
         clip.LastModified = DateTimeOffset.Now;
         if (clip.Title != null && titleTransform != null)
             clip.Title = titleTransform(clip.Title);
@@ -450,6 +467,24 @@ public class ClipRepository : IClipRepository
         await _context.SaveChangesAsync(cancellationToken);
 
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<int> ResequenceSortKeysAsync(IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default)
+    {
+        var sortKeys = new Dictionary<Guid, int>(clipIds.Count);
+        for (var i = 0; i < clipIds.Count; i++)
+            sortKeys[clipIds[i]] = checked((int)(start + (long)step * i));
+
+        var clips = await _context.Clips
+            .Where(p => clipIds.Contains(p.Id))
+            .ToListAsync(cancellationToken);
+
+        foreach (var clip in clips)
+            clip.SortKey = sortKeys[clip.Id];
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return clips.Count;
     }
 
     public async Task<IReadOnlyList<ClipData>> GetClipFormatsAsync(Guid clipId, CancellationToken cancellationToken = default)

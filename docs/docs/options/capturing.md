@@ -23,6 +23,12 @@ To turn capture on/off temporarily without changing this setting, use **Tools** 
 
 When enabled, if the clipboard already contains data when ClipMate starts, it will be captured rather than lost.
 
+## New Collections
+
+With **New collections accept clips from clipboard by default** on, a collection you create receives the clips you copy while it is selected. Turn it off to create collections that only hold what you move or copy into them. Existing collections aren't changed.
+
+A new collection doesn't accept duplicates. To change either setting for one collection, open its properties.
+
 ## HDROP Expansion
 
 When you copy files from Windows Explorer, a format called HDROP enables cut/copy/paste operations. However, HDROP contains no human-readable file listing.

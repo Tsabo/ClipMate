@@ -57,6 +57,26 @@ public class DatabaseOptionsViewModelTests : TestFixtureBase
     }
 
     [Test]
+    public async Task CanDelete_LastWritableDatabase_IsRefused()
+    {
+        // Arrange
+        A.CallTo(() => _configServiceMock.Configuration).Returns(new ClipMateConfiguration
+        {
+            Databases =
+            {
+                ["db_0"] = new DatabaseConfiguration { Name = "Main" },
+                ["db_1"] = new DatabaseConfiguration { Name = "Archive", ReadOnly = true },
+            },
+        });
+
+        await _viewModel.LoadAsync();
+
+        // Act & Assert
+        await Assert.That(_viewModel.CanDelete(_viewModel.Databases[0])).IsFalse();
+        await Assert.That(_viewModel.CanDelete(_viewModel.Databases[1])).IsTrue();
+    }
+
+    [Test]
     public async Task SetOfflineDaily_LoadedAndSaved()
     {
         // Arrange

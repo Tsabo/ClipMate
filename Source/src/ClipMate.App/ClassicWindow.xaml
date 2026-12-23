@@ -457,6 +457,20 @@
                                     Glyph="{helpers:CustomFontIconSource Glyph={x:Static local:Icons.CopyToCollection}, Size=24}"
                                     GetItemData="CopyToCollectionDropdown_GetItemData" />
 
+                    <!-- Select Collection: opens the menu or goes to the next collection, as set in the General options -->
+                    <dxb:BarSplitButtonItem Content="Select Collection"
+                                            Command="{Binding MainMenu.SelectCollectionCommand}"
+                                            ActAsDropDown="{Binding MainMenu.SelectCollectionShowsMenu, Mode=OneWay}"
+                                            ToolTip="Select a collection to show"
+                                            Glyph="{helpers:EmojiIconSource Emoji='📁'}">
+                        <dxb:BarSplitButtonItem.PopupControl>
+                            <dxb:PopupMenu Opening="SelectCollectionMenu_Opening">
+                                <!-- Replaced with the collections as the menu opens -->
+                                <dxb:BarButtonItem Content="(No collections)" IsEnabled="False" />
+                            </dxb:PopupMenu>
+                        </dxb:BarSplitButtonItem.PopupControl>
+                    </dxb:BarSplitButtonItem>
+
                     <!-- Search Button -->
                     <dxb:BarButtonItem Content="Search"
                                        Command="{Binding MainMenu.SearchCommand}"

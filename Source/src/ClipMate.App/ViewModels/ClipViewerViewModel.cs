@@ -1,9 +1,12 @@
+using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Networking;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data.Services;
+using ClipMate.Platform.Helpers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 
 namespace ClipMate.App.ViewModels;
@@ -11,23 +14,33 @@ namespace ClipMate.App.ViewModels;
 /// <summary>
 /// ViewModel for ClipViewerWindow - manages clip viewing state and operations.
 /// </summary>
-public partial class ClipViewerViewModel : ObservableObject
+public partial class ClipViewerViewModel : ObservableObject,
+    IRecipient<ClipCacheExpiredMessage>,
+    IRecipient<ClipUpdatedMessage>
 {
     #region Constructor
 
     public ClipViewerViewModel(IDatabaseManager databaseManager,
         IDatabases databases,
+        IClipService clipService,
+        IMessenger messenger,
         ILogger<ClipViewerViewModel> logger)
     {
         _databaseManager = databaseManager ?? throw new ArgumentNullException(nameof(databaseManager));
         _databases = databases ?? throw new ArgumentNullException(nameof(databases));
+        _clipService = clipService ?? throw new ArgumentNullException(nameof(clipService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+
+        ArgumentNullException.ThrowIfNull(messenger);
+        messenger.Register<ClipCacheExpiredMessage>(this);
+        messenger.Register<ClipUpdatedMessage>(this);
     }
 
     #endregion
 
     #region Fields
 
+    private readonly IClipService _clipService;
     private readonly IDatabaseManager _databaseManager;
     private readonly IDatabases _databases;
     private readonly ILogger<ClipViewerViewModel> _logger;
@@ -60,6 +73,47 @@ public partial class ClipViewerViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     private string _windowTitle = "Clip Viewer";
+
+    #endregion
+
+    #region Messages
+
+    /// <summary>
+    /// The clip shown may have been locked: the window title must not keep its decrypted title.
+    /// </summary>
+    public void Receive(ClipCacheExpiredMessage message) => RefreshWindowTitle(message.ClipId, null);
+
+    /// <summary>
+    /// The clip shown may have been unlocked or renamed.
+    /// </summary>
+    public void Receive(ClipUpdatedMessage message) => RefreshWindowTitle(message.ClipId, message.Title);
+
+    private void RefreshWindowTitle(Guid clipId, string? title) => UiThread.Run(() =>
+    {
+        if (CurrentClip is not { } clip || clip.Id != clipId)
+            return;
+
+        if (title != null && !clip.Encrypted)
+            clip.Title = title;
+
+        UpdateWindowTitle();
+    });
+
+    private void UpdateWindowTitle()
+    {
+        if (CurrentClip == null)
+        {
+            WindowTitle = "Clip Viewer - Not Found";
+            return;
+        }
+
+        _clipService.ShowLockState([CurrentClip]);
+        var title = CurrentClip.Encrypted ? CurrentClip.DisplayTitle : CurrentClip.Title;
+        var timestamp = CurrentClip.CapturedAtDisplay.ToString("g"); // General short date/time
+        WindowTitle = string.IsNullOrWhiteSpace(title)
+            ? "Clip Viewer - " + timestamp
+            : "Clip Viewer - " + title + " (" + timestamp + ")";
+    }
 
     #endregion
 
@@ -103,17 +157,7 @@ public partial class ClipViewerViewModel : ObservableObject
 
             CurrentClip = clip;
 
-            if (CurrentClip != null)
-            {
-                // Update window title with clip info
-                var timestamp = CurrentClip.CapturedAt.ToString("g"); // General short date/time
-                var hasTitle = !string.IsNullOrWhiteSpace(CurrentClip.Title);
-                WindowTitle = hasTitle
-                    ? "Clip Viewer - " + CurrentClip.Title + " (" + timestamp + ")"
-                    : "Clip Viewer - " + timestamp;
-            }
-            else
-                WindowTitle = "Clip Viewer - Not Found";
+            UpdateWindowTitle();
         }
         catch (Exception ex)
         {

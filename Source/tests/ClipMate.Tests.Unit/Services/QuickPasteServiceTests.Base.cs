@@ -91,7 +91,6 @@ public partial class QuickPasteServiceTests : TestFixtureBase
             _mockWin32,
             CreateMockPasteTarget(),
             _mockCurrentClipWriter,
-            A.Fake<IDatabases>(),
             _mockConfigurationService,
             _mockMessenger,
             _mockMacroExecutionService,

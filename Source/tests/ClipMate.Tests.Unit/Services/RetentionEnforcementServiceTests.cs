@@ -193,7 +193,7 @@ public class RetentionEnforcementServiceTests
 
             // Assert
             // Verify old clips were deleted (moved to Trash)
-            A.CallTo(() => _mockClipRepository.DeleteClipsAsync(A<IEnumerable<Guid>>.That.Matches(ids => ids.Count() == 5))).MustHaveHappenedOnceExactly();
+            A.CallTo(() => _mockClipRepository.SoftDeleteClipsAsync(A<IEnumerable<Guid>>.That.Matches(ids => ids.Count() == 5))).MustHaveHappenedOnceExactly();
         }
     }
 

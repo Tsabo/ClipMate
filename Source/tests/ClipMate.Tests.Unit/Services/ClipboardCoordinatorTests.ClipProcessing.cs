@@ -88,14 +88,14 @@ public partial class ClipboardCoordinatorTests
         // Arrange
         var growingId = Guid.NewGuid();
         var harness = new Harness(new AppendVerdict(_db, growingId, "more"));
-        A.CallTo(() => harness.Append.AppendCapturedTextAsync(growingId, "more", A<string>._, A<bool>._, A<CancellationToken>._))
+        A.CallTo(() => harness.Append.AppendCapturedTextAsync(A<string>._, growingId, "more", A<string>._, A<bool>._, A<CancellationToken>._))
             .Returns(new Clip { Id = growingId, TextContent = "first\nmore" });
 
         // Act
         await harness.CaptureAsync(new Clip { Id = Guid.NewGuid(), TextContent = "more" });
 
         // Assert
-        A.CallTo(() => harness.Append.AppendCapturedTextAsync(growingId, "more", A<string>._, A<bool>._, A<CancellationToken>._))
+        A.CallTo(() => harness.Append.AppendCapturedTextAsync(A<string>._, growingId, "more", A<string>._, A<bool>._, A<CancellationToken>._))
             .MustHaveHappenedOnceExactly();
         A.CallTo(() => harness.Store.AddAsync(A<string>._, A<Clip>._, A<Guid?>._, A<Guid?>._, A<bool>._, A<CancellationToken>._)).MustNotHaveHappened();
     }

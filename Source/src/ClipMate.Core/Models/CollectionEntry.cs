@@ -51,16 +51,32 @@ public sealed record CollectionEntry(Guid Id, Guid? ParentId, string Title, Coll
     }
 
     /// <summary>
-    /// The entries a tree shows directly under their Database, outside the Virtual container: every collection, plus any
-    /// folder whose parent is missing (shown as a collection rather than lost). These are the entries that are reordered
-    /// against each other.
+    /// The collections and folders by the entry a tree shows them in, with those directly under their Database under
+    /// <c>null</c>. An entry whose parent is missing, virtual or inside the entry itself is shown under the Database rather
+    /// than lost. Entries with the same parent are reordered against each other. Virtual collections are left out: a tree
+    /// shows them in its Virtual container.
     /// </summary>
-    public static IEnumerable<CollectionEntry> TopLevel(IReadOnlyCollection<CollectionEntry> entries)
+    public static ILookup<Guid?, CollectionEntry> ByParent(IReadOnlyCollection<CollectionEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
 
-        var ids = entries.Select(p => p.Id).ToHashSet();
-        return entries.Where(p => p.Kind == CollectionEntryKind.Collection
-                                  || p.Kind == CollectionEntryKind.Folder && !ids.Contains(p.ParentId!.Value));
+        var nestable = entries.Where(p => p.Kind is CollectionEntryKind.Collection or CollectionEntryKind.Folder).DistinctBy(p => p.Id).ToList();
+        var byId = nestable.ToDictionary(p => p.Id);
+        return nestable.ToLookup(p => ReachesTopLevel(p) ? p.ParentId : null);
+
+        bool ReachesTopLevel(CollectionEntry entry)
+        {
+            var seen = new HashSet<Guid> { entry.Id };
+            for (var parentId = entry.ParentId; parentId is { } id; parentId = byId[id].ParentId)
+            {
+                if (!byId.ContainsKey(id))
+                    return id != entry.ParentId; // A missing ancestor further up puts that ancestor's child at the top, not this one
+
+                if (!seen.Add(id))
+                    return false;
+            }
+
+            return true;
+        }
     }
 }

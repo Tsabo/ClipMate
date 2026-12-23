@@ -401,8 +401,8 @@ public class ClipboardCoordinator : IHostedService,
     private async Task AppendAsync(IClipAppendService clipAppendService, AppendVerdict append, CancellationToken cancellationToken)
     {
         var preferences = _configurationService.Configuration.Preferences;
-        var updatedClip = await clipAppendService.AppendCapturedTextAsync(append.GrowingClipId, append.Text, preferences.AppendSeparatorString,
-            preferences.StripTrailingLineBreak, cancellationToken);
+        var updatedClip = await clipAppendService.AppendCapturedTextAsync(append.DatabaseKey, append.GrowingClipId, append.Text,
+            preferences.AppendSeparatorString, preferences.StripTrailingLineBreak, cancellationToken);
 
         _logger.LogInformation("Auto-Append: added the captured text to the growing clip {ClipId}", updatedClip.Id);
         _messenger.Send(new ClipContentUpdatedEvent(updatedClip.Id, append.DatabaseKey, updatedClip.TextContent ?? string.Empty,
@@ -411,11 +411,12 @@ public class ClipboardCoordinator : IHostedService,
 
     private async Task SaveAsync(ISoundService soundService, SaveVerdict save, CancellationToken cancellationToken)
     {
-        // A copy with no text ends Auto-Append, as in ClipMate 7, and is then captured normally
+        // A copy with no text ends Auto-Append, as in ClipMate 7, and so does a growing clip that can't grow; the copy is
+        // then captured normally
         if (save.EndsAppendMode)
         {
             _appendMode.Stop();
-            _logger.LogInformation("Auto-Append ended by a copy with no text");
+            _logger.LogInformation("Auto-Append ended: the copy has no text, or the growing clip can no longer take any");
         }
 
         var target = save.Target;

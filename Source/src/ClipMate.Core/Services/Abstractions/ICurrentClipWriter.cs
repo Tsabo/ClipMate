@@ -18,18 +18,26 @@ public interface ICurrentClipWriter
     /// Loads the stored clip from its Database, applies the template, puts it on the clipboard and makes it the Current
     /// Clip.
     /// </summary>
-    /// <returns>The clip as written, or null when it has no content to write.</returns>
+    /// <returns>The clip as written, or null when it has no content to write or is locked.</returns>
     Task<Clip?> MakeCurrentAsync(string databaseKey, Guid clipId, WriteOptions options = default, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Loads the stored clip with the content a paste gives, without writing it: for a macro, which is typed instead.
+    /// Says so in the status bar when the clip is locked.
+    /// </summary>
+    /// <returns>The clip, or null when it has no content or is locked.</returns>
+    Task<Clip?> LoadAsync(string databaseKey, Guid clipId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Puts content that isn't a stored clip (or one already prepared, such as Power Paste's waiting clip) on the
-    /// clipboard as it is, without loading it or applying the template, and makes it the Current Clip.
+    /// clipboard as it is, without loading it or applying the template, and makes it the Current Clip. Does nothing for a
+    /// clip that was locked meanwhile.
     /// </summary>
     Task PutOnClipboardAsync(Clip content, WriteOptions options = default, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// The Formats to offer for a clip with its content loaded, for Power Paste's delayed rendering; the clip becomes the
-    /// Current Clip. Call on the UI thread.
+    /// Current Clip. None for a locked clip. Call on the UI thread.
     /// </summary>
     IReadOnlyList<ClipboardFormatData> Prepare(Clip clip, WriteOptions options = default);
 
@@ -37,7 +45,7 @@ public interface ICurrentClipWriter
     /// Puts the Current Clip on the clipboard again, loaded from its Database when it is stored: after the Outbound Filter
     /// is turned on or off, or filtered for Manual Filter.
     /// </summary>
-    /// <returns>False when there is no Current Clip.</returns>
+    /// <returns>False when there is no Current Clip, or it is locked.</returns>
     Task<bool> RewriteCurrentAsync(WriteOptions options = default, CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -6,7 +6,7 @@ namespace ClipMate.Core.Constants;
 public static class DatabaseMessages
 {
     /// <summary>
-    /// Shown when an action would change a read-only Database (every Remote Database is read-only).
+    /// Shown when an action would change a read-only Database (every Remote Database, and a local one with Read Only set in its properties).
     /// </summary>
-    public const string ReadOnly = "Remote Databases are read-only.";
+    public const string ReadOnly = "This database is read-only, so nothing in it can be changed.";
 }

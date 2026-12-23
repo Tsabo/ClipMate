@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using ClipMate.Core.Constants;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
@@ -71,7 +72,8 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         if (!File.Exists(dbFile))
             throw new FileNotFoundException($"Database file not found: {dbFile}");
 
-        // Checkpoint WAL and close all connections for THIS specific database
+        // Checkpoint WAL and close all connections for THIS specific database. The checkpoint writes to the database
+        // file, so a read-only one keeps its WAL file, which goes into the backup with it.
         var optionsBuilder = new DbContextOptionsBuilder<ClipMateDbContext>();
         optionsBuilder.UseSqlite($"Data Source={dbFile}");
 
@@ -80,7 +82,8 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
             try
             {
                 // Force SQLite to checkpoint the WAL file
-                await context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);", cancellationToken);
+                if (!databaseConfig.ReadOnly)
+                    await context.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);", cancellationToken);
                 await context.Database.CloseConnectionAsync();
             }
             catch (Exception ex)
@@ -147,6 +150,7 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfReadOnly(databaseConfig);
         progress?.Report($"Starting restore of database '{databaseConfig.Name}'...");
 
         if (string.IsNullOrWhiteSpace(databaseConfig.FilePath))
@@ -318,6 +322,7 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfReadOnly(databaseConfig);
         progress?.Report($"Emptying trash for database '{databaseConfig.Name}'...");
 
         var dbFile = Environment.ExpandEnvironmentVariables(databaseConfig.FilePath);
@@ -362,6 +367,7 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfReadOnly(databaseConfig);
         progress?.Report($"Repairing database '{databaseConfig.Name}'...");
 
         var dbFile = Environment.ExpandEnvironmentVariables(databaseConfig.FilePath);
@@ -406,6 +412,7 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfReadOnly(databaseConfig);
         progress?.Report($"Starting comprehensive repair of database '{databaseConfig.Name}'...");
 
         // Step 1: Create automatic backup
@@ -442,6 +449,12 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        if (databaseConfig.ReadOnly)
+        {
+            _logger.LogDebug("Skipping cleanup of read-only database '{Name}'", databaseConfig.Name);
+            return 0;
+        }
+
         progress?.Report($"Running cleanup for database '{databaseConfig.Name}'...");
 
         if (databaseConfig.PurgeDays <= 0)
@@ -728,6 +741,12 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         {
             _logger.LogWarning(ex, "Failed to optimize database '{Name}'", databaseConfig.Name);
         }
+    }
+
+    private static void ThrowIfReadOnly(DatabaseConfiguration databaseConfig)
+    {
+        if (databaseConfig.ReadOnly)
+            throw new InvalidOperationException(DatabaseMessages.ReadOnly);
     }
 
     /// <summary>

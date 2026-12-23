@@ -30,7 +30,8 @@ public interface IDatabase
     bool IsAvailable { get; }
 
     /// <summary>
-    /// Gets whether nothing may be written to the Database. True for Remote Databases.
+    /// Gets whether nothing may be written to the Database. True for every Remote Database, and
+    /// for a local Database with Read Only set in its properties.
     /// </summary>
     bool IsReadOnly { get; }
 

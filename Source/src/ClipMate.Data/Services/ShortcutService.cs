@@ -127,20 +127,23 @@ public class ShortcutService
     }
 
     /// <summary>
-    /// Updates or creates a shortcut for a clip. If nickname is null/empty, deletes the shortcut.
+    /// Updates or creates a shortcut for a clip, and saves its title if it was changed. If nickname is null/empty, deletes
+    /// the shortcut.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>
     /// <param name="clipId">The clip ID.</param>
     /// <param name="nickname">The shortcut nickname (max 64 chars), or null to delete.</param>
-    /// <param name="title">The clip title to update, or null to leave unchanged.</param>
+    /// <param name="title">The new clip title, which becomes a custom title, or null to leave the title unchanged.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public async Task UpdateClipShortcutAsync(string databaseKey, Guid clipId, string? nickname, string? title = null, CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation("UpdateClipShortcutAsync called: DatabaseKey='{DatabaseKey}', ClipId={ClipId}, Nickname='{Nickname}', Title='{Title}'", databaseKey, clipId, nickname, title);
+        _logger.LogInformation("UpdateClipShortcutAsync called: DatabaseKey='{DatabaseKey}', ClipId={ClipId}, Nickname='{Nickname}', TitleChanged={TitleChanged}", databaseKey, clipId, nickname, title != null);
 
         await using var context = _databaseManager.CreateDatabaseContext(databaseKey);
         if (context == null)
             throw new InvalidOperationException($"Database '{databaseKey}' is not loaded");
+
+        context.ThrowIfReadOnly();
 
         _logger.LogInformation("Got context for database '{DatabaseKey}', Database path: {DatabasePath}",
             databaseKey, context.Database.GetDbConnection().DataSource);
@@ -167,18 +170,19 @@ public class ShortcutService
                 .FirstOrDefaultAsync(p => p.ClipId == clipId, cancellationToken);
         }
 
-        // Delete if nickname is null/empty
-        if (string.IsNullOrWhiteSpace(nickname))
-        {
-            if (existing == null)
-                return;
+        var hasNickname = !string.IsNullOrWhiteSpace(nickname);
+        var hasTitle = !string.IsNullOrWhiteSpace(title);
 
+        // Delete if nickname is null/empty
+        if (!hasNickname && existing != null)
+        {
             context.Shortcuts.Remove(existing);
             await context.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Deleted shortcut for clip {ClipId} in database {DatabaseKey}", clipId, databaseKey);
-
-            return;
         }
+
+        if (!hasNickname && !hasTitle)
+            return;
 
         // Get the clip to retrieve ClipGuid for denormalization
         var clip = await context.Clips
@@ -198,17 +202,23 @@ public class ShortcutService
         }
 
         // Update clip title if provided
-        if (!string.IsNullOrWhiteSpace(title))
+        if (hasTitle)
         {
             clip.Title = title;
             clip.CustomTitle = true;
-            _logger.LogInformation("Updated clip {ClipId} title to '{Title}' in database {DatabaseKey}", clipId, title, databaseKey);
+            _logger.LogInformation("Updated the title of clip {ClipId} in database {DatabaseKey}", clipId, databaseKey);
+        }
+
+        if (!hasNickname)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return;
         }
 
         // Update or create
         if (existing != null)
         {
-            existing.Nickname = nickname;
+            existing.Nickname = nickname!;
             existing.ClipGuid = clip.Id; // Update denormalized GUID
             _logger.LogInformation("Updated shortcut for clip {ClipId} to '{Nickname}' in database {DatabaseKey}", clipId, nickname, databaseKey);
         }
@@ -218,7 +228,7 @@ public class ShortcutService
             {
                 Id = Guid.NewGuid(),
                 ClipId = clipId,
-                Nickname = nickname,
+                Nickname = nickname!,
                 ClipGuid = clip.Id,
             };
 
@@ -241,6 +251,8 @@ public class ShortcutService
         if (context == null)
             throw new InvalidOperationException($"Database '{databaseKey}' is not loaded");
 
+        context.ThrowIfReadOnly();
+
         var shortcut = await context.Shortcuts.FindAsync([shortcutId], cancellationToken);
         if (shortcut != null)
         {
@@ -261,6 +273,8 @@ public class ShortcutService
         await using var context = _databaseManager.CreateDatabaseContext(databaseKey);
         if (context == null)
             throw new InvalidOperationException($"Database '{databaseKey}' is not loaded");
+
+        context.ThrowIfReadOnly();
 
         var shortcuts = await context.Shortcuts
             .Where(p => p.ClipId == clipId)

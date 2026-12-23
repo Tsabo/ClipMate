@@ -145,54 +145,6 @@ public class ClipboardEncryptionIntegrationTests : IntegrationTestBase
         await Assert.That(decryptedBlobs[0].Data).IsEqualTo(originalText); // Decrypted!
     }
 
-    [Test]
-    public async Task SetClipboardContentAsync_WithEncryptedClip_ShouldFailOrWarn()
-    {
-        // This test documents the expected behavior: SetClipboardContentAsync should
-        // detect that the clip is encrypted and either:
-        // 1. Throw an exception
-        // 2. Return false/fail gracefully
-        // 3. Load the decrypted content if available in cache
-        //
-        // It should NOT blindly copy null/empty content to the clipboard.
-        
-        // Arrange - Create and encrypt a clip  
-        const string originalText = "This should not be copied as encrypted data";
-        var clipService = CreateClipServiceWithRealEncryption();
-        
-        var clip = new Clip
-        {
-            Type = ClipType.Text,
-            TextContent = originalText,
-            Title = "Secret Note",
-            ContentHash = "test_hash_clipboard_safety",
-            CapturedAt = DateTime.UtcNow,
-            CollectionId = Guid.Empty,
-        };
-
-        var savedClip = await clipService.CreateAsync(TestDatabaseKey, clip);
-        await DbContext.SaveChangesAsync();
-
-        using var encryptionKey = EncryptionKey.FromPassphrase(TestPassphrase);
-        await clipService.EncryptClipsAsync(TestDatabaseKey, [savedClip.Id], encryptionKey);
-        await DbContext.SaveChangesAsync();
-
-        // Load encrypted clip (TextContent will be null)
-        var encryptedClip = await clipService.GetByIdAsync(TestDatabaseKey, savedClip.Id);
-        await Assert.That(encryptedClip).IsNotNull();
-        await Assert.That(encryptedClip!.Encrypted).IsTrue();
-        await Assert.That(encryptedClip.TextContent).IsNull();
-
-        // Act & Assert - Attempting to set clipboard with encrypted clip should be handled safely
-        // TODO: Once SetClipboardContentAsync is fixed, this should either:
-        // - Throw an InvalidOperationException("Cannot copy encrypted clip to clipboard")
-        // - Check for decrypted content in cache and use that
-        // - Return false to indicate failure
-        
-        // For now, this test documents the problem - we can't test clipboard directly in unit tests
-        // but the issue is that encryptedClip.TextContent is null, so clipboard would be empty/fail
-    }
-
     // Helper Methods
 
     private IClipService CreateClipServiceWithRealEncryption()

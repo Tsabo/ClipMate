@@ -23,7 +23,6 @@ public class DatabaseConfigurationTests
         await Assert.That(config.PurgeDays).IsEqualTo(7);
         await Assert.That(config.UserName).IsEqualTo(Environment.UserName);
         await Assert.That(config.MultiUser).IsFalse();
-        await Assert.That(config.TempFileLocation).IsEqualTo(TempFileLocation.DatabaseDirectory);
         await Assert.That(config.UseModificationTimeStamp).IsTrue();
         await Assert.That(config.BackupDirectory).IsEqualTo(string.Empty);
     }
@@ -49,7 +48,6 @@ public class DatabaseConfigurationTests
         config.UseModificationTimeStamp = false;
         config.LastBackupDate = testDate;
         config.BackupDirectory = @"C:\Backups";
-        config.TempFileLocation = TempFileLocation.SystemTmp;
         config.SetOfflineDailyAt = TimeSpan.FromHours(2);
         config.RemoteUserId = "admin";
         config.RemotePassword = "secret";
@@ -68,7 +66,6 @@ public class DatabaseConfigurationTests
         await Assert.That(config.UseModificationTimeStamp).IsFalse();
         await Assert.That(config.LastBackupDate).IsEqualTo(testDate);
         await Assert.That(config.BackupDirectory).IsEqualTo(@"C:\Backups");
-        await Assert.That(config.TempFileLocation).IsEqualTo(TempFileLocation.SystemTmp);
         await Assert.That(config.SetOfflineDailyAt).IsEqualTo(TimeSpan.FromHours(2));
         await Assert.That(config.RemoteUserId).IsEqualTo("admin");
         await Assert.That(config.RemotePassword).IsEqualTo("secret");

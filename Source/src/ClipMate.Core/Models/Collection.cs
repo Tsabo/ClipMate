@@ -282,5 +282,9 @@ public class Collection
     /// <summary>
     /// Purge policy for this collection.
     /// </summary>
-    public PurgePolicy PurgePolicy => RetentionLimit == 0 ? PurgePolicy.Never : PurgePolicy.KeepLast;
+    public PurgePolicy PurgePolicy => MaxAgeDays > 0
+        ? PurgePolicy.PurgeByAge
+        : RetentionLimit > 0
+            ? PurgePolicy.KeepLast
+            : PurgePolicy.Never;
 }

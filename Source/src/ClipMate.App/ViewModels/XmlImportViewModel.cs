@@ -123,8 +123,12 @@ public partial class XmlImportViewModel : ObservableObject
         const TreeNodeType excludeTypes = TreeNodeType.VirtualCollection | TreeNodeType.SpecialCollection;
         var treeNodes = await _collectionTreeBuilder.BuildTreeAsync(excludeTypes);
 
+        // Clips can't be imported into a read-only Database
         foreach (var node in treeNodes)
-            RootNodes.Add(node);
+        {
+            if (node is not DatabaseTreeNode database || !_configurationService.Configuration.IsDatabaseReadOnly(database.DatabasePath))
+                RootNodes.Add(node);
+        }
     }
 
     public void SetXmlImportFilePath(string filePath) => XmlImportFilePath = filePath;

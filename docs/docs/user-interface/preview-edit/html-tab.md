@@ -30,7 +30,6 @@ Access options from the settings button drop-down menu:
 
 | Option | Description |
 |--------|-------------|
-| **Use Pictures From Browser Cache** | Attempts to show images from your browser cache |
 | **Delete Scripts** | Removes any scripts from the HTML for security |
 | **Use All HTML** | Uses complete HTML or truncates to fragment tags |
 
@@ -39,8 +38,6 @@ Access options from the settings button drop-down menu:
 When you copy HTML to the clipboard, only the HTML itself is present—images are referenced by `<IMG>` tags, not embedded. When you paste data containing image tags, the receiving application may:
 - Re-download images from the original site
 - Retrieve images from your browser cache
-
-ClipMate can retrieve images from your browser cache for display.
 
 ## Viewing TEXT as HTML
 

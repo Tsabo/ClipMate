@@ -5,6 +5,10 @@ title: "Lesson 6: QuickPick"
 
 # Lesson 6: QuickPick
 
+:::note Not available yet
+QuickPick isn't in ClipMate yet, so you can't do this exercise for now. To find a clip by its title, use [Search](../user-interface/main-toolbar/search.md). Then go on to [Lesson 7](lesson-seven-shortcuts.md).
+:::
+
 QuickPick filters clips by typing text that appears in the title. With 500 clips in your InBox, finding one with "Enron" in the title is instant—just type!
 
 ## Exercise: Using QuickPick

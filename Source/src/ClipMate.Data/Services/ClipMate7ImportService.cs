@@ -1,3 +1,4 @@
+using ClipMate.Core.Constants;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Export;
 using ClipMate.Core.Models.Import;
@@ -35,12 +36,17 @@ public class ClipMate7ImportService : IClipMate7ImportService
     private const string _shortcutTable = "shortcut";
     private static readonly string[] _blobTables = ["blobtxt", "blobpng", "blobjpg", "blobblob"];
 
+    private readonly IConfigurationService _configurationService;
     private readonly IEncryptionService _encryptionService;
     private readonly ILogger<ClipMate7ImportService> _logger;
     private readonly SetupService _setupService;
 
-    public ClipMate7ImportService(SetupService setupService, IEncryptionService encryptionService, ILogger<ClipMate7ImportService> logger)
+    public ClipMate7ImportService(SetupService setupService,
+        IEncryptionService encryptionService,
+        IConfigurationService configurationService,
+        ILogger<ClipMate7ImportService> logger)
     {
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _setupService = setupService ?? throw new ArgumentNullException(nameof(setupService));
         _encryptionService = encryptionService ?? throw new ArgumentNullException(nameof(encryptionService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -167,6 +173,8 @@ public class ClipMate7ImportService : IClipMate7ImportService
         }
         else if (!File.Exists(targetPath))
             throw new FileNotFoundException("Target database not found.", targetPath);
+        else if (_configurationService.Configuration.IsDatabaseReadOnly(targetPath))
+            throw new InvalidOperationException(DatabaseMessages.ReadOnly);
 
         _logger.LogInformation("Importing ClipMate 7 database from {Source} into {Target}", options.SourceFolder, targetPath);
 
@@ -184,6 +192,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
                 result.ClipsImported, result.CollectionsImported, result.ShortcutsImported, result.EncryptedClipsImported,
                 result.DuplicateClipsSkipped, result.EncryptedClipsSkipped, result.UnreadableClipsSkipped);
 
+            await SaveImportDateAsync();
             Report(progressCallback, "Import complete.", isComplete: true);
             return result;
         }
@@ -204,6 +213,23 @@ public class ClipMate7ImportService : IClipMate7ImportService
         }
     }
 
+    /// <summary>
+    /// Remembers when the import finished, for the "Since Last Import" collection. The import itself is done and stays
+    /// even if this can't be saved.
+    /// </summary>
+    private async Task SaveImportDateAsync()
+    {
+        try
+        {
+            _configurationService.Configuration.Export.DateLastImport = DateTime.Now;
+            await _configurationService.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to save the date of the ClipMate 7 import");
+        }
+    }
+
     private async Task<ClipMate7ImportResult> ImportCoreAsync(string sourceFolder,
         string targetPath,
         ClipMate7KeyRing keyRing,
@@ -221,7 +247,8 @@ public class ClipMate7ImportService : IClipMate7ImportService
         Report(progressCallback, "Importing collections...");
         var existingCollections = (await context.Collections.AsNoTracking().ToListAsync(cancellationToken))
             .Select(p => new ExistingCollection(p.Id, p.ParentId, p.Title, p.Role,
-                p.LmType != CollectionLmType.Virtual && p.ListType == CollectionListType.Normal))
+                p.LmType != CollectionLmType.Virtual && p.ListType == CollectionListType.Normal,
+                p.LmType == CollectionLmType.Folder && p.ParentId != null))
             .ToList();
 
         var collectionMap = ImportCollections(sourceFolder, context, existingCollections, result);
@@ -315,7 +342,8 @@ public class ClipMate7ImportService : IClipMate7ImportService
     /// <summary>
     /// Adds collections that do not already exist in the target, parents first. A ClipMate 7 collection is matched to
     /// an existing one by GUID, then by title under the same parent (e.g. "InBox" and "Safe" created with different
-    /// GUIDs). Virtual (SQL-based) collections are skipped: their queries are written in DBISAM SQL.
+    /// GUIDs). Virtual (SQL-based) collections are skipped, with a folder that holds nothing else: their queries are written
+    /// in DBISAM SQL. The Trashcan is not a collection here: its clips are imported as deleted ones.
     /// </summary>
     /// <param name="existing">Collections already in the target; imported collections are appended.</param>
     private static CollectionMap ImportCollections(string sourceFolder,
@@ -331,20 +359,45 @@ public class ClipMate7ImportService : IClipMate7ImportService
 
         var guidsByLegacyId = rows.ToDictionary(p => p.Id, p => p.Guid);
         var rowsByGuid = rows.GroupBy(p => p.Guid).ToDictionary(p => p.Key, p => p.First().Record);
+        var rowsByParent = rows.ToLookup(p => ParentOf(p.Record));
         var resolved = new Dictionary<Guid, Guid?>();
         var inProgress = new HashSet<Guid>();
         var map = new CollectionMap();
 
         foreach (var item in rows)
         {
-            if (Resolve(item.Guid) is { } target && existing.Any(p => p.Id == target && p.IsClipTarget))
+            if (TypeOf(item.Record) == ClipMate7CollectionType.Trashcan)
+            {
+                map.TrashGuids.Add(item.Guid);
+                map.TrashLegacyIds.Add(item.Id);
+            }
+
+            if (Resolve(item.Guid) is { } target && existing.FirstOrDefault(p => p.Id == target && p.IsClipTarget) is { } collection)
             {
                 map.ByGuid[item.Guid] = target;
                 map.ByLegacyId[item.Id] = target;
+                if (collection.IsNestedFolder)
+                    map.NestedFolderIds.Add(target);
             }
         }
 
         return map;
+
+        Guid? ParentOf(DbisamRecord record) =>
+            record.GetGuid("PARENT_GUID") is { } parent && parent != Guid.Empty
+                ? parent
+                : guidsByLegacyId.TryGetValue(record.GetInt32("PARENT_ID") ?? 0, out var mapped)
+                    ? mapped
+                    : null;
+
+        // ClipMate 7's own "Virtual" folder, for one: imported, it would be empty
+        bool HoldsOnlyVirtualCollections(Guid folder, int depth = 0) =>
+            depth < rows.Count && rowsByParent[folder].Any() && rowsByParent[folder].All(p => TypeOf(p.Record) switch
+            {
+                ClipMate7CollectionType.Virtual => true,
+                ClipMate7CollectionType.Folder => HoldsOnlyVirtualCollections(p.Guid, depth + 1),
+                var _ => false,
+            });
 
         // Returns the target collection for a ClipMate 7 collection GUID, or null if it is skipped
         Guid? Resolve(Guid guid)
@@ -359,7 +412,10 @@ public class ClipMate7ImportService : IClipMate7ImportService
                 return null; // Cycle in the parent chain
 
             Guid? target;
-            if (IsVirtual(record))
+            var type = TypeOf(record);
+            if (type == ClipMate7CollectionType.Trashcan)
+                target = null;
+            else if (type == ClipMate7CollectionType.Virtual || type == ClipMate7CollectionType.Folder && HoldsOnlyVirtualCollections(guid))
             {
                 result.VirtualCollectionsSkipped++;
                 target = null;
@@ -368,13 +424,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
                 target = guid;
             else
             {
-                var parentGuid = record.GetGuid("PARENT_GUID") is { } pg && pg != Guid.Empty
-                    ? pg
-                    : guidsByLegacyId.TryGetValue(record.GetInt32("PARENT_ID") ?? 0, out var mapped)
-                        ? mapped
-                        : (Guid?)null;
-
-                var parentId = parentGuid is { } parent && parent != guid
+                var parentId = ParentOf(record) is { } parent && parent != guid
                     ? Resolve(parent)
                     : null;
 
@@ -387,19 +437,23 @@ public class ClipMate7ImportService : IClipMate7ImportService
                 else
                 {
                     var lastUpdate = record.GetDateTime("LAST_UPDATE_TIME");
+                    var isFolder = type == ClipMate7CollectionType.Folder;
+                    var purgingRule = PurgingRuleOf(record);
+                    var limit = record.GetInt32("RETENTIONLIMIT") ?? 0;
                     context.Collections.Add(new Collection
                     {
                         Id = guid,
                         ParentId = parentId,
                         ParentGuid = parentId ?? Guid.Empty,
                         Title = title,
-                        LmType = record.GetInt32("LMTYPE") == (int)CollectionLmType.Folder
+                        LmType = isFolder
                             ? CollectionLmType.Folder
                             : CollectionLmType.Normal,
                         ListType = CollectionListType.Normal,
                         SortKey = record.GetInt32("SORTKEY") ?? 0,
                         IlIndex = record.GetInt32("ILINDEX") ?? 0,
-                        RetentionLimit = record.GetInt32("RETENTIONLIMIT") ?? 0,
+                        RetentionLimit = purgingRule == PurgingRule.ByNumberOfItems ? limit : 0,
+                        MaxAgeDays = purgingRule == PurgingRule.ByAge ? limit : 0,
                         NewClipsGo = record.GetInt32("NEWCLIPSGO") ?? 0,
                         AcceptNewClips = record.GetBoolean("ACCEPTNEWCLIPS"),
                         ReadOnly = record.GetBoolean("READONLY"),
@@ -414,7 +468,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
                         Role = CollectionRole.None,
                     });
 
-                    existing.Add(new ExistingCollection(guid, parentId, title, CollectionRole.None, true));
+                    existing.Add(new ExistingCollection(guid, parentId, title, CollectionRole.None, true, isFolder && parentId != null));
                     result.CollectionsImported++;
                     target = guid;
                 }
@@ -426,9 +480,18 @@ public class ClipMate7ImportService : IClipMate7ImportService
         }
     }
 
-    private static bool IsVirtual(DbisamRecord collection) =>
-        collection.GetInt32("LMTYPE") == (int)CollectionLmType.Virtual ||
-        (collection.GetInt32("LISTTYPE") ?? 0) != (int)CollectionListType.Normal;
+    // LMTYPE and LISTTYPE don't mean what CollectionLmType and CollectionListType do: in ClipMate 7, LISTTYPE is the
+    // Collection Type and LMTYPE the Purging Rules of the Collection Properties dialog, each stored as its option's position.
+    private static ClipMate7CollectionType TypeOf(DbisamRecord collection) =>
+        (ClipMate7CollectionType)(collection.GetInt32("LISTTYPE") ?? 0);
+
+    private static PurgingRule PurgingRuleOf(DbisamRecord collection) =>
+        collection.GetInt32("LMTYPE") switch
+        {
+            0 or null => PurgingRule.ByNumberOfItems,
+            1 => PurgingRule.ByAge,
+            var _ => PurgingRule.Never,
+        };
 
     private async Task<Clip?> TryAddClipAsync(DbisamRecord record,
         ClipMateDbContext context,
@@ -499,11 +562,18 @@ public class ClipMate7ImportService : IClipMate7ImportService
             title = key!.Decryptor.TryDecryptTitle(title, salt!);
 
         var timestamp = record.GetDateTime("TIMESTAMP");
-        var deleted = record.GetBoolean("DEL");
+        var collectionGuid = record.GetGuid("COLL_GUID");
+        var legacyCollectionId = record.GetInt32("COLLECTION_ID");
+        var collectionId = collectionMap.Resolve(collectionGuid, legacyCollectionId);
+        var inTrash = collectionMap.IsTrash(collectionGuid, legacyCollectionId);
+        var deleted = inTrash || record.GetBoolean("DEL");
         var clip = new Clip
         {
             Id = clipId,
-            CollectionId = collectionMap.Resolve(record.GetGuid("COLL_GUID"), record.GetInt32("COLLECTION_ID")),
+            CollectionId = collectionId,
+            FolderId = collectionId is { } folderId && collectionMap.NestedFolderIds.Contains(folderId)
+                ? folderId
+                : null,
             UserId = record.GetInt32("USER_ID"),
             Title = title,
             Creator = record.GetString("CREATOR"),
@@ -519,7 +589,9 @@ public class ClipMate7ImportService : IClipMate7ImportService
             Del = deleted,
             DelDate = deleted && record.GetDateTime("DELDATE") is { } delDate
                 ? new DateTimeOffset(delDate)
-                : null,
+                : inTrash
+                    ? DateTimeOffset.Now
+                    : null,
             Size = record.GetInt32("SIZE") ?? 0,
             ViewTab = record.GetInt32("VIEWTAB") ?? 0,
             Macro = record.GetBoolean("MACRO"),
@@ -778,7 +850,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
         public sealed record Key(ClipMate7Encryption Decryptor, EncryptionKey EncryptionKey);
     }
 
-    private sealed record ExistingCollection(Guid Id, Guid? ParentId, string Title, CollectionRole Role, bool IsClipTarget);
+    private sealed record ExistingCollection(Guid Id, Guid? ParentId, string Title, CollectionRole Role, bool IsClipTarget, bool IsNestedFolder);
 
     /// <summary>
     /// Maps ClipMate 7 collections (by GUID or legacy integer ID) to the target collections clips are stored in.
@@ -788,6 +860,18 @@ public class ClipMate7ImportService : IClipMate7ImportService
         public Dictionary<Guid, Guid> ByGuid { get; } = [];
 
         public Dictionary<int, Guid> ByLegacyId { get; } = [];
+
+        /// <summary>
+        /// The imported folders inside another collection or folder, whose clips are found by their folder.
+        /// </summary>
+        public HashSet<Guid> NestedFolderIds { get; } = [];
+
+        public HashSet<Guid> TrashGuids { get; } = [];
+
+        public HashSet<int> TrashLegacyIds { get; } = [];
+
+        public bool IsTrash(Guid? collectionGuid, int? legacyCollectionId) =>
+            collectionGuid is { } guid && TrashGuids.Contains(guid) || legacyCollectionId is { } id && TrashLegacyIds.Contains(id);
 
         /// <summary>
         /// Collection for clips whose ClipMate 7 collection was skipped or missing (the Inbox).

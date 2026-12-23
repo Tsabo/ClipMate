@@ -109,7 +109,7 @@ public abstract class CapturePipelineTestBase : IntegrationTestBase
         services.AddSingleton(soundService);
         services.AddSingleton(contextFactory);
         services.AddTransient<ICaptureTargetResolver>(_ => new CaptureTargetResolver(collectionService, folderService,
-            A.Fake<ILogger<CaptureTargetResolver>>()));
+            contextFactory, configurationService, A.Fake<ILogger<CaptureTargetResolver>>()));
         services.AddTransient<ICapturePolicy>(p => new CapturePolicy(AppendMode, p.GetRequiredService<ICaptureTargetResolver>(), contextFactory,
             A.Fake<ILogger<CapturePolicy>>()));
         services.AddTransient<IClipAppendService>(_ => new ClipAppendService(contextFactory, collectionService, A.Fake<IClipService>(),

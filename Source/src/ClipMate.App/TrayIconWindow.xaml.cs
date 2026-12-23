@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ClipMate.App.Helpers;
 using ClipMate.App.ViewModels;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models.Configuration;
@@ -140,5 +141,9 @@ public partial class TrayIconWindow : IRecipient<ShowTrayIconChangedEvent>, IRec
         }
     }
 
-    private void ExitApplicationExecute() => Application.Current.Shutdown();
+    private void ExitApplicationExecute()
+    {
+        ClipEditsAtExit.Save(_messenger);
+        Application.Current.Shutdown();
+    }
 }

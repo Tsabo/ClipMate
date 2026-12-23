@@ -46,6 +46,15 @@ public interface ICollectionService
     Task<Collection?> GetFirstAcceptingCollectionAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the first collection (ordered by SortKey) of a Database that accepts new clips, whether or not the Database is
+    /// the active one.
+    /// </summary>
+    /// <param name="databaseKey">The Database's configuration key or file path.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The first accepting collection, or null if none found.</returns>
+    Task<Collection?> GetFirstAcceptingCollectionAsync(string databaseKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets the database key for the currently active collection.
     /// </summary>
     /// <returns>The database key, or null if no active collection.</returns>
@@ -67,6 +76,16 @@ public interface ICollectionService
     /// <param name="databaseKey">The database key where this collection resides.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task SetActiveAsync(Guid id, string databaseKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether Read Only is set for any of these collections, so their clips can be moved and deleted but not edited. This
+    /// is <see cref="Collection.ReadOnly" />, not <see cref="Collection.IsReadOnly" />, which also covers collections that
+    /// only don't accept new clips.
+    /// </summary>
+    /// <param name="databaseKey">The Database the collections are in.</param>
+    /// <param name="collectionIds">The collections; a clip in none (null) is never read-only.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> AnyReadOnlyAsync(string databaseKey, IEnumerable<Guid?> collectionIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates an existing collection.
@@ -122,23 +141,6 @@ public interface ICollectionService
         bool insertAfter,
         string databaseKey,
         CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Resequences sort keys for all collections in the specified database.
-    /// Normalizes SortKey values to 10, 20, 30, etc. for cleaner ordering.
-    /// </summary>
-    /// <param name="databaseKey">The database key.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The number of collections updated.</returns>
-    Task<int> ResequenceSortKeysAsync(string databaseKey, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Gets the first collection marked as favorite in the specified database.
-    /// </summary>
-    /// <param name="databaseKey">The database key.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The favorite collection, or null if none is marked as favorite.</returns>
-    Task<Collection?> GetFavoriteCollectionAsync(string databaseKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Creates a new collection with optional parent.

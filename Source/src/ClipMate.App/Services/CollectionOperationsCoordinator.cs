@@ -1,6 +1,7 @@
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
+using ClipMate.Core.Constants;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
@@ -31,6 +32,7 @@ public class CollectionOperationsCoordinator :
     IRecipient<MoveToNamedCollectionRequestedEvent>,
     IRecipient<SelectNamedCollectionRequestedEvent>,
     IRecipient<SelectCollectionRequestedEvent>,
+    IRecipient<SelectNextCollectionRequestedEvent>,
     IRecipient<ShowCollectionPropertiesRequestedEvent>
 {
     private readonly IActiveWindowService _activeWindowService;
@@ -93,6 +95,7 @@ public class CollectionOperationsCoordinator :
         _messenger.Register<MoveToNamedCollectionRequestedEvent>(this);
         _messenger.Register<SelectNamedCollectionRequestedEvent>(this);
         _messenger.Register<SelectCollectionRequestedEvent>(this);
+        _messenger.Register<SelectNextCollectionRequestedEvent>(this);
         _messenger.Register<ShowCollectionPropertiesRequestedEvent>(this);
 
         // Track selection changes for "Switch to Last Collection" feature
@@ -141,6 +144,9 @@ public class CollectionOperationsCoordinator :
             SendStatus("No database selected");
             return;
         }
+
+        if (RejectIfReadOnlyDatabase(databaseKey))
+            return;
 
         // Get currently selected collection name for the dialog
         string? selectedCollectionName = null;
@@ -253,6 +259,17 @@ public class CollectionOperationsCoordinator :
             try
             {
                 var databaseKey = _collectionService.GetActiveDatabaseKey();
+                if (RejectIfReadOnlyDatabase(databaseKey))
+                    return;
+
+                // The new clip goes into the first clip's collection
+                if (await _collectionService.AnyReadOnlyAsync(databaseKey!, [selectedClips[0].CollectionId]))
+                {
+                    _logger.LogDebug("Append refused: the clips' collection is read-only");
+                    SendStatus(CollectionMessages.ReadOnly, true);
+
+                    return;
+                }
 
                 // Append takes the plain text of any clip that has it; clips without any (an image, say) are left out
                 foreach (var item in selectedClips.Where(p => string.IsNullOrEmpty(p.TextContent)))
@@ -347,6 +364,9 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
+        if (RejectIfReadOnlyDatabase(GetDatabaseKeyForSelectedNode()))
+            return;
+
         // Don't allow deleting special collections
         if (collection.IsSpecial)
         {
@@ -363,7 +383,9 @@ public class CollectionOperationsCoordinator :
         // Confirm deletion
         var dialogMessage = nodeType == "virtual collection"
             ? $"Are you sure you want to delete the virtual collection '{collection.Name}'?\n\nThe saved query will be deleted, but the actual clips will remain in their original collections."
-            : $"Are you sure you want to delete the collection '{collection.Name}'?\n\nAll clips in this collection will be permanently deleted.";
+            : _collectionTreeViewModel.SelectedNode.Children.Count > 0
+                ? $"Are you sure you want to delete the collection '{collection.Name}' and everything inside it?\n\nAll clips in this collection, and in the collections and folders inside it, will go to the Trashcan."
+                : $"Are you sure you want to delete the collection '{collection.Name}'?\n\nAll clips in this collection will go to the Trashcan.";
 
         var result = DXMessageBox.Show(
             _activeWindowService.DialogOwner,
@@ -414,6 +436,9 @@ public class CollectionOperationsCoordinator :
 
         try
         {
+            if (RejectIfReadOnlyDatabase(sourceDatabaseKey))
+                return;
+
             // Find the target collection by name
             var targetCollection = await _collectionService.GetByNameAsync(message.CollectionName, sourceDatabaseKey);
             if (targetCollection == null)
@@ -458,7 +483,7 @@ public class CollectionOperationsCoordinator :
     }
 
     /// <summary>
-    /// Handles ResequenceSortKeysRequestedEvent to normalize collection sort keys.
+    /// Handles ResequenceSortKeysRequestedEvent: asks for a start and a step, then renumbers the clips in the order shown.
     /// </summary>
     public async void Receive(ResequenceSortKeysRequestedEvent message)
     {
@@ -469,21 +494,77 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
+        if (RejectIfReadOnlyDatabase(databaseKey))
+            return;
+
+        // A Remote Database, which is never in the configuration
+        if (_clipListViewModel.IsReadOnly)
+        {
+            SendStatus(DatabaseMessages.ReadOnly, true);
+            return;
+        }
+
+        if (_clipListViewModel.IsLoading)
+        {
+            SendStatus("The clips are still loading. Try again when they are all shown.");
+            return;
+        }
+
         try
         {
-            var count = await _collectionService.ResequenceSortKeysAsync(databaseKey);
+            var clips = GetClipsToResequence();
+            if (clips.Count == 0)
+            {
+                SendStatus("No clips to resequence");
+                return;
+            }
 
-            _logger.LogInformation("Resequenced sort keys for {Count} collections in database {DatabaseKey}", count, databaseKey);
-            SendStatus($"Resequenced {count} collections");
+            var preferences = _configurationService.Configuration.Preferences;
+            var isSelection = _clipListViewModel.SelectedClips.Count > 1;
+            var dialog = new ResequenceSortKeysDialog(clips, isSelection, preferences.ResequenceStart, preferences.ResequenceStep)
+            {
+                Owner = _activeWindowService.DialogOwner,
+            };
 
-            // Refresh the collection tree
-            _messenger.Send(new RefreshCollectionTreeRequestedEvent());
+            if (dialog.ShowDialog() != true)
+                return;
+
+            preferences.ResequenceStart = dialog.Start;
+            preferences.ResequenceStep = dialog.Step;
+            await _configurationService.SaveAsync();
+
+            await ResequenceAsync(databaseKey, clips, dialog.Start, dialog.Step);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to resequence sort keys");
             SendStatus($"Failed to resequence: {ex.Message}", true);
         }
+    }
+
+    /// <summary>
+    /// The selected clips when there are several, as in ClipMate 7, otherwise every clip of the list; from top to bottom as shown.
+    /// </summary>
+    internal IReadOnlyList<Clip> GetClipsToResequence()
+    {
+        var query = new DisplayedClipsQuery();
+        _messenger.Send(query);
+        var displayed = query.Clips ?? _clipListViewModel.Clips.ToList();
+        if (_clipListViewModel.SelectedClips.Count < 2)
+            return displayed;
+
+        var selectedIds = _clipListViewModel.SelectedClips.Select(p => p.Id).ToHashSet();
+        return displayed.Where(p => selectedIds.Contains(p.Id)).ToList();
+    }
+
+    internal async Task ResequenceAsync(string databaseKey, IReadOnlyList<Clip> clips, int start, int step)
+    {
+        var count = await _clipService.ResequenceSortKeysAsync(databaseKey, clips.Select(p => p.Id).ToList(), start, step);
+
+        _logger.LogInformation("Resequenced the sort keys of {Count} clips in database {DatabaseKey} from {Start} by {Step}", count, databaseKey, start, step);
+        SendStatus($"Resequenced {count} clip(s)");
+
+        _messenger.Send(new ReloadClipsRequestedEvent());
     }
 
     /// <summary>
@@ -506,12 +587,16 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
+        if (RejectIfReadOnlyDatabase(sourceDatabaseKey))
+            return;
+
         try
         {
             // Show collection picker dialog
             var dialog = new CollectionPickerDialog(_serviceProvider)
             {
                 Title = "Restore to Collection",
+                WritableOnly = true,
                 Message = $"Select a collection to restore {selectedClips.Count} clip(s) to:",
                 Owner = _activeWindowService.DialogOwner,
             };
@@ -592,6 +677,17 @@ public class CollectionOperationsCoordinator :
     }
 
     /// <summary>
+    /// Handles SelectNextCollectionRequestedEvent: shows the next collection in the tree, then starts again at the top.
+    /// </summary>
+    public void Receive(SelectNextCollectionRequestedEvent message)
+    {
+        if (CollectionTreeNavigator.Next(_collectionTreeViewModel.RootNodes, _collectionTreeViewModel.SelectedNode) is { } node)
+            _collectionTreeViewModel.SelectedNode = node;
+        else
+            _logger.LogDebug("Next collection skipped: the tree has no collections");
+    }
+
+    /// <summary>
     /// Handles SelectNamedCollectionRequestedEvent to select a named collection in the tree.
     /// </summary>
     public async void Receive(SelectNamedCollectionRequestedEvent message)
@@ -662,41 +758,19 @@ public class CollectionOperationsCoordinator :
     }
 
     /// <summary>
-    /// Handles SwitchToFavoriteCollectionRequestedEvent to navigate to the favorite collection.
+    /// Handles SwitchToFavoriteCollectionRequestedEvent (F6): shows the next favorite after the current collection, then starts
+    /// again at the top.
     /// </summary>
-    public async void Receive(SwitchToFavoriteCollectionRequestedEvent message)
+    public void Receive(SwitchToFavoriteCollectionRequestedEvent message)
     {
-        var databaseKey = GetDatabaseKeyForSelectedNode();
-        if (string.IsNullOrEmpty(databaseKey))
+        if (CollectionTreeNavigator.Next(_collectionTreeViewModel.RootNodes, _collectionTreeViewModel.SelectedNode, p => p.Favorite) is not { } node)
         {
-            SendStatus("No database selected");
+            SendStatus("No favorite collection set");
             return;
         }
 
-        try
-        {
-            var favorite = await _collectionService.GetFavoriteCollectionAsync(databaseKey);
-            if (favorite == null)
-            {
-                SendStatus("No favorite collection set");
-                return;
-            }
-
-            // Find the node in the tree and select it
-            var node = FindCollectionNode(_collectionTreeViewModel.RootNodes, favorite.Id);
-            if (node != null)
-            {
-                _collectionTreeViewModel.SelectedNode = node;
-                SendStatus($"Switched to favorite: {favorite.Name}");
-            }
-            else
-                SendStatus("Favorite collection not found in tree");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to switch to favorite collection");
-            SendStatus($"Failed to switch to favorite: {ex.Message}", true);
-        }
+        _collectionTreeViewModel.SelectedNode = node;
+        SendStatus($"Switched to favorite: {CollectionTreeNavigator.GetCollection(node)?.Name}");
     }
 
     /// <summary>
@@ -712,6 +786,20 @@ public class CollectionOperationsCoordinator :
 
         _collectionTreeViewModel.SelectedNode = _lastSelectedNode;
         _logger.LogDebug("Switched to last collection: {NodeName}", _lastSelectedNode.Name);
+    }
+
+    /// <summary>
+    /// Tells the user that nothing in a read-only Database can be changed.
+    /// </summary>
+    /// <returns><c>true</c> if the Database is read-only, so the request was refused.</returns>
+    private bool RejectIfReadOnlyDatabase(string? databaseKey)
+    {
+        if (string.IsNullOrEmpty(databaseKey) || !_configurationService.Configuration.IsDatabaseReadOnly(databaseKey))
+            return false;
+
+        _logger.LogDebug("Request refused: database {DatabaseKey} is read-only", databaseKey);
+        SendStatus(DatabaseMessages.ReadOnly, true);
+        return true;
     }
 
     /// <summary>

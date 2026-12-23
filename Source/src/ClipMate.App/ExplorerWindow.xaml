@@ -111,6 +111,20 @@
                                     Glyph="{helpers:CustomFontIconSource Glyph={x:Static local:Icons.CopyToCollection}, Size=24}"
                                     GetItemData="CopyToCollectionDropdown_GetItemData" />
 
+                    <!-- Select Collection: opens the menu or goes to the next collection, as set in the General options -->
+                    <dxb:BarSplitButtonItem Content="Select Collection"
+                                            Command="{Binding MainMenu.SelectCollectionCommand}"
+                                            ActAsDropDown="{Binding MainMenu.SelectCollectionShowsMenu, Mode=OneWay}"
+                                            ToolTip="Select a collection to show"
+                                            Glyph="{helpers:EmojiIconSource Emoji='📁'}">
+                        <dxb:BarSplitButtonItem.PopupControl>
+                            <dxb:PopupMenu Opening="SelectCollectionMenu_Opening">
+                                <!-- Replaced with the collections as the menu opens -->
+                                <dxb:BarButtonItem Content="(No collections)" IsEnabled="False" />
+                            </dxb:PopupMenu>
+                        </dxb:BarSplitButtonItem.PopupControl>
+                    </dxb:BarSplitButtonItem>
+
                     <!-- Search Button -->
                     <dxb:BarButtonItem Content="Search"
                                        Command="{Binding MainMenu.SearchCommand}"
@@ -552,61 +566,65 @@
 
         <!-- Main Content Area -->
         <dxdo:DockLayoutManager Grid.Row="1" AllowCustomization="False">
-            <dxdo:LayoutGroup x:Name="LayoutRoot" Orientation="Vertical">
+            <!-- The Explorer layout option moves the Collections panel: beside the clip list, or beside the clip list and the editor -->
+            <dxdo:LayoutGroup x:Name="LayoutRoot" Orientation="Horizontal">
+                <dxdo:LayoutGroup x:Name="ClipsAndEditorGroup" ItemWidth="699.0*" Orientation="Vertical">
 
-                <dxdo:LayoutGroup Orientation="Horizontal">
-                    <dxdo:LayoutPanel Caption="Collections"
-                                      ItemWidth="135.16*"
+                    <dxdo:LayoutGroup x:Name="TreeAndClipsGroup" Orientation="Horizontal">
+                        <dxdo:LayoutPanel x:Name="CollectionsPanel"
+                                          Caption="Collections"
+                                          ItemWidth="135.16*"
+                                          AllowDrag="False"
+                                          AllowFloat="False"
+                                          AllowHide="False"
+                                          ShowCaption="False"
+                                          ShowCloseButton="False"
+                                          ShowBorder="False">
+                            <controls:CollectionTreeControl x:Name="CollectionTree"
+                                                            DataContext="{Binding CollectionTree}" />
+                        </dxdo:LayoutPanel>
+                        <dxdo:LayoutPanel Caption="Clip List"
+                                          ItemWidth="699.0*"
+                                          AllowDrag="False"
+                                          AllowFloat="False"
+                                          AllowHide="False"
+                                          ShowCaption="False"
+                                          ShowCloseButton="False"
+                                          ShowBorder="False">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Why the Database could not be read, or how many of a remote search's matches are shown; load progress is in the status bar -->
+                                <TextBlock Grid.Row="0"
+                                           Margin="4,2"
+                                           Text="{Binding PrimaryClipList.RemoteStatusMessage}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Visibility="{Binding PrimaryClipList.RemoteStatusMessage, Converter={StaticResource NotNullToVisibilityConverter}}" />
+
+                                <controls:ClipListControl x:Name="DockedClipListView"
+                                                          Grid.Row="1"
+                                                          Items="{Binding PrimaryClipList.Clips, Mode=OneWay}"
+                                                          SelectedItem="{Binding PrimaryClipList.SelectedClip}"
+                                                          SelectedItems="{Binding PrimaryClipList.SelectedClips, Mode=TwoWay}"
+                                                          ShowsCollectionColumn="{Binding PrimaryClipList.ShowsSearchResults}" />
+                            </Grid>
+                        </dxdo:LayoutPanel>
+                    </dxdo:LayoutGroup>
+
+                    <dxdo:LayoutPanel Caption="Preview"
+                                      ItemWidth="190.84*"
                                       AllowDrag="False"
                                       AllowFloat="False"
                                       AllowHide="False"
                                       ShowCaption="False"
                                       ShowCloseButton="False"
                                       ShowBorder="False">
-                        <controls:CollectionTreeControl x:Name="CollectionTree"
-                                                        DataContext="{Binding CollectionTree}" />
-                    </dxdo:LayoutPanel>
-                    <dxdo:LayoutPanel Caption="Clip List"
-                                      ItemWidth="699.0*"
-                                      AllowDrag="False"
-                                      AllowFloat="False"
-                                      AllowHide="False"
-                                      ShowCaption="False"
-                                      ShowCloseButton="False"
-                                      ShowBorder="False">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-
-                            <!-- Why the Database could not be read, or how many of a remote search's matches are shown; load progress is in the status bar -->
-                            <TextBlock Grid.Row="0"
-                                       Margin="4,2"
-                                       Text="{Binding PrimaryClipList.RemoteStatusMessage}"
-                                       TextTrimming="CharacterEllipsis"
-                                       Visibility="{Binding PrimaryClipList.RemoteStatusMessage, Converter={StaticResource NotNullToVisibilityConverter}}" />
-
-                            <controls:ClipListControl x:Name="DockedClipListView"
-                                                      Grid.Row="1"
-                                                      Items="{Binding PrimaryClipList.Clips, Mode=OneWay}"
-                                                      SelectedItem="{Binding PrimaryClipList.SelectedClip}"
-                                                      SelectedItems="{Binding PrimaryClipList.SelectedClips, Mode=TwoWay}"
-                                                      ShowsCollectionColumn="{Binding PrimaryClipList.ShowsSearchResults}" />
-                        </Grid>
+                        <controls:ClipViewerControl x:Name="DockedClipViewer" />
                     </dxdo:LayoutPanel>
                 </dxdo:LayoutGroup>
-
-                <dxdo:LayoutPanel Caption="Preview"
-                                  ItemWidth="190.84*"
-                                  AllowDrag="False"
-                                  AllowFloat="False"
-                                  AllowHide="False"
-                                  ShowCaption="False"
-                                  ShowCloseButton="False"
-                                  ShowBorder="False">
-                    <controls:ClipViewerControl x:Name="DockedClipViewer" />
-                </dxdo:LayoutPanel>
             </dxdo:LayoutGroup>
 
         </dxdo:DockLayoutManager>

@@ -474,9 +474,8 @@ public class ExportImportIntegrationTests : IntegrationTestBase
         // Act 2 - Export the encrypted clip to XML
         var exportService = CreateExportImportService();
         var xmlPath = CreateTempFilePath(".xml");
-        // Its content is loaded first, as the Export dialog does
-        await clipService.LoadBlobDataAsync(_testDatabaseKey, encryptedClip!);
-        await exportService.ExportToXmlAsync([encryptedClip], [], xmlPath);
+        // Its stored content goes in the file, as the Export dialog does
+        await exportService.ExportToXmlAsync([await clipService.GetStoredCopyAsync(_testDatabaseKey, encryptedClip)], [], xmlPath);
 
         // Verify XML contains encrypted data
         var xmlContent = await File.ReadAllTextAsync(xmlPath);
@@ -566,9 +565,8 @@ public class ExportImportIntegrationTests : IntegrationTestBase
         // Act 2 - Export, import, decrypt cycle
         var exportService = CreateExportImportService();
         var xmlPath = CreateTempFilePath(".xml");
-        // Its content is loaded first, as the Export dialog does
-        await clipService.LoadBlobDataAsync(_testDatabaseKey, encryptedClip!);
-        await exportService.ExportToXmlAsync([encryptedClip], [], xmlPath);
+        // Its stored content goes in the file, as the Export dialog does
+        await exportService.ExportToXmlAsync([await clipService.GetStoredCopyAsync(_testDatabaseKey, encryptedClip)], [], xmlPath);
 
         var importData = await exportService.ImportFromXmlAsync(xmlPath);
         var importedClip = importData.Clips[0];

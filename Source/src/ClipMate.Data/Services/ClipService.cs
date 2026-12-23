@@ -96,7 +96,25 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task UpdateAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         ArgumentNullException.ThrowIfNull(clip);
+
+        // The title of an encrypted clip is stored encrypted, but the clip list holds it decrypted while it is unlocked
+        if (clip is { Encrypted: true, CustomTitle: false } && await GetRepository(databaseKey).GetByIdAsync(clip.Id, cancellationToken) is { } stored)
+        {
+            var shownTitle = clip.Title;
+            clip.Title = stored.Title;
+            try
+            {
+                await GetRepository(databaseKey).UpdateAsync(clip, cancellationToken);
+            }
+            finally
+            {
+                clip.Title = shownTitle;
+            }
+
+            return;
+        }
 
         var repository = GetRepository(databaseKey);
         await repository.UpdateAsync(clip, cancellationToken);
@@ -105,6 +123,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task DeleteAsync(string databaseKey, Guid id, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.DeleteAsync(id, cancellationToken);
     }
@@ -112,6 +131,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<int> DeleteOlderThanAsync(string databaseKey, DateTime olderThan, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
 
         // Get all clips older than the specified date
@@ -135,6 +155,8 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<bool> ConvertFilePointerToTextAsync(string databaseKey, Guid clipId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [clipId], cancellationToken);
         var repository = GetRepository(databaseKey);
         return await repository.ConvertFilePointerToTextAsync(clipId, cancellationToken);
     }
@@ -142,20 +164,41 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<Clip?> TransformTextAsync(string databaseKey, Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [clipId], cancellationToken);
         var repository = GetRepository(databaseKey);
         return await repository.TransformTextAsync(clipId, transform, titleTransform, cancellationToken);
     }
 
     /// <inheritdoc />
+    public async Task<Clip?> RestoreTextAsync(string databaseKey, ClipTextChange change, CancellationToken cancellationToken = default)
+    {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [change.ClipId], cancellationToken);
+        var repository = GetRepository(databaseKey);
+        return await repository.RestoreTextAsync(change, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<bool> MoveClipSortOrderAsync(string databaseKey, Guid clipId, bool toTop, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         return await repository.MoveClipSortOrderAsync(clipId, toTop, cancellationToken);
     }
 
     /// <inheritdoc />
+    public async Task<int> ResequenceSortKeysAsync(string databaseKey, IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default)
+    {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        var repository = GetRepository(databaseKey);
+        return await repository.ResequenceSortKeysAsync(clipIds, start, step, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<Clip> CopyClipAsync(string databaseKey, Guid sourceClipId, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         var sourceClip = await repository.GetByIdAsync(sourceClipId, cancellationToken);
         if (sourceClip == null)
@@ -164,7 +207,12 @@ public class ClipService : IClipService
         // Create new clip with same content
         var copiedClip = new Clip
         {
-            Title = $"{sourceClip.Title} (Copy)",
+            Title = TitleOfCopy(sourceClip),
+            CustomTitle = sourceClip is { Encrypted: true, CustomTitle: true },
+            Encrypted = sourceClip.Encrypted,
+            EncryptionSalt = sourceClip.EncryptionSalt,
+            EncryptionIv = sourceClip.EncryptionIv,
+            EncryptionMethod = sourceClip.EncryptionMethod,
             TextContent = sourceClip.TextContent,
             RtfContent = sourceClip.RtfContent,
             HtmlContent = sourceClip.HtmlContent,
@@ -173,7 +221,7 @@ public class ClipService : IClipService
             ContentHash = sourceClip.ContentHash,
             Type = sourceClip.Type,
             CollectionId = targetCollectionId,
-            CapturedAt = DateTime.UtcNow,
+            CapturedAt = DateTimeOffset.Now,
         };
 
         var createdClip = ((ClipAdded)await _clipStore.AddAsync(databaseKey, copiedClip, targetCollectionId, null, false, cancellationToken)).Clip;
@@ -190,6 +238,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task<bool> MoveClipAsync(string databaseKey, Guid clipId, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         var clip = await repository.GetByIdAsync(clipId, cancellationToken);
         if (clip == null)
@@ -206,6 +255,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task MoveClipsToCollectionAsync(string databaseKey, List<Guid> clipIds, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.MoveClipsToCollectionAsync(clipIds, targetCollectionId);
         _logger.LogInformation("Moved {Count} clips to collection {CollectionId} in database {DatabaseKey}",
@@ -215,6 +265,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task SoftDeleteClipsAsync(string databaseKey, List<Guid> clipIds, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.SoftDeleteClipsAsync(clipIds);
         _logger.LogInformation("Soft-deleted {Count} clips to Trashcan in database {DatabaseKey}",
@@ -224,6 +275,7 @@ public class ClipService : IClipService
     /// <inheritdoc />
     public async Task RestoreClipsAsync(string databaseKey, List<Guid> clipIds, Guid targetCollectionId, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         var repository = GetRepository(databaseKey);
         await repository.RestoreClipsAsync(clipIds, targetCollectionId);
         _logger.LogInformation("Restored {Count} clips from Trashcan to collection {CollectionId} in database {DatabaseKey}",
@@ -237,6 +289,8 @@ public class ClipService : IClipService
         Guid targetCollectionId,
         CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(targetDatabaseKey);
+
         _logger.LogInformation("Copying clip {ClipId} from database {SourceDb} to database {TargetDb}, collection {CollectionId}",
             sourceClipId, sourceDatabaseKey, targetDatabaseKey, targetCollectionId);
 
@@ -249,7 +303,12 @@ public class ClipService : IClipService
         // Create new clip in target database
         var copiedClip = new Clip
         {
-            Title = $"{sourceClip.Title} (Copy)",
+            Title = TitleOfCopy(sourceClip),
+            CustomTitle = sourceClip is { Encrypted: true, CustomTitle: true },
+            Encrypted = sourceClip.Encrypted,
+            EncryptionSalt = sourceClip.EncryptionSalt,
+            EncryptionIv = sourceClip.EncryptionIv,
+            EncryptionMethod = sourceClip.EncryptionMethod,
             // NOTE: Don't copy non-persisted properties (TextContent, RtfContent, HtmlContent, ImageData, FilePathsJson)
             // These are loaded from BLOB tables when needed and aren't stored in the Clips table
             ContentHash = sourceClip.ContentHash,
@@ -374,6 +433,14 @@ public class ClipService : IClipService
     }
 
     /// <summary>
+    /// The title of a copy. An encrypted title is kept as stored: text added to it would make it impossible to decrypt.
+    /// A custom title is never encrypted, so a copy of an encrypted clip must also keep that it is custom.
+    /// </summary>
+    private static string? TitleOfCopy(Clip source) => source is { Encrypted: true, CustomTitle: false }
+        ? source.Title
+        : $"{source.Title} (Copy)";
+
+    /// <summary>
     /// Builds the new local clip for Copy to local: every stored field of the original, including the encryption
     /// fields (salt, IV, method) that keep an encrypted clip decryptable, but with a new ID, the target collection
     /// and no folder. The title is copied as stored, since an encrypted title is ciphertext. The user is left unset, as for
@@ -432,6 +499,10 @@ public class ClipService : IClipService
         Guid targetCollectionId,
         CancellationToken cancellationToken = default)
     {
+        // The clip is deleted from its Database after the copy, so refuse before copying anything
+        _databaseContextFactory.ThrowIfReadOnly(sourceDatabaseKey);
+        _databaseContextFactory.ThrowIfReadOnly(targetDatabaseKey);
+
         _logger.LogInformation("Moving clip {ClipId} from database {SourceDb} to database {TargetDb}, collection {CollectionId}",
             sourceClipId, sourceDatabaseKey, targetDatabaseKey, targetCollectionId);
 
@@ -466,7 +537,11 @@ public class ClipService : IClipService
                 return;
             }
 
-            content.PopulateContent(clip);
+            if (!content.PopulateReadableContent(clip, _blobCacheService.GetDecryptedBlobs(clip.Id)))
+            {
+                _logger.LogDebug("Clip {ClipId} is encrypted and locked, so its content isn't loaded", clip.Id);
+                return;
+            }
 
             _logger.LogDebug("Loaded blob data for clip: {ClipId} from database {DatabaseKey}", clip.Id, databaseKey);
         }
@@ -484,7 +559,7 @@ public class ClipService : IClipService
             throw new ArgumentException("SQL query cannot be null or empty.", nameof(sqlQuery));
 
         // Replace placeholders with actual values
-        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit);
+        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit, _configurationService.Configuration.Export);
 
         _logger.LogDebug("Executing virtual collection SQL query: {Query}", processedQuery);
 
@@ -515,7 +590,7 @@ public class ClipService : IClipService
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
 
-        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit);
+        var processedQuery = VirtualCollectionSql.ReplacePlaceholders(sqlQuery, retentionLimit, _configurationService.Configuration.Export);
         _logger.LogDebug("Executing virtual collection SQL query for clips {Offset} to {Last}: {Query}", offset, offset + count - 1, processedQuery);
 
         try
@@ -789,13 +864,51 @@ public class ClipService : IClipService
         return databaseKeyOrPath;
     }
 
+    /// <summary>
+    /// Throws if any of these clips is in a collection with Read Only set, whose clips can be moved and deleted but not
+    /// edited, as in ClipMate 7.
+    /// </summary>
+    private async Task ThrowIfInReadOnlyCollectionAsync(string databaseKey, IReadOnlyList<Guid> clipIds, CancellationToken cancellationToken)
+    {
+        var clipRepository = GetRepository(databaseKey);
+        var collectionRepository = _databaseContextFactory.GetCollectionRepository(databaseKey);
+        var editable = new HashSet<Guid>();
+
+        foreach (var item in clipIds)
+        {
+            Clip? clip;
+            try
+            {
+                clip = await clipRepository.GetByIdAsync(item, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The edit fails on this clip in the same way, and must still reach the others
+                _logger.LogWarning(ex, "Clip {ClipId} could not be read to check its collection", item);
+                continue;
+            }
+
+            if (clip?.CollectionId is not { } collectionId || editable.Contains(collectionId))
+                continue;
+
+            if (await collectionRepository.GetByIdAsync(collectionId, cancellationToken) is { ReadOnly: true })
+                throw new InvalidOperationException(CollectionMessages.ReadOnly);
+
+            editable.Add(collectionId);
+        }
+    }
+
     #region Encryption Methods
 
     /// <inheritdoc />
     public async Task<int> EncryptClipsAsync(string databaseKey, IReadOnlyList<Guid> clipIds, EncryptionKey encryptionKey, CancellationToken cancellationToken = default)
     {
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
         ArgumentNullException.ThrowIfNull(clipIds);
         ArgumentNullException.ThrowIfNull(encryptionKey);
+
+        // Checked for all of them first: a failure of a single clip below is logged and skipped
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, clipIds, cancellationToken);
 
         var encryptedCount = 0;
         var clipRepository = GetRepository(databaseKey);
@@ -859,6 +972,9 @@ public class ClipService : IClipService
                 clip.ImageData = null;
 
                 await clipRepository.UpdateAsync(clip, cancellationToken);
+
+                // Content decrypted in memory earlier would show the clip as unlocked
+                _blobCacheService.ClearClip(item);
                 encryptedCount++;
 
                 _logger.LogInformation("Successfully encrypted clip {ClipId}", item);
@@ -873,10 +989,73 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
+    public async Task SaveEncryptedTextAsync(string databaseKey, Guid clipId, Guid clipDataId, string text, string? title, EncryptionKey encryptionKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(encryptionKey);
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [clipId], cancellationToken);
+
+        var clipRepository = GetRepository(databaseKey);
+        var blobRepository = _databaseContextFactory.GetBlobRepository(databaseKey);
+        var clip = await clipRepository.GetByIdAsync(clipId, cancellationToken);
+        var blob = (await blobRepository.GetTextByClipIdAsync(clipId, cancellationToken)).FirstOrDefault(p => p.ClipDataId == clipDataId);
+
+        // One field of a clip can't change format on its own, so clips in the legacy format aren't edited
+        if (clip is not { Encrypted: true, EncryptionMethod: EncryptionMetadata.AesGcmAlgorithm, EncryptionSalt: { Length: > 0 } salt } || blob == null)
+            throw new InvalidOperationException($"The text of clip {clipId} can't be saved encrypted.");
+
+        // The other fields keep their salt and passphrase, so this one must have the same: fails unless the key opens it
+        var metadata = new EncryptionMetadata(salt, string.Empty, EncryptionMetadata.AesGcmAlgorithm, 0);
+        byte[] storedText;
+        try
+        {
+            storedText = Convert.FromBase64String(blob.Data);
+        }
+        catch (FormatException ex)
+        {
+            throw new InvalidOperationException($"The stored text of clip {clipId} isn't encrypted.", ex);
+        }
+
+        await _encryptionService.DecryptAsync(storedText, metadata, encryptionKey, ClipContentEncryption.Iterations);
+
+        // Everything is encrypted before anything is stored
+        var encryptedText = await EncryptAsync(text);
+        var encryptedTitle = clip.CustomTitle || string.IsNullOrWhiteSpace(title)
+            ? clip.Title
+            : await EncryptAsync(title);
+
+        blob.Data = encryptedText;
+        await blobRepository.UpdateTextAsync(blob, cancellationToken);
+
+        clip.Title = encryptedTitle;
+        clip.ContentHash = string.Empty;
+        clip.Checksum = 0;
+        await clipRepository.UpdateAsync(clip, cancellationToken);
+
+        // The clip is shown with this title until it is locked
+        if (!clip.CustomTitle && !string.IsNullOrWhiteSpace(title) && _blobCacheService.GetDecryptedBlobs(clipId) is { } unlocked)
+            unlocked.Title = title;
+
+        _logger.LogInformation("Saved an edit of encrypted clip {ClipId}", clipId);
+        return;
+
+        async Task<string> EncryptAsync(string value)
+        {
+            var result = await _encryptionService.EncryptAsync(Encoding.UTF8.GetBytes(value), encryptionKey, ClipContentEncryption.Iterations, metadata);
+            return Convert.ToBase64String(result.EncryptedData);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<int> DecryptClipsAsync(string databaseKey, IReadOnlyList<Guid> clipIds, EncryptionKey encryptionKey, bool isPermanent = false, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(clipIds);
         ArgumentNullException.ThrowIfNull(encryptionKey);
+
+        // Failures of single clips are logged and skipped, so a Database that refuses them all is checked here
+        if (isPermanent)
+            _databaseContextFactory.ThrowIfReadOnly(databaseKey);
 
         var decryptedCount = 0;
         var clipRepository = GetRepository(databaseKey);
@@ -938,7 +1117,7 @@ public class ClipService : IClipService
             return false;
         }
 
-        // A Remote Database is read-only: its clips can be decrypted for viewing here, never decrypted in place
+        // The clips of a read-only Database can be decrypted for viewing here, never decrypted in place
         if (isPermanent && _databases.Get(databaseKey).IsReadOnly)
             throw new InvalidOperationException($"A clip in a read-only Database cannot be decrypted permanently: {DatabaseMessages.ReadOnly}");
 
@@ -952,6 +1131,7 @@ public class ClipService : IClipService
         IReadOnlyList<BlobJpg> jpgBlobs;
         IReadOnlyList<BlobPng> pngBlobs;
         IReadOnlyList<BlobBlob> binaryBlobs;
+        var storedTitle = clip.Title;
         if (blobRepository != null)
         {
             textBlobs = await blobRepository.GetTextByClipIdAsync(clip.Id, cancellationToken);
@@ -966,6 +1146,9 @@ public class ClipService : IClipService
             jpgBlobs = content?.JpgBlobs ?? [];
             pngBlobs = content?.PngBlobs ?? [];
             binaryBlobs = content?.BinaryBlobs ?? [];
+
+            // An edit may have changed the title since the clip list was loaded
+            storedTitle = content?.Clip.Title ?? storedTitle;
         }
 
         // Decrypt into detached copies, so nothing is written (or left modified on a tracked entity) unless every
@@ -1045,21 +1228,19 @@ public class ClipService : IClipService
         }
 
         // Decrypt Title (if it was encrypted)
-        var decryptedTitle = clip.Title;
-        if (!clip.CustomTitle && TitleLooksEncrypted(clip.Title, metadata, out var encryptedTitleBytes))
+        var decryptedTitle = storedTitle;
+        if (!clip.CustomTitle && TitleLooksEncrypted(storedTitle, metadata, out var encryptedTitleBytes))
         {
             if (await TryDecryptFieldAsync(encryptedTitleBytes, "title", clip.Id) is { } decryptedTitleBytes)
                 decryptedTitle = Encoding.UTF8.GetString(decryptedTitleBytes);
             else
                 decryptedTitle = "This clip is encrypted - unable to display.";
         }
-        else if (!clip.CustomTitle && !string.IsNullOrWhiteSpace(clip.Title))
-            _logger.LogDebug("Title for clip {ClipId} does not look encrypted (length: {Length}), keeping as-is", clip.Id, clip.Title.Length);
+        else if (!clip.CustomTitle && !string.IsNullOrWhiteSpace(storedTitle))
+            _logger.LogDebug("Title for clip {ClipId} does not look encrypted (length: {Length}), keeping as-is", clip.Id, storedTitle.Length);
 
         if (failedFields > 0 && decryptedFields == 0)
             throw new CryptographicException("The clip could not be decrypted. Incorrect encryption key or corrupted data.");
-
-        clip.Title = decryptedTitle;
 
         // For temporary decryption, cache the decrypted BLOBs and set in-memory flag
         if (!isPermanent)
@@ -1070,7 +1251,10 @@ public class ClipService : IClipService
                 decryptedJpg.AsReadOnly(),
                 decryptedPng.AsReadOnly(),
                 decryptedBinary.AsReadOnly()
-            );
+            )
+            {
+                Title = decryptedTitle,
+            };
 
             _logger.LogDebug("Decrypted {Count} BLOB entities for viewing (no persistence)",
                 decryptedText.Count + decryptedJpg.Count + decryptedPng.Count + decryptedBinary.Count);
@@ -1084,7 +1268,7 @@ public class ClipService : IClipService
             _blobCacheService.CacheDecryptedBlobs(clip.Id, decryptedData, expiration, OnCacheExpired);
 
             // Mark as decrypted in-memory (for ClipList icon/title display)
-            clip.IsDecrypted = true;
+            clip.ShowUnlocked(decryptedTitle);
             _logger.LogInformation("Temporarily decrypted clip {ClipId} for viewing (cached for {Minutes} minutes)",
                 clip.Id, expiration == TimeSpan.MaxValue
                     ? "until shutdown"
@@ -1098,8 +1282,10 @@ public class ClipService : IClipService
             CopyData(decryptedPng, pngBlobs, (target, source) => target.Data = source.Data);
             CopyData(decryptedBinary, binaryBlobs, (target, source) => target.Data = source.Data);
 
+            clip.Title = decryptedTitle;
             clip.Encrypted = false;
             clip.IsDecrypted = false;
+            clip.LockedTitle = null;
             clip.EncryptionSalt = null;
             clip.EncryptionIv = null;
             clip.EncryptionMethod = null;
@@ -1122,7 +1308,8 @@ public class ClipService : IClipService
             {
                 // Hashed from a scratch clip, so the stored clip's transient content stays unloaded
                 var hashSource = new Clip { Id = clip.Id };
-                await LoadBlobDataAsync(databaseKey, hashSource, cancellationToken);
+                var content = await _databases.Get(databaseKey).GetClipContentAsync(clip.Id, cancellationToken);
+                content?.PopulateContent(hashSource);
                 clip.ContentHash = ContentHasher.HashClip(hashSource);
                 clip.Checksum = ContentHasher.Checksum(clip.ContentHash);
             }
@@ -1133,6 +1320,7 @@ public class ClipService : IClipService
             }
 
             await clipRepository!.UpdateAsync(clip, cancellationToken);
+            _blobCacheService.ClearClip(clip.Id);
             _logger.LogInformation("Permanently decrypted clip {ClipId} - cleared encryption flags and saved decrypted content", clip.Id);
         }
 
@@ -1184,6 +1372,27 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
+    public void ShowLockState(IEnumerable<Clip> clips)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+
+        foreach (var item in clips.Where(p => p.Encrypted))
+        {
+            if (_blobCacheService.GetDecryptedBlobs(item.Id) is { } unlocked)
+                item.ShowUnlocked(unlocked.Title);
+            else
+                item.ShowLocked();
+        }
+    }
+
+    /// <inheritdoc />
+    public void KeepUnlocked(Guid clipId, int? minutes)
+    {
+        if (_blobCacheService.GetDecryptedBlobs(clipId) is { } unlocked)
+            _blobCacheService.CacheDecryptedBlobs(clipId, unlocked, minutes is { } value ? TimeSpan.FromMinutes(value) : TimeSpan.MaxValue, OnCacheExpired);
+    }
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<Guid>> LockClipsAsync(string databaseKey, IReadOnlyList<Guid>? clipIds = null, CancellationToken cancellationToken = default)
     {
         // Get all currently cached (temporarily decrypted) clip IDs
@@ -1216,71 +1425,17 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
-    public async Task LoadEncryptedContentAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default)
+    public async Task<Clip> GetStoredCopyAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(clip);
 
-        // Only load if clip is encrypted and NOT already decrypted (decrypted content comes from cache)
-        if (!clip.Encrypted || clip.IsDecrypted)
-        {
-            _logger.LogDebug("Clip {ClipId} is not encrypted or already decrypted, skipping encrypted content load", clip.Id);
-            return;
-        }
+        var copy = clip.WithText(null);
+        copy.ShowLocked(); // The stored title, not the decrypted one
+        copy.ClearContent();
+        var content = await _databases.Get(databaseKey).GetClipContentAsync(clip.Id, cancellationToken);
+        content?.PopulateContent(copy);
 
-        var blobRepository = _databaseContextFactory.GetBlobRepository(databaseKey);
-
-        // Load encrypted base64 data from BLOB tables into transient properties
-        switch (clip.Type)
-        {
-            case ClipType.Text:
-            case ClipType.Html:
-            case ClipType.RichText:
-                var textBlobs = await blobRepository.GetTextByClipIdAsync(clip.Id, cancellationToken);
-                if (textBlobs.Count > 0)
-                {
-                    // Set encrypted base64 data into TextContent
-                    clip.TextContent = textBlobs[0].Data;
-                    _logger.LogDebug("Loaded encrypted text content (base64) for clip {ClipId}", clip.Id);
-                }
-
-                break;
-
-            case ClipType.Image:
-                // Try PNG first, then JPG
-                var pngBlobs = await blobRepository.GetPngByClipIdAsync(clip.Id, cancellationToken);
-                if (pngBlobs.Count > 0)
-                {
-                    clip.ImageData = pngBlobs[0].Data;
-                    _logger.LogDebug("Loaded encrypted PNG content for clip {ClipId}", clip.Id);
-                }
-                else
-                {
-                    var jpgBlobs = await blobRepository.GetJpgByClipIdAsync(clip.Id, cancellationToken);
-                    if (jpgBlobs.Count > 0)
-                    {
-                        clip.ImageData = jpgBlobs[0].Data;
-                        _logger.LogDebug("Loaded encrypted JPG content for clip {ClipId}", clip.Id);
-                    }
-                }
-
-                break;
-
-            case ClipType.Files:
-                // Files typically stored as binary BLOBs
-                var binaryBlobs = await blobRepository.GetBlobByClipIdAsync(clip.Id, cancellationToken);
-                if (binaryBlobs.Count > 0)
-                {
-                    // Store in TextContent as base64 for file paths JSON
-                    var textBlobsForFiles = await blobRepository.GetTextByClipIdAsync(clip.Id, cancellationToken);
-                    if (textBlobsForFiles.Count > 0)
-                    {
-                        clip.FilePathsJson = textBlobsForFiles[0].Data;
-                        _logger.LogDebug("Loaded encrypted file paths for clip {ClipId}", clip.Id);
-                    }
-                }
-
-                break;
-        }
+        return copy;
     }
 
     #endregion

@@ -229,6 +229,15 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     }
 
     /// <summary>
+    /// Fills the toolbar's Select Collection menu as it opens.
+    /// </summary>
+    private void SelectCollectionMenu_Opening(object? sender, CancelEventArgs e)
+    {
+        if (sender is PopupMenu menu)
+            SelectCollectionMenu.Populate(menu, _serviceProvider.GetRequiredService<CollectionTreeViewModel>());
+    }
+
+    /// <summary>
     /// Dynamically populates Copy to Collection dropdown when opened.
     /// </summary>
     private void CopyToCollectionDropdown_GetItemData(object sender, EventArgs e)
@@ -253,6 +262,10 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
             {
                 foreach (var (databaseKey, context) in databaseContexts)
                 {
+                    // Nothing can be copied or moved into a read-only Database
+                    if (_configurationService.Configuration.IsDatabaseReadOnly(databaseKey))
+                        continue;
+
                     // Get all collections from this database, then filter non-virtual in memory
                     var allCollections = context.Collections
                         .OrderBy(p => p.SortKey)
@@ -333,6 +346,10 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
             {
                 foreach (var (databaseKey, context) in databaseContexts)
                 {
+                    // Nothing can be copied or moved into a read-only Database
+                    if (_configurationService.Configuration.IsDatabaseReadOnly(databaseKey))
+                        continue;
+
                     // Get all collections from this database, then filter non-virtual in memory
                     var allCollections = context.Collections
                         .OrderBy(p => p.SortKey)

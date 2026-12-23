@@ -94,6 +94,7 @@ public partial class MainMenuViewModel : ObservableObject,
     {
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
         _undoService = undoService ?? throw new ArgumentNullException(nameof(undoService));
+        _undoService.LastChangeChanged += OnLastTextChangeChanged;
         _clipViewerWindowManager = clipViewerWindowManager ?? throw new ArgumentNullException(nameof(clipViewerWindowManager));
         _clipboardService = clipboardService ?? throw new ArgumentNullException(nameof(clipboardService));
         _appendMode = appendMode ?? throw new ArgumentNullException(nameof(appendMode));
@@ -134,6 +135,12 @@ public partial class MainMenuViewModel : ObservableObject,
         // Subscribe to clip selection changes to update CanExecute for encryption commands
         if (_clipListViewModel != null)
         {
+            _clipListViewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ClipListViewModel.SelectedClip))
+                    UndoCommand.NotifyCanExecuteChanged();
+            };
+
             _clipListViewModel.SelectedClips.CollectionChanged += (_, _) =>
             {
                 EncryptClipsCommand.NotifyCanExecuteChanged();
@@ -155,6 +162,12 @@ public partial class MainMenuViewModel : ObservableObject,
     /// This property is read directly from the auto-append service for live state.
     /// </summary>
     public bool IsAutoAppendActive => _appendMode.IsActive;
+
+    /// <summary>
+    /// Gets whether the toolbar's Select Collection button opens its menu, instead of going to the next collection.
+    /// </summary>
+    public bool SelectCollectionShowsMenu =>
+        _configurationService.Configuration.Preferences.CollectionIconClickBehavior == CollectionIconClickBehavior.MenuAppears;
 
     /// <summary>
     /// Gets whether QuickPrint is enabled (bypasses print preview dialog).
@@ -217,6 +230,7 @@ public partial class MainMenuViewModel : ObservableObject,
     {
         _messenger.UnregisterAll(this);
         _powerPaste.StateChanged -= OnPowerPasteStateChanged;
+        _undoService.LastChangeChanged -= OnLastTextChangeChanged;
         _configurationService.Saved -= OnConfigurationSaved;
     }
 
@@ -269,6 +283,7 @@ public partial class MainMenuViewModel : ObservableObject,
         OnPropertyChanged(nameof(IsExplodeMode));
         OnPropertyChanged(nameof(IsLoopMode));
         OnPropertyChanged(nameof(IsOutboundFilterEnabled));
+        OnPropertyChanged(nameof(SelectCollectionShowsMenu));
     }
 
     /// <summary>
@@ -516,14 +531,15 @@ public partial class MainMenuViewModel : ObservableObject,
     // ==========================
 
     [RelayCommand(CanExecute = nameof(CanUndo))]
-    private void Undo()
-    {
-        var previousState = _undoService.Undo();
-        if (previousState != null)
-            _messenger.Send(new RestoreTextStateEvent(previousState));
-    }
+    private void Undo() => _messenger.Send(new UndoTextChangeRequestedEvent());
 
-    private bool CanUndo() => _undoService.CanUndo;
+    /// <summary>
+    /// Undo is offered only while a clip it would change is selected, so it never changes one the user isn't looking at.
+    /// </summary>
+    private bool CanUndo() =>
+        _clipListViewModel != null && _undoService.LastChange?.Includes(_clipListViewModel.CurrentDatabaseKey, _clipListViewModel.SelectedClip?.Id) == true;
+
+    private void OnLastTextChangeChanged(object? sender, EventArgs e) => UiThread.Run(UndoCommand.NotifyCanExecuteChanged);
 
     [RelayCommand]
     private void SelectAll() => _messenger.Send(new SelectAllClipsRequestedEvent());
@@ -800,7 +816,13 @@ public partial class MainMenuViewModel : ObservableObject,
     private void SwitchToFavoriteCollection() => _messenger.Send(new SwitchToFavoriteCollectionRequestedEvent());
 
     [RelayCommand]
-    private void SelectCollection() => _messenger.Send(new SelectCollectionRequestedEvent());
+    private void SelectCollection()
+    {
+        if (SelectCollectionShowsMenu)
+            _messenger.Send(new SelectCollectionRequestedEvent());
+        else
+            _messenger.Send(new SelectNextCollectionRequestedEvent());
+    }
 
     [RelayCommand]
     private void OpenSourceUrl() => _messenger.Send(new OpenSourceUrlRequestedEvent());

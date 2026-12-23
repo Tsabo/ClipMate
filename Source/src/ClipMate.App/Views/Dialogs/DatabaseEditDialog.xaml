@@ -124,7 +124,12 @@
                     <dxe:CheckEdit x:Name="ReadOnlyCheckBox"
                                    Content="Read Only?"
                                    IsChecked="{Binding ReadOnly, Mode=TwoWay}"
-                                   ToolTip="Prevent modifications to this database" />
+                                   ToolTip="Nothing in this database can be added, changed or deleted. New clips go to another database." />
+                    <TextBlock Text="{Binding ReadOnlyConflictMessage}"
+                               Visibility="{Binding HasReadOnlyConflict, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               TextWrapping="Wrap"
+                               Margin="20,5,0,0"
+                               Foreground="{DynamicResource WarningForegroundBrush}" />
                 </StackPanel>
             </dxlc:LayoutItem>
 
@@ -160,28 +165,6 @@
                              Content="After Every Hour Of Idle Time"
                              IsChecked="{Binding CleanupMethod, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static config:CleanupMethod.AfterHourIdle}}"
                              ToolTip="Run cleanup after one hour of inactivity" />
-                </UniformGrid>
-            </dxlc:LayoutGroup>
-
-            <!-- Temp File Location -->
-            <dxlc:LayoutGroup View="GroupBox" Header="Temp File Location" Orientation="Horizontal">
-                <UniformGrid Rows="2" Columns="2" HorizontalAlignment="Stretch">
-                    <RadioButton x:Name="TempDatabaseDirRadio"
-                             Content="Database directory"
-                             IsChecked="{Binding TempFileLocation, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static config:TempFileLocation.DatabaseDirectory}}"
-                             ToolTip="Store temporary files in the database directory (best performance for local databases)" />
-                    <RadioButton x:Name="TempSystemTmpRadio"
-                             Content="System TMP directory"
-                             IsChecked="{Binding TempFileLocation, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static config:TempFileLocation.SystemTmp}}"
-                             ToolTip="Store temporary files in the system temp directory" />
-                    <RadioButton x:Name="TempProgramDirRadio"
-                             Content="Program directory"
-                             IsChecked="{Binding TempFileLocation, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static config:TempFileLocation.ProgramDirectory}}"
-                             ToolTip="Store temporary files in the ClipMate program directory" />
-                    <RadioButton x:Name="TempClipMateDirRadio"
-                             Content="ClipMate Temp directory"
-                             IsChecked="{Binding TempFileLocation, Converter={StaticResource EnumToBooleanConverter}, ConverterParameter={x:Static config:TempFileLocation.ClipMateTemp}}"
-                             ToolTip="Store temporary files in ClipMate's dedicated temp directory" />
                 </UniformGrid>
             </dxlc:LayoutGroup>
 

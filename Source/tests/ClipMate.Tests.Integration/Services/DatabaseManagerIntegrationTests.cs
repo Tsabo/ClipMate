@@ -273,6 +273,8 @@ public class DatabaseManagerIntegrationTests : IntegrationTestBase
             return context;
         }
 
+        public bool IsReadOnly(string databaseKeyOrPath) => false;
+
         public void RegisterDatabase(string databasePath)
         {
             _registeredPaths.Add(databasePath);

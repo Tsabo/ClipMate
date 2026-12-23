@@ -30,6 +30,8 @@ Turn on Append mode to automatically combine all newly copied data:
 3. Each new copy operation adds to the growing clip
 4. Click the button again to turn off Auto-Append
 
+Encrypting the growing clip also turns Auto-Append off. Your next copy is captured as a new clip.
+
 When capturing in Auto-Append mode, you'll hear a different sound to indicate data is being appended rather than captured as a new clip.
 
 ## Append Rules

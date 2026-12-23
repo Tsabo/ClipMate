@@ -45,6 +45,7 @@ public class ClipOperationsCoordinator :
     IRecipient<ShiftTextRequestedEvent>,
     IRecipient<StripNonTextRequestedEvent>,
     IRecipient<CaseConversionRequestedEvent>,
+    IRecipient<UndoTextChangeRequestedEvent>,
     IRecipient<ShowClipPropertiesRequestedEvent>,
     IRecipient<ClipSelectedEvent>,
     IRecipient<EncryptClipsRequestedEvent>,
@@ -60,6 +61,7 @@ public class ClipOperationsCoordinator :
     private const string _macroIcon = "⌨";
 
     private readonly IActiveWindowService _activeWindowService;
+    private readonly IAppendMode _appendMode;
     private readonly ClipListViewModel _clipListViewModel;
     private readonly IClipService _clipService;
     private readonly ICollectionService _collectionService;
@@ -73,9 +75,11 @@ public class ClipOperationsCoordinator :
     private readonly ISearchService _searchService;
     private readonly IServiceProvider _serviceProvider;
     private readonly TextTransformService _textTransformService;
+    private readonly IUndoService _undoService;
 
     // Guard flag to prevent infinite decryption loop
     private bool _isDecryptingClip;
+    private Guid? _selectedClipId;
 
     public ClipOperationsCoordinator(IActiveWindowService activeWindowService,
         ClipListViewModel clipListViewModel,
@@ -90,10 +94,14 @@ public class ClipOperationsCoordinator :
         IServiceProvider serviceProvider,
         ICurrentClipWriter currentClipWriter,
         TextTransformService textTransformService,
+        IUndoService undoService,
+        IAppendMode appendMode,
         ILogger<ClipOperationsCoordinator> logger)
     {
+        _appendMode = appendMode ?? throw new ArgumentNullException(nameof(appendMode));
         _currentClipWriter = currentClipWriter ?? throw new ArgumentNullException(nameof(currentClipWriter));
         _textTransformService = textTransformService ?? throw new ArgumentNullException(nameof(textTransformService));
+        _undoService = undoService ?? throw new ArgumentNullException(nameof(undoService));
         _activeWindowService = activeWindowService ?? throw new ArgumentNullException(nameof(activeWindowService));
         _clipListViewModel = clipListViewModel ?? throw new ArgumentNullException(nameof(clipListViewModel));
         _collectionTreeViewModel = collectionTreeViewModel ?? throw new ArgumentNullException(nameof(collectionTreeViewModel));
@@ -131,6 +139,7 @@ public class ClipOperationsCoordinator :
         _messenger.Register<ShiftTextRequestedEvent>(this);
         _messenger.Register<StripNonTextRequestedEvent>(this);
         _messenger.Register<CaseConversionRequestedEvent>(this);
+        _messenger.Register<UndoTextChangeRequestedEvent>(this);
         _messenger.Register<ShowClipPropertiesRequestedEvent>(this);
         _messenger.Register<ClipSelectedEvent>(this);
         _messenger.Register<ShowEncryptionCancelledEvent>(this);
@@ -179,6 +188,9 @@ public class ClipOperationsCoordinator :
             return;
         }
 
+        if (await RejectIfInReadOnlyCollectionAsync(_clipListViewModel.GetSelectedClipsInDisplayOrder()))
+            return;
+
         var dialog = _serviceProvider.GetRequiredService<TextCleanupDialog>();
         dialog.Owner = _activeWindowService.DialogOwner;
         if (dialog.ShowDialog() != true)
@@ -211,18 +223,40 @@ public class ClipOperationsCoordinator :
             return;
         }
 
+        if (await RejectIfInReadOnlyCollectionAsync(selectedClips))
+            return;
+
         try
         {
+            await SaveClipEditsAsync();
+
             var changedCount = 0;
+            var textChanges = new List<ClipTextChange>();
             foreach (var clip in selectedClips)
             {
-                var changed = await _clipService.TransformTextAsync(databaseKey, clip.Id, transform, titleTransform);
+                var previousText = string.Empty;
+                var previousTitle = clip.Title;
+                var isTextChanged = false;
+                var changed = await _clipService.TransformTextAsync(databaseKey, clip.Id, p =>
+                {
+                    previousText = p;
+                    var text = transform(p);
+                    isTextChanged |= text != p;
+                    return text;
+                }, titleTransform == null ? null : p => titleTransform(previousTitle = p));
+
                 if (changed == null)
                     continue;
+
+                if (isTextChanged || titleTransform != null && changed.Title != previousTitle)
+                    textChanges.Add(new ClipTextChange(clip.Id, previousText, titleTransform == null ? changed.Title : previousTitle, changed.Title));
 
                 ShowConvertedClip(clip, changed);
                 changedCount++;
             }
+
+            if (textChanges.Count > 0)
+                _undoService.Record(new UndoableTextChange(databaseKey, textChanges));
 
             if (changedCount == 0)
             {
@@ -242,6 +276,61 @@ public class ClipOperationsCoordinator :
         {
             _logger.LogError(ex, "Failed to change the text of the selected clips");
             SendStatus("Error changing the selected clips", true);
+        }
+    }
+
+    /// <summary>
+    /// Handles Edit > Undo: puts back what the last edit or text tool changed, in the clips it changed.
+    /// </summary>
+    public async void Receive(UndoTextChangeRequestedEvent message)
+    {
+        if (_undoService.LastChange is not { } change)
+        {
+            _logger.LogDebug("Nothing to undo");
+            return;
+        }
+
+        if (RejectIfReadOnlyDatabase())
+            return;
+
+        var shownClips = _clipListViewModel.Clips.Where(p => change.Includes(change.DatabaseKey, p.Id)).ToList();
+        if (await RejectIfInReadOnlyCollectionAsync(shownClips))
+            return;
+
+        try
+        {
+            var restoredIds = new List<Guid>();
+            foreach (var clipChange in change.Clips)
+            {
+                var restored = await _clipService.RestoreTextAsync(change.DatabaseKey, clipChange);
+                if (restored == null)
+                    continue;
+
+                restoredIds.Add(restored.Id);
+                if (shownClips.FirstOrDefault(p => p.Id == restored.Id) is { } shown)
+                    ShowConvertedClip(shown, restored);
+            }
+
+            _undoService.Forget(change);
+
+            if (restoredIds.Count == 0)
+            {
+                SendStatus("Can't undo: the clip was deleted or encrypted since");
+                return;
+            }
+
+            // Show the text in the viewer
+            if (_clipListViewModel.SelectedClip is { } selectedClip)
+                _messenger.Send(new ClipSelectedEvent(selectedClip, change.DatabaseKey, false));
+
+            await _currentClipWriter.MakeCurrentAsync(change.DatabaseKey, restoredIds[0]);
+
+            SendStatus($"Undid the last change to {restoredIds.Count} clip(s)");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to undo the last text change");
+            SendStatus("Error undoing the last change", true);
         }
     }
 
@@ -273,6 +362,8 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ClipSelectedEvent message)
     {
+        _selectedClipId = message.SelectedClip?.Id;
+
         // Selections PowerPaste makes itself (following the sequence) are not the user's
         if (_powerPaste.State == PowerPasteState.Active
             && message is { IsUserSelection: true, SelectedClip: not null })
@@ -290,13 +381,18 @@ public class ClipOperationsCoordinator :
             }
         }
 
+        // Coming back to an unlocked clip starts its time again, as unlocking it did
+        if (message is { IsUserSelection: true, SelectedClip: { Encrypted: true, IsDecrypted: true } unlocked } && !_isDecryptingClip &&
+            EncryptionKeyDialogViewModel.TryRestartTime(unlocked.Id, out var minutes))
+            _clipService.KeepUnlocked(unlocked.Id, minutes);
+
         // Handle encrypted clip selection
         // Guard against re-entrant calls while decrypting (prevents infinite loop from context menu)
         if (message.SelectedClip is not { Encrypted: true, IsDecrypted: false } || _isDecryptingClip)
             return;
 
         _isDecryptingClip = true;
-        _logger.LogInformation("Selected clip {ClipId} is encrypted - prompting for passphrase", message.SelectedClip.Id);
+        _logger.LogInformation("Selected clip {ClipId} is encrypted", message.SelectedClip.Id);
 
         try
         {
@@ -318,7 +414,7 @@ public class ClipOperationsCoordinator :
                 // Use cached key and extend expiration
                 _logger.LogInformation("Using cached encryption key");
                 using var tempViewModel = new EncryptionKeyDialogViewModel(_messenger);
-                tempViewModel.InitializeForDecryption();
+                tempViewModel.InitializeForDecryption(_configurationService.Configuration.Encryption.DefaultKeyRetentionMinutes);
                 passphrase = tempViewModel.GetPassphrase();
 
                 // Get expiration setting from cached key
@@ -328,12 +424,19 @@ public class ClipOperationsCoordinator :
 
                 shouldCacheKey = true; // Re-associate this clip with the cached key
             }
+            else if (!_configurationService.Configuration.Encryption.AutoPromptForDecryption)
+            {
+                _logger.LogDebug("Not asking for the passphrase of clip {ClipId}: Auto-prompt for decryption is off", message.SelectedClip.Id);
+                SendStatus("This clip is encrypted");
+                _messenger.Send(new ShowEncryptionCancelledEvent());
+                return;
+            }
             else
             {
                 // Prompt for passphrase
                 var dialog = ActivatorUtilities.CreateInstance<EncryptionKeyDialog>(_serviceProvider);
                 dialog.Owner = _activeWindowService.DialogOwner;
-                dialog.ViewModel.InitializeForDecryption();
+                dialog.ViewModel.InitializeForDecryption(_configurationService.Configuration.Encryption.DefaultKeyRetentionMinutes);
 
                 var result = dialog.ShowDialog();
                 if (result != true)
@@ -386,17 +489,16 @@ public class ClipOperationsCoordinator :
                 tempViewModel.CacheKey(message.SelectedClip.Id);
             }
 
-            // Note: DecryptClipsAsync already sets IsDecrypted=true and decrypts the Title
-            // Update icon to show unlocked state (🔓 instead of 🔒)
-            if (message.SelectedClip.IconGlyph.StartsWith("🔒"))
-                message.SelectedClip.IconGlyph = message.SelectedClip.IconGlyph.Replace("🔒", "🔓");
-
             // Send ClipUpdatedMessage to trigger grid row refresh with the NOW-DECRYPTED title
             // This refreshes the UI without disrupting selection (unlike Remove/Insert pattern)
             _messenger.Send(new ClipUpdatedMessage(message.SelectedClip.Id, message.SelectedClip.Title));
 
             // Send ClipSelectedEvent to update ClipViewer with decrypted content
             _messenger.Send(new ClipSelectedEvent(message.SelectedClip, databaseKey));
+
+            // The clip was locked when it was selected, so it wasn't copied then
+            if (message.IsUserSelection && _selectedClipId == message.SelectedClip.Id && _powerPaste.State != PowerPasteState.Active)
+                await _currentClipWriter.MakeCurrentAsync(databaseKey, message.SelectedClip.Id);
         }
         catch (Exception ex)
         {
@@ -435,6 +537,9 @@ public class ClipOperationsCoordinator :
             return;
         }
 
+        if (await RejectIfInReadOnlyCollectionAsync(selectedClips))
+            return;
+
         try
         {
             var convertedCount = 0;
@@ -463,7 +568,7 @@ public class ClipOperationsCoordinator :
     public async void Receive(CopyToCollectionRequestedEvent message)
     {
         // Copying a remote clip to a collection is Copy to local
-        if (IsShowingReadOnlyDatabase())
+        if (_clipListViewModel.IsRemoteDatabase)
         {
             await CopyToLocalAsync(new CopyToLocalRequestedEvent(message.ClipIds));
             return;
@@ -489,6 +594,7 @@ public class ClipOperationsCoordinator :
         // Create and show collection picker dialog
         var dialog = new CollectionPickerDialog(_serviceProvider)
         {
+            WritableOnly = true,
             Message = $"Select a collection to copy {selectedClips.Count} clip(s) to:",
             Owner = _activeWindowService.DialogOwner,
         };
@@ -584,6 +690,7 @@ public class ClipOperationsCoordinator :
                 // The picker lists local collections only
                 var dialog = new CollectionPickerDialog(_serviceProvider)
                 {
+                    WritableOnly = true,
                     Message = $"Select a local collection to copy {clipIds.Count} clip(s) to:",
                     Owner = _activeWindowService.DialogOwner,
                 };
@@ -632,6 +739,9 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(CreateNewClipRequestedEvent message)
     {
+        if (RejectIfReadOnlyDatabase())
+            return;
+
         var currentCollectionId = _clipListViewModel.CurrentCollectionId;
 
         if (currentCollectionId == null)
@@ -656,7 +766,7 @@ public class ClipOperationsCoordinator :
                 Title = "New Clip",
                 TextContent = string.Empty,
                 CollectionId = currentCollectionId.Value,
-                CapturedAt = DateTimeOffset.UtcNow,
+                CapturedAt = DateTimeOffset.Now,
                 Type = ClipType.Text,
             };
 
@@ -698,7 +808,7 @@ public class ClipOperationsCoordinator :
         {
             var dialog = ActivatorUtilities.CreateInstance<EncryptionKeyDialog>(_serviceProvider);
             dialog.Owner = _activeWindowService.DialogOwner;
-            dialog.ViewModel.InitializeForDecryption();
+            dialog.ViewModel.InitializeForDecryption(_configurationService.Configuration.Encryption.DefaultKeyRetentionMinutes);
 
             var result = dialog.ShowDialog();
             if (result != true)
@@ -723,11 +833,14 @@ public class ClipOperationsCoordinator :
             var encryptionKey = EncryptionKey.FromPassphrase(passphraseString);
 
             // Permanently decrypt the selected clips
+            await SaveClipEditsAsync();
             var decryptedCount = await _clipService.DecryptClipsAsync(databaseKey, clipIds, encryptionKey, true);
             _logger.LogInformation("Decrypted {Count} of {Total} clip(s)", decryptedCount, clipIds.Count);
             SendStatus(decryptedCount == clipIds.Count
                 ? $"Decrypted {decryptedCount} clip(s)"
                 : $"Decrypted {decryptedCount} of {clipIds.Count} clip(s); the rest need the correct key");
+
+            ShowLockState(clipIds);
 
             // Request clip list reload to reflect decrypted state
             _messenger.Send(new ReloadClipsRequestedEvent());
@@ -740,14 +853,15 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
-    /// Handles DeleteClipsRequestedEvent to delete selected clips with confirmation.
+    /// Handles DeleteClipsRequestedEvent to send the selected clips to the Trashcan, asking first for clips in a safe collection.
     /// </summary>
     public async void Receive(DeleteClipsRequestedEvent message)
     {
         if (RejectIfReadOnlyDatabase())
             return;
 
-        var selectedClips = _clipListViewModel.SelectedClips;
+        // A copy: the selection can change while ClipMate looks up the collections or asks
+        var selectedClips = _clipListViewModel.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -756,18 +870,6 @@ public class ClipOperationsCoordinator :
         }
 
         var clipCount = selectedClips.Count;
-        var confirmMessage = clipCount == 1
-            ? $"Delete '{selectedClips[0].Title}'?"
-            : $"Delete {clipCount} clips?";
-
-        var result = DXMessageBox.Show(
-            confirmMessage,
-            "Confirm Delete",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
-        if (result != MessageBoxResult.Yes)
-            return;
 
         try
         {
@@ -779,6 +881,18 @@ public class ClipOperationsCoordinator :
                 SendStatus("Error: database not found", true);
                 return;
             }
+
+            if (await NeedsDeleteConfirmationAsync(databaseKey, selectedClips))
+            {
+                var question = clipCount == 1
+                    ? $"'{selectedClips[0].DisplayTitle}' is in a safe collection, which is never purged. Are you sure you want to delete it?"
+                    : $"Some of these {clipCount} clips are in a safe collection, which is never purged. Are you sure you want to delete them?";
+
+                if (DXMessageBox.Show(question, "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+            }
+
+            await SaveClipEditsAsync();
 
             var deletedIds = new List<Guid>();
             foreach (var item in selectedClips)
@@ -802,6 +916,27 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
+    /// Whether to ask before deleting <paramref name="clips" />: one is in a collection that is never purged, and the General
+    /// options say to confirm those.
+    /// </summary>
+    internal async Task<bool> NeedsDeleteConfirmationAsync(string databaseKey, IReadOnlyList<Clip> clips)
+    {
+        if (!_configurationService.Configuration.Preferences.ConfirmDeletionFromSafeCollections)
+            return false;
+
+        var collectionIds = clips.Where(p => !p.Del)
+            .Select(p => p.CollectionId)
+            .OfType<Guid>()
+            .ToHashSet();
+
+        if (collectionIds.Count == 0)
+            return false;
+
+        var collections = await _collectionService.GetAllByDatabaseKeyAsync(databaseKey);
+        return collections.Any(p => collectionIds.Contains(p.Id) && p.PurgePolicy == PurgePolicy.Never);
+    }
+
+    /// <summary>
     /// Handles encryption request by showing dialog and encrypting clips.
     /// </summary>
     public async void Receive(EncryptClipsRequestedEvent message)
@@ -818,6 +953,9 @@ public class ClipOperationsCoordinator :
             DXMessageBox.Show("Please select one or more clips to encrypt.", "No Selection", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+
+        if (await RejectIfInReadOnlyCollectionAsync(_clipListViewModel.Clips.Where(p => clipIds.Contains(p.Id))))
+            return;
 
         try
         {
@@ -846,7 +984,22 @@ public class ClipOperationsCoordinator :
             // Convert SecureString to string temporarily for EncryptionKey creation
             var passphraseString = new NetworkCredential(null, passphrase).Password;
             var encryptionKey = EncryptionKey.FromPassphrase(passphraseString);
+            await SaveClipEditsAsync();
+
+            // Before the encryption, which takes a while: text added meanwhile would be lost
+            if (_appendMode.DatabaseKey == databaseKey && _appendMode.GrowingClipId is { } growingClipId && clipIds.Contains(growingClipId))
+            {
+                _appendMode.Stop();
+                _logger.LogInformation("Auto-Append ended: the growing clip is being encrypted");
+            }
+
             await _clipService.EncryptClipsAsync(databaseKey, clipIds, encryptionKey);
+
+            // Undo keeps the text as it was, not encrypted
+            if (_undoService.LastChange is { } change && clipIds.Any(p => change.Includes(databaseKey, p)))
+                _undoService.Forget(change);
+
+            ShowLockState(clipIds);
             _logger.LogInformation("Encrypted {Count} clip(s)", clipIds.Count);
             SendStatus($"Encrypted {clipIds.Count} clip(s)");
 
@@ -867,24 +1020,34 @@ public class ClipOperationsCoordinator :
     {
         try
         {
-            var databaseKey = GetDatabaseKeyForSelectedNode();
-            if (string.IsNullOrEmpty(databaseKey))
-            {
-                _logger.LogError("No database key available for re-locking clips after key expiration");
-                return;
-            }
-
-            await _clipService.LockClipsAsync(databaseKey);
+            await LockClipsAsync(null);
             _logger.LogInformation("Re-locked temporarily decrypted clips after key expiration");
             SendStatus("Encryption key expired - clips locked");
-
-            // Refresh UI to show locked state
-            _messenger.Send(new PreferencesChangedEvent());
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error re-locking clips after key expiration");
         }
+    }
+
+    /// <summary>
+    /// Locks unlocked clips and shows them as locked everywhere.
+    /// </summary>
+    /// <param name="clipIds">The clips, or null for every unlocked clip, whichever Database it is in.</param>
+    private async Task<IReadOnlyList<Guid>> LockClipsAsync(IReadOnlyList<Guid>? clipIds)
+    {
+        var lockedClipIds = await _clipService.LockClipsAsync(GetDatabaseKeyForSelectedNode() ?? string.Empty, clipIds);
+        ShowLockState(lockedClipIds);
+        return lockedClipIds;
+    }
+
+    /// <summary>
+    /// Has the clip list and every editor show clips as they are now: locked, unlocked or not encrypted.
+    /// </summary>
+    private void ShowLockState(IEnumerable<Guid> clipIds)
+    {
+        foreach (var item in clipIds)
+            _messenger.Send(new ClipCacheExpiredMessage(item));
     }
 
     /// <summary>
@@ -967,11 +1130,16 @@ public class ClipOperationsCoordinator :
     /// <summary>
     /// Handles forget encryption key request.
     /// </summary>
-    public void Receive(ForgetEncryptionKeyRequestedEvent message)
+    public async void Receive(ForgetEncryptionKeyRequestedEvent message)
     {
         try
         {
+            // An edit of an unlocked clip can't be saved without its key
+            await SaveClipEditsAsync();
             EncryptionKeyDialogViewModel.ForgetKey();
+
+            // As when a passphrase's time is up: the clips it opened ask for it again
+            await LockClipsAsync(null);
             _logger.LogInformation("Encryption key forgotten");
             SendStatus("Encryption key cleared from memory");
         }
@@ -988,13 +1156,6 @@ public class ClipOperationsCoordinator :
     {
         try
         {
-            var databaseKey = GetDatabaseKeyForSelectedNode();
-            if (string.IsNullOrEmpty(databaseKey))
-            {
-                _logger.LogError("No database key available for locking clips");
-                return;
-            }
-
             // Determine which clips to lock
             IReadOnlyList<Guid>? clipIdsToLock;
             if (message.ClipIds.Any())
@@ -1013,21 +1174,19 @@ public class ClipOperationsCoordinator :
                 clipIdsToLock = _clipListViewModel.SelectedClips.Select(p => p.Id).ToList();
             }
 
-            var lockedClipIds = await _clipService.LockClipsAsync(databaseKey, clipIdsToLock);
+            await SaveClipEditsAsync();
+            var lockedClipIds = await LockClipsAsync(clipIdsToLock);
             _logger.LogInformation("Locked {Count} encrypted clips", lockedClipIds.Count);
 
             // Forget cached keys only for the clips we actually locked
             // This allows selective locking while preserving keys for other decrypted clips
-            if (lockedClipIds.Count > 0)
+            if (clipIdsToLock == null)
+                EncryptionKeyDialogViewModel.ForgetKey();
+            else if (lockedClipIds.Count > 0)
             {
                 EncryptionKeyDialogViewModel.ForgetKeysForClips(lockedClipIds);
                 _logger.LogInformation("Forgot encryption keys for {Count} locked clip(s)", lockedClipIds.Count);
             }
-
-            // Notify UI that clips' cache expired so they refresh to show locked state
-            // ClearClip doesn't invoke the expiration callback, so we send the message here
-            foreach (var item in lockedClipIds)
-                _messenger.Send(new ClipCacheExpiredMessage(item));
 
             if (lockedClipIds.Count > 0)
                 SendStatus($"Locked {lockedClipIds.Count} clip(s)");
@@ -1108,6 +1267,7 @@ public class ClipOperationsCoordinator :
         // Create and show collection picker dialog
         var dialog = new CollectionPickerDialog(_serviceProvider)
         {
+            WritableOnly = true,
             Message = $"Select a collection to move {selectedClips.Count} clip(s) to:",
             Owner = _activeWindowService.DialogOwner,
         };
@@ -1207,6 +1367,9 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ToggleMacroRequestedEvent message)
     {
+        if (RejectIfReadOnlyDatabase())
+            return;
+
         var selectedClip = _clipListViewModel.SelectedClip;
         var databaseKey = _clipListViewModel.CurrentDatabaseKey;
 
@@ -1268,16 +1431,20 @@ public class ClipOperationsCoordinator :
     {
         var wasActive = _powerPaste.State == PowerPasteState.Active;
         var clipCount = 0;
+        var lockedCount = 0;
         var databaseKey = GetDatabaseKeyForSelectedNode();
 
         try
         {
             await command(direction =>
                 {
-                    var clips = _clipListViewModel.GetClipsForPowerPaste(direction);
+                    // A locked clip has nothing to paste
+                    var listed = _clipListViewModel.GetClipsForPowerPaste(direction);
+                    var clips = listed.Where(p => p is not { Encrypted: true, IsDecrypted: false }).ToList();
                     clipCount = clips.Count;
+                    lockedCount = listed.Count - clips.Count;
                     if (clips.Count == 0)
-                        SendStatus("No clips selected for PowerPaste");
+                        SendStatus(lockedCount > 0 ? "PowerPaste has nothing to paste: the clips are encrypted and locked" : "No clips selected for PowerPaste");
 
                     return clips;
                 },
@@ -1294,7 +1461,8 @@ public class ClipOperationsCoordinator :
         }
 
         if (clipCount > 0)
-            SendStatus($"PowerPaste {_powerPaste.Direction} started with {clipCount} clip(s)");
+            SendStatus($"PowerPaste {_powerPaste.Direction} started with {clipCount} clip(s)" +
+                       (lockedCount > 0 ? $" (left out {lockedCount} encrypted and locked)" : string.Empty));
         else if (wasActive && _powerPaste.State != PowerPasteState.Active)
             SendStatus("PowerPaste stopped");
     }
@@ -1411,7 +1579,7 @@ public class ClipOperationsCoordinator :
             await viewModel.InitializeAsync(
                 selectedClip.Id,
                 databaseKey,
-                selectedClip.Title,
+                selectedClip.Encrypted ? selectedClip.DisplayTitle : selectedClip.Title,
                 existingShortcut?.Nickname);
 
             // Create and show the dialog
@@ -1427,12 +1595,16 @@ public class ClipOperationsCoordinator :
                 // Update the clip in the collection
                 var clip = _clipListViewModel.Clips.FirstOrDefault(p => p.Id == selectedClip.Id);
 
-                clip?.Title = viewModel.Title;
+                if (clip != null && viewModel.TitleToSave is { } newTitle)
+                {
+                    clip.Title = newTitle;
+                    clip.CustomTitle = true;
+                }
 
                 var title = viewModel.Title ?? string.Empty;
                 SendStatus($"Updated clip: {title}");
 
-                _logger.LogInformation("Renamed clip {ClipId} to '{Title}'", selectedClip.Id, viewModel.Title);
+                _logger.LogInformation("Renamed clip {ClipId}", selectedClip.Id);
             }
             else
                 SendStatus("Rename cancelled");
@@ -1520,6 +1692,16 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
+    /// Saves what was typed in the editors a moment ago, before a command changes, deletes or locks its clip.
+    /// </summary>
+    private Task SaveClipEditsAsync()
+    {
+        var request = new SaveClipEditsRequest();
+        _messenger.Send(request);
+        return request.Completion;
+    }
+
+    /// <summary>
     /// Gets the database configuration key for the currently selected node.
     /// </summary>
     private string? GetDatabaseKeyForSelectedNode()
@@ -1549,20 +1731,45 @@ public class ClipOperationsCoordinator :
     /// <param name="message">The status message.</param>
     /// <param name="isError">Whether this is an error message.</param>
     /// <summary>
-    /// A read-only Database (every Remote Database) can't be changed: refuses any request that would change, move,
-    /// rename, delete, encrypt or decrypt the clips it shows.
+    /// A read-only Database (every Remote Database, and a local one with Read Only set) can't be changed: refuses any
+    /// request that would add, change, move, rename, delete, encrypt or decrypt the clips it shows.
     /// </summary>
     /// <returns><c>true</c> if the request was refused.</returns>
     private bool RejectIfReadOnlyDatabase()
     {
-        if (!IsShowingReadOnlyDatabase())
+        if (!_clipListViewModel.IsReadOnly)
             return false;
 
         SendStatus(DatabaseMessages.ReadOnly, true);
         return true;
     }
 
-    private bool IsShowingReadOnlyDatabase() => _clipListViewModel.IsReadOnly;
+    /// <summary>
+    /// The clips of a collection with Read Only set can be moved and deleted, but not edited: refuses a request that would
+    /// edit any of these.
+    /// </summary>
+    /// <returns><c>true</c> if the request was refused.</returns>
+    private async Task<bool> RejectIfInReadOnlyCollectionAsync(IEnumerable<Clip> clips)
+    {
+        if (GetDatabaseKeyForSelectedNode() is not { Length: > 0 } databaseKey)
+            return false;
+
+        try
+        {
+            if (!await _collectionService.AnyReadOnlyAsync(databaseKey, clips.Select(p => p.CollectionId)))
+                return false;
+        }
+        catch (Exception ex)
+        {
+            // The edit itself checks again
+            _logger.LogError(ex, "Failed to check whether the clips' collection is read-only");
+            return false;
+        }
+
+        _logger.LogDebug("Edit refused: a selected clip is in a read-only collection");
+        SendStatus(CollectionMessages.ReadOnly, true);
+        return true;
+    }
 
     private void SendStatus(string message, bool isError = false) => _messenger.Send(new StatusUpdateEvent(message, isError));
 }

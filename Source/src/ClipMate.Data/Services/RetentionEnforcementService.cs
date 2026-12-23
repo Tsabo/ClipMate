@@ -30,6 +30,12 @@ public class RetentionEnforcementService : IRetentionEnforcementService
     /// <returns>Number of clips moved/deleted.</returns>
     public async Task<int> EnforceRetentionAsync(string databaseKey, Guid collectionId)
     {
+        if (_contextFactory.IsReadOnly(databaseKey))
+        {
+            _logger.LogDebug("Skipping retention in read-only database {DatabaseKey}", databaseKey);
+            return 0;
+        }
+
         _logger.LogDebug("Enforcing retention for collection {CollectionId} in database {DatabaseKey}", collectionId, databaseKey);
 
         var clipRepository = _contextFactory.GetClipRepository(databaseKey);
@@ -56,7 +62,7 @@ public class RetentionEnforcementService : IRetentionEnforcementService
         var allClips = await clipRepository.GetClipsInCollectionAsync(collectionId);
         var clips = allClips.OrderBy(p => p.CapturedAt).ToList();
 
-        // Enforce MaxAge first (delete old clips)
+        // Enforce MaxAge first (old clips go to the Trashcan, as in ClipMate 7)
         if (collection.MaxAgeDays > 0)
         {
             var ageThreshold = DateTimeOffset.UtcNow.AddDays(-collection.MaxAgeDays);
@@ -65,12 +71,12 @@ public class RetentionEnforcementService : IRetentionEnforcementService
             if (oldClips.Any())
             {
                 _logger.LogInformation(
-                    "Deleting {Count} clips older than {Days} days from {CollectionName}",
+                    "Moving {Count} clips to the Trashcan that are older than {Days} days from {CollectionName}",
                     oldClips.Count,
                     collection.MaxAgeDays,
                     collection.Title);
 
-                await clipRepository.DeleteClipsAsync(oldClips.Select(c => c.Id));
+                await clipRepository.SoftDeleteClipsAsync(oldClips.Select(c => c.Id));
                 clipsProcessed += oldClips.Count;
                 clips = clips.Except(oldClips).ToList();
             }
@@ -117,6 +123,12 @@ public class RetentionEnforcementService : IRetentionEnforcementService
     /// <inheritdoc />
     public async Task<int> EnforceAllCollectionsAsync(string databaseKey)
     {
+        if (_contextFactory.IsReadOnly(databaseKey))
+        {
+            _logger.LogDebug("Skipping retention in read-only database {DatabaseKey}", databaseKey);
+            return 0;
+        }
+
         _logger.LogInformation("Enforcing retention across all collections in database {DatabaseKey}", databaseKey);
 
         var collectionRepository = _contextFactory.GetCollectionRepository(databaseKey);

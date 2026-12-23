@@ -1,11 +1,14 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using ClipMate.App.Models;
+using ClipMate.Core.Constants;
+using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 
 namespace ClipMate.App.ViewModels;
 
@@ -16,7 +19,9 @@ public partial class ClipPropertiesViewModel : ObservableObject
 {
     private readonly IClipService _clipService;
     private readonly ICollectionService _collectionService;
+    private readonly IConfigurationService _configurationService;
     private readonly IFolderService _folderService;
+    private readonly IMessenger _messenger;
     private readonly ShortcutService _shortcutService;
 
     [ObservableProperty]
@@ -57,6 +62,7 @@ public partial class ClipPropertiesViewModel : ObservableObject
     [ObservableProperty]
     private bool _macro;
 
+    private string? _loadedTitle;
     private Clip? _originalClip;
 
     [ObservableProperty]
@@ -80,12 +86,19 @@ public partial class ClipPropertiesViewModel : ObservableObject
     [ObservableProperty]
     private int? _userId;
 
-    public ClipPropertiesViewModel(IClipService clipService, IFolderService folderService, ICollectionService collectionService, ShortcutService shortcutService)
+    public ClipPropertiesViewModel(IClipService clipService,
+        IFolderService folderService,
+        ICollectionService collectionService,
+        ShortcutService shortcutService,
+        IConfigurationService configurationService,
+        IMessenger messenger)
     {
         _clipService = clipService ?? throw new ArgumentNullException(nameof(clipService));
         _folderService = folderService ?? throw new ArgumentNullException(nameof(folderService));
         _collectionService = collectionService ?? throw new ArgumentNullException(nameof(collectionService));
         _shortcutService = shortcutService ?? throw new ArgumentNullException(nameof(shortcutService));
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
+        _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
     }
 
     /// <summary>
@@ -127,7 +140,8 @@ public partial class ClipPropertiesViewModel : ObservableObject
         else
             FolderName = "(No Folder)";
 
-        Title = clip.Title;
+        _loadedTitle = clip.Encrypted ? clip.DisplayTitle : clip.Title;
+        Title = _loadedTitle;
         SourceUrl = clip.SourceUrl;
         Creator = clip.Creator ?? string.Empty;
         CapturedAt = clip.CapturedAt;
@@ -180,6 +194,13 @@ public partial class ClipPropertiesViewModel : ObservableObject
         if (_originalClip == null || string.IsNullOrEmpty(_databaseKey))
             return;
 
+        if (_configurationService.Configuration.IsDatabaseReadOnly(_databaseKey))
+        {
+            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
+            StatusText = DatabaseMessages.ReadOnly;
+            return;
+        }
+
         // Validate shortcut uniqueness if it has changed and is not empty
         if (!string.IsNullOrWhiteSpace(Shortcut))
         {
@@ -203,7 +224,15 @@ public partial class ClipPropertiesViewModel : ObservableObject
         }
 
         // Update the clip with edited values
-        _originalClip.Title = Title;
+        // A changed title is custom and no longer follows the clip's text. The title of an encrypted clip is stored encrypted,
+        // so the readable one shown must not be saved if it wasn't changed
+        var titleToSave = Title == _loadedTitle ? null : Title;
+        if (titleToSave != null)
+        {
+            _originalClip.Title = titleToSave;
+            _originalClip.CustomTitle |= _originalClip.Encrypted || !string.IsNullOrWhiteSpace(titleToSave);
+        }
+
         _originalClip.SourceUrl = SourceUrl;
         _originalClip.SortKey = SortKey;
         _originalClip.Locale = Locale;
@@ -214,7 +243,7 @@ public partial class ClipPropertiesViewModel : ObservableObject
         await _clipService.UpdateAsync(_databaseKey, _originalClip);
 
         // Update or delete the shortcut (null/empty shortcut deletes it)
-        await _shortcutService.UpdateClipShortcutAsync(_databaseKey, _originalClip.Id, Shortcut, Title);
+        await _shortcutService.UpdateClipShortcutAsync(_databaseKey, _originalClip.Id, Shortcut, titleToSave);
 
         StatusText = "Status: Clip updated successfully.";
     }

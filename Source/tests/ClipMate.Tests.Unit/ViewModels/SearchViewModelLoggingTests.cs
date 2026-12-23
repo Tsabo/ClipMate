@@ -34,7 +34,7 @@ public class SearchViewModelLoggingTests
         var databases = A.Fake<IDatabases>();
         A.CallTo(() => databases.Get("db_work")).ReturnsLazily(() => new LocalDatabase("db_work",
             new DatabaseConfiguration { Name = "Work", FilePath = typeof(SearchViewModelLoggingTests).Assembly.Location },
-            A.Fake<IDatabaseContextFactory>(), _searchService));
+            A.Fake<IDatabaseContextFactory>(), _searchService, A.Fake<IConfigurationService>()));
         A.CallTo(() => databases.Get(RemoteKey)).ReturnsLazily(() => new RemoteDatabaseProxy(
             new RemoteDatabase(_work, "Work", "DESKTOP", PeerConnectionStatus.Online, null), _remoteDatabaseService));
 

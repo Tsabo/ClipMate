@@ -53,6 +53,8 @@ public sealed class SqlMaintenanceService : IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        _dbContext.ThrowIfReadOnly();
+
         if (_transaction != null)
             throw new InvalidOperationException("A transaction is already active. Commit or rollback before starting a new one.");
 
@@ -154,6 +156,7 @@ public sealed class SqlMaintenanceService : IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
+        _dbContext.ThrowIfReadOnly();
 
         var connection = _dbContext.Database.GetDbConnection();
         if (connection.State != ConnectionState.Open)

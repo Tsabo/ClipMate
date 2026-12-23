@@ -30,12 +30,6 @@ public class PreferencesConfiguration
     public IconLeftClickAction TrayIconLeftClickAction { get; set; } = IconLeftClickAction.ShowExplorerWindow;
 
     /// <summary>
-    /// Gets or sets the action to perform when left-clicking the taskbar icon.
-    /// Note: WPF has limited support for taskbar icon click detection.
-    /// </summary>
-    public IconLeftClickAction TaskbarIconLeftClickAction { get; set; } = IconLeftClickAction.ShowExplorerWindow;
-
-    /// <summary>
     /// Gets or sets where the ClipBar popup window should appear.
     /// </summary>
     public ClipBarPopupLocation ClipBarPopupLocation { get; set; } = ClipBarPopupLocation.RememberLastLocation;
@@ -342,12 +336,24 @@ public class PreferencesConfiguration
     public bool SortCollectionsAlphabetically { get; set; } = false;
 
     /// <summary>
-    /// Gets or sets whether mouse wheel scrolling selects a clip.
+    /// Gets or sets the sort key Resequence Sort Keys last started with.
+    /// </summary>
+    public int ResequenceStart { get; set; } = 10_000;
+
+    /// <summary>
+    /// Gets or sets what Resequence Sort Keys last added from one clip to the next. A negative step keeps the first clip on top
+    /// in the usual order, highest sort key first.
+    /// </summary>
+    public int ResequenceStep { get; set; } = -10;
+
+    /// <summary>
+    /// Gets or sets whether the mouse wheel selects the previous or next clip instead of scrolling the clip list.
+    /// Holding Ctrl or Shift does the other of the two.
     /// </summary>
     public bool MousewheelSelectsClip { get; set; } = false;
 
     /// <summary>
-    /// Gets or sets what happens when clicking a collection icon.
+    /// Gets or sets what Select Collection does, from the toolbar button, the View menu or F8.
     /// </summary>
     public CollectionIconClickBehavior CollectionIconClickBehavior { get; set; } = CollectionIconClickBehavior.MenuAppears;
 
@@ -587,11 +593,6 @@ public class PreferencesConfiguration
             TitleTrigger = "",
         },
     ];
-
-    /// <summary>
-    /// Gets or sets whether to use pictures from browser cache when displaying HTML.
-    /// </summary>
-    public bool HtmlUsePicturesFromCache { get; set; } = false;
 
     /// <summary>
     /// Gets or sets whether to use all HTML content in clip (including headers).

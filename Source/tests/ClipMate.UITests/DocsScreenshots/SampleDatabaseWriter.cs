@@ -64,7 +64,7 @@ public static class SampleDatabaseWriter
                             Insert into Collections (Id, ParentGuid, Title, Name, LmType, ListType, SortKey, SortOrder, IlIndex, RetentionLimit, MaxClips, MaxBytes, MaxAgeDays,
                                 Role, NewClipsGo, IsActive, AcceptNewClips, ReadOnly, AcceptDuplicates, SortColumn, SortAscending, Encrypted, Favorite, CreatedAt, ModifiedAt, LastUpdateTime)
                             values (@id, null, @title, @title, @normal, @normalList, @sortKey, @sortKey, 0, 0, 0, 0, 0,
-                                0, 0, 0, 1, 0, 1, 0, 0, 0, 0, @time, @time, @time)
+                                0, 0, 0, 1, 0, 0, 0, 0, 0, 0, @time, @time, @time)
                             """,
             ("@id", Text(id)), ("@title", title), ("@normal", (int)CollectionLmType.Normal), ("@normalList", (int)CollectionListType.Normal),
             ("@sortKey", sortKey), ("@time", _collectionsCreatedAt));

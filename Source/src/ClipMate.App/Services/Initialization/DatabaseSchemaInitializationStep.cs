@@ -67,6 +67,17 @@ public class DatabaseSchemaInitializationStep : IStartupInitializationStep
                 {
                     _logger.LogInformation("Initializing database: '{Name}' at {Path}", databaseName, databasePath);
 
+                    // Nothing is created, migrated or seeded in a read-only database
+                    if (dbConfig.Value.ReadOnly)
+                    {
+                        await using var readOnlyContext = contextFactory.CreateContext(databasePath);
+                        await migrationService.MigrateAsync(readOnlyContext, cancellationToken);
+
+                        successCount++;
+                        _logger.LogInformation("Opened read-only database '{Name}'", databaseName);
+                        continue;
+                    }
+
                     // Ensure directory exists
                     var directory = Path.GetDirectoryName(databasePath);
                     if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))

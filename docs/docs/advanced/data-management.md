@@ -26,6 +26,7 @@ Virtual collections are specialized searches, not actual storage:
 - **Past 7 Days** - Clips from the last week
 - **Past 30 Days** - Clips from the last month
 - **All Bitmaps** - All image clips
+- **Since Last Import** and **Since Last Export** - Clips captured since you last imported or exported, or in the last 30 days if you never have
 
 ### About the Trashcan
 
@@ -89,7 +90,7 @@ Permanently deletes clips from the Trashcan after the retention period (default:
 Configure cleanup timing in [Database Properties](../options/databases.md).
 
 ### Compacting (Always Active)
-Deleting clips leaves free space inside the database file, which the file keeps until it is compacted. During idle maintenance, ClipMate compacts a database when at least a quarter of its file, and at least 10 MB, is free space, and it wasn't compacted in the last week. **Simple Repair** and **Comprehensive Repair** compact it too, and count as its weekly compacting. Read-only databases are left alone.
+Deleting clips leaves free space inside the database file, which the file keeps until it is compacted. During idle maintenance, ClipMate compacts a database when at least a quarter of its file, and at least 10 MB, is free space, and it wasn't compacted in the last week. **Simple Repair** and **Comprehensive Repair** compact it too, and count as its weekly compacting. [Read-only databases](../options/databases.md#read-only-databases) are left alone.
 
 Idle maintenance also refreshes each database's search statistics and copies its write-ahead log (the `-wal` file beside the database) back into the database file, so that file stays small.
 

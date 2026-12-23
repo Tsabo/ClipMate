@@ -224,6 +224,15 @@ public interface IClipRepository
     Task<Clip?> TransformTextAsync(Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Undoes a change to a clip's text: puts back the text, and the title unless it was changed again since. The clip's
+    /// other Formats stay as they are.
+    /// </summary>
+    /// <param name="change">What the change replaced.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The changed clip, or null if the clip isn't found, is encrypted, or has no text.</returns>
+    Task<Clip?> RestoreTextAsync(ClipTextChange change, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Moves a clip to the top or bottom of its collection's manual sort order by adjusting SortKey
     /// beyond the current min/max of its sibling clips.
     /// </summary>
@@ -232,4 +241,15 @@ public interface IClipRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>True if moved successfully; otherwise, false.</returns>
     Task<bool> MoveClipSortOrderAsync(Guid clipId, bool toTop, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gives clips new sort keys: <paramref name="start" /> for the first, and <paramref name="step" /> more for each one after it.
+    /// </summary>
+    /// <param name="clipIds">The clips, in order.</param>
+    /// <param name="start">The first clip's sort key.</param>
+    /// <param name="step">What to add from one clip to the next; it can be negative.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>How many clips were found and renumbered.</returns>
+    /// <exception cref="OverflowException">The last sort key would be out of range. No clip is changed.</exception>
+    Task<int> ResequenceSortKeysAsync(IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default);
 }

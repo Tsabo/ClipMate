@@ -27,6 +27,8 @@ public class FolderService : IFolderService
         if (string.IsNullOrEmpty(databaseKey))
             throw new InvalidOperationException("No active database selected");
 
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
         var repository = _contextFactory.GetFolderRepository(databaseKey);
 
         var folder = new Folder
@@ -90,6 +92,8 @@ public class FolderService : IFolderService
         if (string.IsNullOrEmpty(databaseKey))
             throw new InvalidOperationException("No active database selected");
 
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
         var repository = _contextFactory.GetFolderRepository(databaseKey);
         folder.ModifiedAt = DateTime.UtcNow;
         var updated = await repository.UpdateAsync(folder, cancellationToken);
@@ -103,6 +107,8 @@ public class FolderService : IFolderService
         var databaseKey = _collectionService.GetActiveDatabaseKey();
         if (string.IsNullOrEmpty(databaseKey))
             throw new InvalidOperationException("No active database selected");
+
+        _contextFactory.ThrowIfReadOnly(databaseKey);
 
         var repository = _contextFactory.GetFolderRepository(databaseKey);
         var deleted = await repository.DeleteAsync(id, cancellationToken);

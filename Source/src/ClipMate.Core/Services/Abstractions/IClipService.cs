@@ -208,6 +208,7 @@ public interface IClipService
     /// <summary>
     /// Loads blob data (TextContent, ImageData, etc.) for a clip from the specified database.
     /// This populates the transient content properties that are not stored in the Clips table.
+    /// An Encrypted Clip gets its decrypted content while it is unlocked, and none while it is locked.
     /// Use this before exporting or when full content is needed without setting the clipboard.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>
@@ -226,6 +227,34 @@ public interface IClipService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Number of clips successfully encrypted.</returns>
     Task<int> EncryptClipsAsync(string databaseKey, IReadOnlyList<Guid> clipIds, EncryptionKey encryptionKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saves an edit of an encrypted clip's text, which stays encrypted with the same passphrase.
+    /// </summary>
+    /// <param name="databaseKey">The database configuration key.</param>
+    /// <param name="clipId">The encrypted clip.</param>
+    /// <param name="clipDataId">The text format that was edited.</param>
+    /// <param name="text">The new text, not encrypted.</param>
+    /// <param name="title">The new title, not encrypted, or null to keep the one it has. A custom title is always kept.</param>
+    /// <param name="encryptionKey">The passphrase the clip is encrypted with.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="InvalidOperationException">The clip can't be saved encrypted; nothing was changed.</exception>
+    /// <exception cref="System.Security.Cryptography.CryptographicException">The passphrase is wrong; nothing was changed.</exception>
+    Task SaveEncryptedTextAsync(string databaseKey, Guid clipId, Guid clipDataId, string text, string? title, EncryptionKey encryptionKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Shows each encrypted clip as it is now: unlocked, with its decrypted title, while its content is decrypted in memory,
+    /// otherwise locked. Clips read from a Database always look locked, so this is for every clip about to be shown.
+    /// </summary>
+    /// <param name="clips">The clips; those that aren't encrypted are left alone.</param>
+    void ShowLockState(IEnumerable<Clip> clips);
+
+    /// <summary>
+    /// Starts the time an unlocked clip stays unlocked again. Does nothing if the clip is locked.
+    /// </summary>
+    /// <param name="clipId">The clip.</param>
+    /// <param name="minutes">The minutes it stays unlocked, or null until ClipMate shuts down.</param>
+    void KeepUnlocked(Guid clipId, int? minutes);
 
     /// <summary>
     /// Decrypts multiple clips with the provided encryption key.
@@ -267,15 +296,13 @@ public interface IClipService
     Task<IReadOnlyList<Guid>> LockClipsAsync(string databaseKey, IReadOnlyList<Guid>? clipIds = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Loads encrypted BLOB content into a clip's transient properties (TextContent, ImageData, etc.)
-    /// for pasting encrypted base64 data to clipboard.
-    /// Use this before calling IClipboardService.SetClipboardContentAsync for encrypted clips
-    /// that haven't been temporarily decrypted.
+    /// A copy of the clip with its content as it is stored: an Encrypted Clip's content and title stay encrypted, even
+    /// while it is unlocked. For an XML export, which the same passphrase opens again after an import.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>
-    /// <param name="clip">The clip to load encrypted content into.</param>
+    /// <param name="clip">The clip to copy; it isn't changed.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task LoadEncryptedContentAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default);
+    Task<Clip> GetStoredCopyAsync(string databaseKey, Clip clip, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Converts a Files-type clip's HDROP data into plain text listing the file paths, switching
@@ -300,6 +327,16 @@ public interface IClipService
     Task<Clip?> TransformTextAsync(string databaseKey, Guid clipId, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Undoes a change to a clip's text: puts back the text, and the title unless it was changed again since. The clip's
+    /// other Formats stay as they are.
+    /// </summary>
+    /// <param name="databaseKey">The database key (path).</param>
+    /// <param name="change">What the change replaced.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The changed clip, or null if the clip isn't found, is encrypted, or has no text.</returns>
+    Task<Clip?> RestoreTextAsync(string databaseKey, ClipTextChange change, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Moves a clip to the top or bottom of its collection's manual sort order.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>
@@ -308,4 +345,16 @@ public interface IClipService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>True if moved successfully; otherwise, false.</returns>
     Task<bool> MoveClipSortOrderAsync(string databaseKey, Guid clipId, bool toTop, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gives clips new sort keys: <paramref name="start" /> for the first, and <paramref name="step" /> more for each one after it.
+    /// </summary>
+    /// <param name="databaseKey">The database key (path).</param>
+    /// <param name="clipIds">The clips, in order.</param>
+    /// <param name="start">The first clip's sort key.</param>
+    /// <param name="step">What to add from one clip to the next; it can be negative.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>How many clips were found and renumbered.</returns>
+    /// <exception cref="OverflowException">The last sort key would be out of range. No clip is changed.</exception>
+    Task<int> ResequenceSortKeysAsync(string databaseKey, IReadOnlyList<Guid> clipIds, int start, int step, CancellationToken cancellationToken = default);
 }

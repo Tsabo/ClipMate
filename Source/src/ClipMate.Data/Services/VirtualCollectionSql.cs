@@ -1,3 +1,5 @@
+using ClipMate.Core.Models.Configuration;
+
 namespace ClipMate.Data.Services;
 
 /// <summary>
@@ -10,10 +12,13 @@ internal static class VirtualCollectionSql
     /// Supported placeholders:
     /// - #DATE# - Today's date at midnight (YYYY-MM-DD HH:MM:SS)
     /// - #DATEMINUSLIMIT# - Date minus retention limit days
-    /// - #DATELASTIMPORT# - Date of last import (placeholder for future feature, defaults to 30 days ago)
-    /// - #DATELASTEXPORT# - Date of last export (placeholder for future feature, defaults to 30 days ago)
+    /// - #DATELASTIMPORT# - Date and time of the last import, or 30 days ago if there was none
+    /// - #DATELASTEXPORT# - Date and time of the last export, or 30 days ago if there was none
     /// </summary>
-    public static string ReplacePlaceholders(string sqlQuery, int retentionLimit)
+    /// <param name="sqlQuery">The stored SQL.</param>
+    /// <param name="retentionLimit">The collection's limit, in days.</param>
+    /// <param name="export">Where the dates of the last import and export are kept.</param>
+    public static string ReplacePlaceholders(string sqlQuery, int retentionLimit, ExportConfiguration export)
     {
         var now = DateTime.Now;
         var today = now.Date; // Midnight today
@@ -23,9 +28,8 @@ internal static class VirtualCollectionSql
         var todayStr = today.ToString("yyyy-MM-dd HH:mm:ss");
         var dateMinusLimitStr = dateMinusLimit.ToString("yyyy-MM-dd HH:mm:ss");
 
-        // For now, use fixed defaults for import/export dates (feature not yet implemented)
-        var lastImportStr = today.AddDays(-30).ToString("yyyy-MM-dd HH:mm:ss");
-        var lastExportStr = today.AddDays(-30).ToString("yyyy-MM-dd HH:mm:ss");
+        var lastImportStr = FormatOrDefault(export.DateLastImport);
+        var lastExportStr = FormatOrDefault(export.DateLastExport);
 
         // Replace all placeholders
         var result = sqlQuery
@@ -35,5 +39,9 @@ internal static class VirtualCollectionSql
             .Replace("#DATELASTEXPORT#", lastExportStr, StringComparison.OrdinalIgnoreCase);
 
         return result;
+
+        // Capture times are stored as local time
+        string FormatOrDefault(DateTime? date) =>
+            (date is { Kind: DateTimeKind.Utc } utc ? utc.ToLocalTime() : date ?? today.AddDays(-30)).ToString("yyyy-MM-dd HH:mm:ss");
     }
 }

@@ -1,6 +1,8 @@
 using ClipMate.Core.Models;
+using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data;
+using ClipMate.Data.Repositories;
 using ClipMate.Data.Services;
 using FakeItEasy;
 using Microsoft.Data.Sqlite;
@@ -14,6 +16,7 @@ namespace ClipMate.Tests.Integration.Services;
 public class CollectionServiceDatabaseTests
 {
     private const string _databaseKey = "db_work";
+    private readonly ClipMateConfiguration _configuration = new();
     private SqliteConnection _connection = null!;
     private DbContextOptions<ClipMateDbContext> _options = null!;
 
@@ -33,11 +36,18 @@ public class CollectionServiceDatabaseTests
 
     private ClipMateDbContext CreateContext() => new(_options);
 
+    private IConfigurationService CreateConfigurationService()
+    {
+        var configurationService = A.Fake<IConfigurationService>();
+        A.CallTo(() => configurationService.Configuration).Returns(_configuration);
+        return configurationService;
+    }
+
     private CollectionService CreateCollectionService()
     {
         var databaseManager = A.Fake<IDatabaseManager>();
         A.CallTo(() => databaseManager.CreateDatabaseContext(_databaseKey)).ReturnsLazily(CreateContext);
-        return new CollectionService(databaseManager, A.Fake<IDatabaseContextFactory>());
+        return new CollectionService(databaseManager, A.Fake<IDatabaseContextFactory>(), CreateConfigurationService());
     }
 
     private async Task<Collection> AddAsync(string title, int sortKey, Guid? parentId = null,
@@ -178,33 +188,106 @@ public class CollectionServiceDatabaseTests
     }
 
     [Test]
-    public async Task ResequenceSortKeysAsync_LeavesVirtualCollectionsAlone()
+    public async Task MoveCollectionDownAsync_NestedCollection_SwapsWithTheNextOneInTheSameFolder()
     {
         // Arrange
-        var inbox = await AddAsync("InBox", 7);
-        var today = await AddAsync("Today", 3, listType: CollectionListType.Smart);
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var other = await AddAsync("Safe", 150);
+        var beta = await AddAsync("Beta", 200, folder.Id);
 
         // Act
-        var count = await CreateCollectionService().ResequenceSortKeysAsync(_databaseKey);
+        var moved = await CreateCollectionService().MoveCollectionDownAsync(alpha.Id, _databaseKey);
 
         // Assert
-        await Assert.That(count).IsEqualTo(1);
-        await Assert.That(await SortKeyOfAsync(inbox.Id)).IsEqualTo(10);
-        await Assert.That(await SortKeyOfAsync(today.Id)).IsEqualTo(3);
+        await Assert.That(moved).IsTrue();
+        await Assert.That(await SortKeyOfAsync(alpha.Id)).IsEqualTo(200);
+        await Assert.That(await SortKeyOfAsync(beta.Id)).IsEqualTo(100);
+        await Assert.That(await SortKeyOfAsync(other.Id)).IsEqualTo(150);
     }
 
     [Test]
-    public async Task GetFavoriteCollectionAsync_FavoriteVirtualCollection_IsSkipped()
+    public async Task ReorderCollectionsAsync_TargetInAFolder_MovesTheCollectionIntoTheFolder()
     {
         // Arrange
-        await AddAsync("Today", 100, listType: CollectionListType.SqlBased, favorite: true);
-        var safe = await AddAsync("Safe", 200, favorite: true);
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var safe = await AddAsync("Safe", 200);
 
-        // Act
-        var favorite = await CreateCollectionService().GetFavoriteCollectionAsync(_databaseKey);
+        // Act: the folder itself is dropped too, but can't go inside itself
+        await CreateCollectionService().ReorderCollectionsAsync([safe.Id, folder.Id], alpha.Id, false, _databaseKey);
 
         // Assert
-        await Assert.That(favorite?.Id).IsEqualTo(safe.Id);
+        await using var context = CreateContext();
+        var collections = await context.Collections.ToDictionaryAsync(p => p.Id);
+        await Assert.That(collections[safe.Id].ParentId).IsEqualTo(folder.Id);
+        await Assert.That(collections[safe.Id].SortKey).IsLessThan(collections[alpha.Id].SortKey);
+        await Assert.That(collections[folder.Id].ParentId).IsNull();
+    }
+
+    [Test]
+    public async Task DeleteAsync_CollectionWithNestedOnes_DeletesThemAndSendsTheirClipsToTheTrashcan()
+    {
+        // Arrange
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var deep = await AddAsync("Deep", 100, alpha.Id);
+        var safe = await AddAsync("Safe", 200);
+        await using (var context = CreateContext())
+        {
+            context.Clips.AddRange(new Clip { Id = Guid.NewGuid(), CollectionId = deep.Id, Title = "Deep clip", ContentHash = "1" },
+                new Clip { Id = Guid.NewGuid(), CollectionId = folder.Id, Title = "Own clip", ContentHash = "3" },
+                new Clip { Id = Guid.NewGuid(), CollectionId = safe.Id, Title = "Safe clip", ContentHash = "2" });
+
+            await context.SaveChangesAsync();
+        }
+
+        var service = await CreateServiceWithActiveAsync(folder.Id);
+
+        // Act
+        await service.DeleteAsync(folder.Id);
+
+        // Assert
+        await using var result = CreateContext();
+        await Assert.That((await result.Collections.SingleAsync()).Id).IsEqualTo(safe.Id);
+        await Assert.That((await result.Clips.SingleAsync(p => !p.Del)).Title).IsEqualTo("Safe clip");
+        var trash = await result.Clips.Where(p => p.Del).ToListAsync();
+        await Assert.That(string.Join(", ", trash.Select(p => p.Title).Order())).IsEqualTo("Deep clip, Own clip");
+        await Assert.That(trash.All(p => p.DelDate != null && p.CollectionId == null)).IsTrue();
+    }
+
+    [Test]
+    public async Task DeleteAsync_ReadOnlyCollectionInside_IsRefusedAndChangesNothing()
+    {
+        // Arrange
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var kept = await AddAsync("Kept", 100, alpha.Id);
+        await using (var context = CreateContext())
+        {
+            (await context.Collections.SingleAsync(p => p.Id == kept.Id)).ReadOnly = true;
+            context.Clips.Add(new Clip { Id = Guid.NewGuid(), CollectionId = folder.Id, Title = "Own clip", ContentHash = "1" });
+            await context.SaveChangesAsync();
+        }
+
+        var service = await CreateServiceWithActiveAsync(folder.Id);
+
+        // Act / Assert
+        await Assert.That(async () => await service.DeleteAsync(folder.Id)).Throws<InvalidOperationException>().WithMessageContaining("'Kept'");
+        await using var result = CreateContext();
+        await Assert.That(await result.Collections.CountAsync()).IsEqualTo(3);
+        await Assert.That(await result.Clips.CountAsync(p => !p.Del)).IsEqualTo(1);
+    }
+
+    private async Task<CollectionService> CreateServiceWithActiveAsync(Guid collectionId)
+    {
+        var databaseManager = A.Fake<IDatabaseManager>();
+        A.CallTo(() => databaseManager.CreateDatabaseContext(_databaseKey)).ReturnsLazily(CreateContext);
+        var factory = A.Fake<IDatabaseContextFactory>();
+        A.CallTo(() => factory.GetCollectionRepository(_databaseKey)).ReturnsLazily(() => new CollectionRepository(CreateContext()));
+        var service = new CollectionService(databaseManager, factory, CreateConfigurationService());
+        await service.SetActiveAsync(collectionId, _databaseKey);
+        return service;
     }
 
     [Test]
@@ -219,6 +302,22 @@ public class CollectionServiceDatabaseTests
 
         // Assert
         await Assert.That(created.SortKey).IsEqualTo(110);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task CreateAsync_AcceptsNewClipsAsTheOptionSaysAndNoDuplicates(bool acceptNewClips)
+    {
+        // Arrange
+        _configuration.Preferences.DefaultAcceptClipsFromClipboard = acceptNewClips;
+
+        // Act
+        var created = await CreateCollectionService().CreateAsync("Notes", null, _databaseKey);
+
+        // Assert
+        await Assert.That(created.AcceptNewClips).IsEqualTo(acceptNewClips);
+        await Assert.That(created.AcceptDuplicates).IsFalse();
     }
 
     [Test]

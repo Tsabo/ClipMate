@@ -1,34 +1,33 @@
+using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
 
 namespace ClipMate.Data.Services;
 
-/// <summary>
-/// Implementation of single-level undo service for text editor operations.
-/// Maintains only one previous state - undo returns to that state once.
-/// </summary>
+/// <inheritdoc />
 public class UndoService : IUndoService
 {
-    private string? _previousState;
+    /// <inheritdoc />
+    public UndoableTextChange? LastChange { get; private set; }
 
     /// <inheritdoc />
-    public bool CanUndo => _previousState != null;
+    public event EventHandler? LastChangeChanged;
 
     /// <inheritdoc />
-    public void PushState(string? content)
+    public void Record(UndoableTextChange change)
     {
-        // Only save non-null content
-        if (content != null)
-            _previousState = content;
+        ArgumentNullException.ThrowIfNull(change);
+
+        LastChange = change;
+        LastChangeChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <inheritdoc />
-    public string? Undo()
+    public void Forget(UndoableTextChange change)
     {
-        var state = _previousState;
-        _previousState = null; // Single-level: clear after returning
-        return state;
-    }
+        if (!ReferenceEquals(LastChange, change))
+            return;
 
-    /// <inheritdoc />
-    public void Clear() => _previousState = null;
+        LastChange = null;
+        LastChangeChanged?.Invoke(this, EventArgs.Empty);
+    }
 }

@@ -1,3 +1,4 @@
+using System.IO;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -35,6 +36,7 @@ public partial class DatabaseEditViewModel : ObservableObject
     private string _databaseName = "My Clips";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadOnlyConflictMessage), nameof(HasReadOnlyConflict), nameof(CanAccept))]
     private string _databaseFilePath = string.Empty;
 
     [ObservableProperty]
@@ -50,16 +52,16 @@ public partial class DatabaseEditViewModel : ObservableObject
     private bool _allowBackup = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadOnlyConflictMessage), nameof(HasReadOnlyConflict), nameof(CanAccept))]
     private bool _readOnly;
+
+    private bool _wasReadOnly;
 
     [ObservableProperty]
     private int _purgeDays = 7;
 
     [ObservableProperty]
     private CleanupMethod _cleanupMethod = CleanupMethod.AtStartup;
-
-    [ObservableProperty]
-    private TempFileLocation _tempFileLocation = TempFileLocation.DatabaseDirectory;
 
     /// <summary>
     /// Whether paired Devices can browse this Database (read-only) while networking is on.
@@ -82,15 +84,45 @@ public partial class DatabaseEditViewModel : ObservableObject
 
     private DatabaseSharingContext? _sharing;
 
+    // A new Database starts with the defaults
+    private DatabaseConfiguration _originalConfig = new();
+
     /// <summary>
     /// True when another Shared Database already uses this Database's Database ID.
     /// </summary>
     public bool HasShareConflict => ShareConflictMessage != null;
 
     /// <summary>
-    /// False while sharing is turned on for a Database that cannot be shared (or is still being checked).
+    /// Why this Database cannot be read-only, or null when it can.
     /// </summary>
-    public bool CanAccept => !ShareWithPeers || !HasShareConflict && !IsCheckingSharing;
+    public string? ReadOnlyConflictMessage
+    {
+        get
+        {
+            if (!ReadOnly)
+                return null;
+
+            if (_sharing != null && _sharing.OtherDatabases.All(p => p.ReadOnly))
+                return "At least one database must not be read-only, so ClipMate has somewhere to save new clips.";
+
+            // Nothing is created in a read-only Database, so a new one would never get its file
+            return !_wasReadOnly && !string.IsNullOrWhiteSpace(DatabaseFilePath) &&
+                   !File.Exists(Environment.ExpandEnvironmentVariables(DatabaseFilePath))
+                ? "This database's file doesn't exist yet. Turn off Read Only until ClipMate has created it."
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// True when Read Only is on for a Database that cannot be read-only.
+    /// </summary>
+    public bool HasReadOnlyConflict => ReadOnlyConflictMessage != null;
+
+    /// <summary>
+    /// False while sharing is turned on for a Database that cannot be shared (or is still being checked), or Read Only for
+    /// one that cannot be read-only.
+    /// </summary>
+    public bool CanAccept => !HasReadOnlyConflict && (!ShareWithPeers || !HasShareConflict && !IsCheckingSharing);
 
     /// <summary>
     /// Sets the Database ID shown in the dialog; null when the database does not have one yet.
@@ -105,6 +137,9 @@ public partial class DatabaseEditViewModel : ObservableObject
     public void UseSharingChecks(DatabaseSharingContext sharing)
     {
         _sharing = sharing ?? throw new ArgumentNullException(nameof(sharing));
+        OnPropertyChanged(nameof(ReadOnlyConflictMessage));
+        OnPropertyChanged(nameof(HasReadOnlyConflict));
+        OnPropertyChanged(nameof(CanAccept));
         _ = CheckSharingAsync();
     }
 
@@ -145,36 +180,35 @@ public partial class DatabaseEditViewModel : ObservableObject
 
     public void LoadFrom(DatabaseConfiguration config)
     {
+        _originalConfig = config;
         DatabaseName = config.Name;
         DatabaseFilePath = config.FilePath;
         AutoLoad = config.AutoLoad;
         MultiUser = config.MultiUser;
         UserName = config.UserName;
         AllowBackup = config.AllowBackup;
+        _wasReadOnly = config.ReadOnly;
         ReadOnly = config.ReadOnly;
         PurgeDays = config.PurgeDays;
         CleanupMethod = config.CleanupMethod;
-        TempFileLocation = config.TempFileLocation;
         ShareWithPeers = config.ShareWithPeers;
     }
 
     public DatabaseConfiguration ToConfiguration()
     {
-        return new DatabaseConfiguration
-        {
-            Name = DatabaseName,
-            FilePath = DatabaseFilePath,
-            AutoLoad = AutoLoad,
-            MultiUser = MultiUser,
-            UserName = UserName,
-            AllowBackup = AllowBackup,
-            ReadOnly = ReadOnly,
-            PurgeDays = PurgeDays,
-            CleanupMethod = CleanupMethod,
-            TempFileLocation = TempFileLocation,
-            UseModificationTimeStamp = true,
-            ShareWithPeers = ShareWithPeers,
-        };
+        // Every setting of the original, with only the ones the dialog shows updated
+        var configuration = _originalConfig.Clone();
+        configuration.Name = DatabaseName;
+        configuration.FilePath = DatabaseFilePath;
+        configuration.AutoLoad = AutoLoad;
+        configuration.MultiUser = MultiUser;
+        configuration.UserName = UserName;
+        configuration.AllowBackup = AllowBackup;
+        configuration.ReadOnly = ReadOnly;
+        configuration.PurgeDays = PurgeDays;
+        configuration.CleanupMethod = CleanupMethod;
+        configuration.ShareWithPeers = ShareWithPeers;
+        return configuration;
     }
 
     /// <summary>

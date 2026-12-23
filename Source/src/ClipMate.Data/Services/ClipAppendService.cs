@@ -47,6 +47,12 @@ public class ClipAppendService : IClipAppendService
         if (string.IsNullOrEmpty(databaseKey))
             throw new InvalidOperationException("No active database selected");
 
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
+        // The new clip goes into the first clip's collection
+        if (clipList[0].CollectionId is { } collectionId)
+            await ThrowIfReadOnlyCollectionAsync(databaseKey, collectionId, cancellationToken);
+
         _logger.LogInformation("Appending {Count} clips together", clipList.Count);
 
         try
@@ -122,16 +128,22 @@ public class ClipAppendService : IClipAppendService
         }
     }
 
+    private async Task ThrowIfReadOnlyCollectionAsync(string databaseKey, Guid collectionId, CancellationToken cancellationToken)
+    {
+        if (await _contextFactory.GetCollectionRepository(databaseKey).GetByIdAsync(collectionId, cancellationToken) is { ReadOnly: true })
+            throw new InvalidOperationException(CollectionMessages.ReadOnly);
+    }
+
     /// <inheritdoc />
-    public async Task<Clip> AppendCapturedTextAsync(Guid targetClipId,
+    public async Task<Clip> AppendCapturedTextAsync(string databaseKey,
+        Guid targetClipId,
         string capturedText,
         string separator,
         bool stripTrailingLineBreaks,
         CancellationToken cancellationToken = default)
     {
-        var databaseKey = _collectionService.GetActiveDatabaseKey();
-        if (string.IsNullOrEmpty(databaseKey))
-            throw new InvalidOperationException("No active database selected");
+        ArgumentException.ThrowIfNullOrWhiteSpace(databaseKey);
+        _contextFactory.ThrowIfReadOnly(databaseKey);
 
         var clipRepository = _contextFactory.GetClipRepository(databaseKey);
         var clipDataRepository = _contextFactory.GetClipDataRepository(databaseKey);
@@ -139,6 +151,13 @@ public class ClipAppendService : IClipAppendService
 
         var targetClip = await clipRepository.GetByIdAsync(targetClipId, cancellationToken) ??
                          throw new InvalidOperationException($"Clip {targetClipId} was not found.");
+
+        // The Capture Policy ends Append mode for an encrypted clip; this is for one encrypted since it decided
+        if (targetClip.Encrypted)
+            throw new InvalidOperationException($"Clip {targetClipId} is encrypted, so text can't be added to it.");
+
+        if (targetClip.CollectionId is { } collectionId)
+            await ThrowIfReadOnlyCollectionAsync(databaseKey, collectionId, cancellationToken);
 
         try
         {

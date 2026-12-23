@@ -93,6 +93,55 @@ public class ClipTransformTextTests : IntegrationTestBase
         await Assert.That(await DbContext.ClipData.AsNoTracking().Where(p => p.ClipId == clip.Id).CountAsync()).IsEqualTo(1);
     }
 
+    [Test]
+    [Arguments("SOME TITLE", "Some Title")]
+    [Arguments("Renamed since", "Renamed since")]
+    public async Task RestoreTextAsync_PutsBackTheText_AndATitleTheUserHasNotChangedSince(string title, string expectedTitle)
+    {
+        // Arrange
+        var clipId = await SeedClipAsync("SOME LONGER TEXT", title, false);
+
+        // Act
+        var restored = await CreateClipService().RestoreTextAsync(_testDatabaseKey, new ClipTextChange(clipId, "Some Text", "Some Title", "SOME TITLE"));
+
+        // Assert
+        await Assert.That(restored!.Title).IsEqualTo(expectedTitle);
+        await Assert.That(restored.ContentHash).IsEqualTo(ContentHasher.HashText("Some Text"));
+        await Assert.That((await DbContext.BlobTxt.AsNoTracking().SingleAsync(p => p.ClipId == clipId)).Data).IsEqualTo("Some Text");
+    }
+
+    [Test]
+    public async Task RestoreTextAsync_KeepsTheOtherFormats()
+    {
+        // Arrange: text and HTML
+        var clipId = await SeedClipAsync("Edited", "Title", false);
+        var html = new ClipData { Id = Guid.NewGuid(), ClipId = clipId, Format = Formats.Html.Code, FormatName = Formats.Html.Name, StorageType = StorageType.Text, Size = 18 };
+        DbContext.ClipData.Add(html);
+        DbContext.BlobTxt.Add(new BlobTxt { Id = Guid.NewGuid(), ClipDataId = html.Id, ClipId = clipId, Data = "<b>Some Text</b>" });
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var restored = await CreateClipService().RestoreTextAsync(_testDatabaseKey, new ClipTextChange(clipId, "Some Text", null, null));
+
+        // Assert
+        await Assert.That(restored!.HasHtml).IsTrue();
+        await Assert.That(await DbContext.BlobTxt.AsNoTracking().Where(p => p.ClipId == clipId && p.Data == "<b>Some Text</b>").CountAsync()).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task RestoreTextAsync_LeavesAClipEncryptedSinceAlone()
+    {
+        // Arrange
+        var clipId = await SeedClipAsync("ciphertext", "Title", true);
+
+        // Act
+        var restored = await CreateClipService().RestoreTextAsync(_testDatabaseKey, new ClipTextChange(clipId, "Some Text", null, null));
+
+        // Assert
+        await Assert.That(restored).IsNull();
+        await Assert.That((await DbContext.BlobTxt.AsNoTracking().SingleAsync(p => p.ClipId == clipId)).Data).IsEqualTo("ciphertext");
+    }
+
     private async Task<Guid> SeedClipAsync(string text, string title, bool encrypted)
     {
         var clip = new Clip { Id = Guid.NewGuid(), Title = title, Type = ClipType.Text, ContentHash = "old_hash", Encrypted = encrypted, CapturedAt = DateTime.UtcNow };

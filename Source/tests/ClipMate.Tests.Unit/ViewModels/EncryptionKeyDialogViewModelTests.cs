@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security;
 using ClipMate.App.ViewModels;
 using CommunityToolkit.Mvvm.Messaging;
@@ -45,6 +46,40 @@ public class EncryptionKeyDialogViewModelTests : TestFixtureBase
 
         // Assert
         await Assert.That(EncryptionKeyDialogViewModel.HasCachedKey).IsTrue();
+    }
+
+    [Test]
+    public async Task GetPassphraseForClip_ReturnsTheOneThatOpenedTheClip_UntilItIsForgotten()
+    {
+        // Arrange - two clips with different passphrases
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        CacheKey(first, "first-password");
+        CacheKey(second, "second-password");
+
+        // Act & Assert
+        await Assert.That(ReadPassphrase(first)).IsEqualTo("first-password");
+        await Assert.That(ReadPassphrase(second)).IsEqualTo("second-password");
+        await Assert.That(ReadPassphrase(Guid.NewGuid())).IsNull();
+
+        EncryptionKeyDialogViewModel.ForgetKeysForClips([second]);
+        await Assert.That(ReadPassphrase(second)).IsNull();
+        await Assert.That(ReadPassphrase(first)).IsEqualTo("first-password");
+    }
+
+    private void CacheKey(Guid clipId, string passphrase)
+    {
+        using var viewModel = new EncryptionKeyDialogViewModel(_mockMessenger) { RetentionMinutes = 5 };
+        viewModel.SetPassphrase(CreateSecureString(passphrase));
+        viewModel.CacheKey(clipId);
+    }
+
+    private static string? ReadPassphrase(Guid clipId)
+    {
+        using var passphrase = EncryptionKeyDialogViewModel.GetPassphraseForClip(clipId);
+        return passphrase == null
+            ? null
+            : new NetworkCredential(null, passphrase).Password;
     }
 
     [Test]
@@ -262,12 +297,51 @@ public class EncryptionKeyDialogViewModelTests : TestFixtureBase
 
         // Act
         var retrieveViewModel = new EncryptionKeyDialogViewModel(_mockMessenger);
-        retrieveViewModel.InitializeForDecryption();
+        retrieveViewModel.InitializeForDecryption(5);
 
         // Assert - Should have loaded passphrase from cache
         using var retrievedPassphrase = retrieveViewModel.GetPassphrase();
         await Assert.That(retrievedPassphrase).IsNotNull();
         await Assert.That(retrievedPassphrase!.Length).IsGreaterThan(0);
+    }
+
+    [Test]
+    [Arguments(15, 15)]
+    [Arguments(0, 1)]
+    [Arguments(500, 60)]
+    public async Task InitializeForDecryption_WithoutACachedKey_OffersTheConfiguredMinutes(int configured, int expected)
+    {
+        // Act
+        var viewModel = new EncryptionKeyDialogViewModel(_mockMessenger);
+        viewModel.InitializeForDecryption(configured);
+
+        // Assert
+        await Assert.That(viewModel.RetentionMinutes).IsEqualTo(expected);
+        await Assert.That(viewModel.RememberForMinutes).IsTrue();
+    }
+
+    [Test]
+    [Arguments(30)]
+    [Arguments(null)]
+    public async Task InitializeForDecryption_WithCachedKey_KeepsTheTimeTheUserChoseForIt(int? minutes)
+    {
+        // Arrange
+        var chosen = new EncryptionKeyDialogViewModel(_mockMessenger);
+        chosen.SetPassphrase(CreateSecureString("chosen-time"));
+        chosen.RememberForMinutes = minutes != null;
+        chosen.RememberUntilShutdown = minutes == null;
+        chosen.RetentionMinutes = minutes ?? 1;
+        chosen.CacheKey(Guid.NewGuid());
+
+        // Act
+        var reused = new EncryptionKeyDialogViewModel(_mockMessenger);
+        reused.InitializeForDecryption(5);
+
+        // Assert
+        await Assert.That(reused.RememberUntilShutdown).IsEqualTo(minutes == null);
+        await Assert.That(reused.RememberForMinutes).IsEqualTo(minutes != null);
+        if (minutes != null)
+            await Assert.That(reused.RetentionMinutes).IsEqualTo(minutes.Value);
     }
 
     [Test]

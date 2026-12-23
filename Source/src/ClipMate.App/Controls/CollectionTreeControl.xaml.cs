@@ -37,12 +37,18 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
         _messenger = app.ServiceProvider.GetRequiredService<IMessenger>();
         _logger = app.ServiceProvider.GetRequiredService<ILogger<CollectionTreeControl>>();
 
-        // Register for expand/collapse events using injected messenger
+        // The control is unloaded and loaded again when the Explorer layout changes
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (_messenger.IsRegistered<ExpandAllNodesRequestedEvent>(this))
+            return;
+
         _messenger.Register<ExpandAllNodesRequestedEvent>(this);
         _messenger.Register<CollapseAllNodesRequestedEvent>(this);
-
-        // Register for Unloaded event to ensure cleanup
-        Unloaded += OnUnloaded;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -50,7 +56,6 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
         // Unregister from messenger when control is unloaded
         _messenger.Unregister<ExpandAllNodesRequestedEvent>(this);
         _messenger.Unregister<CollapseAllNodesRequestedEvent>(this);
-        Unloaded -= OnUnloaded;
     }
 
     /// <summary>
@@ -73,6 +78,14 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
         // Get the target node
         var targetNode = TreeView.GetNodeByRowHandle(e.TargetRowHandle);
         if (targetNode?.Content is not TreeNodeBase targetTreeNode)
+        {
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        // Nothing can be dropped into, or rearranged in, a read-only Database
+        if (DataContext is CollectionTreeViewModel tree && tree.IsReadOnlyDatabase(targetTreeNode))
         {
             e.Effects = DragDropEffects.None;
             e.Handled = true;

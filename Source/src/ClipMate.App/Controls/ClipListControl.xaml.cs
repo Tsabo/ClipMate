@@ -146,6 +146,7 @@ public partial class ClipListControl
             typeof(RoutedEventHandler),
             typeof(ClipListControl));
 
+    private readonly IConfigurationService? _configurationService;
     private readonly ICurrentClipWriter? _currentClipWriter;
     private readonly ILogger<ClipListControl> _logger;
     private readonly IMessenger _messenger;
@@ -177,16 +178,19 @@ public partial class ClipListControl
         _quickPasteService = app.ServiceProvider.GetService<IQuickPasteService>();
         _pasteTargetTracker = app.ServiceProvider.GetService<IPasteTargetTracker>();
         _currentClipWriter = app.ServiceProvider.GetService<ICurrentClipWriter>();
+        _configurationService = app.ServiceProvider.GetService<IConfigurationService>();
         _logger = app.ServiceProvider.GetService<ILogger<ClipListControl>>()!;
         var options = app.ServiceProvider.GetService<IOptions<ClipMateConfiguration>>();
         _preferences = options?.Value.Preferences ?? new PreferencesConfiguration();
 
         // Register for clip updated messages
         _messenger.Register<ClipUpdatedMessage>(this, OnClipUpdated);
+        _messenger.Register<DisplayedClipsQuery>(this, OnDisplayedClipsQuery);
 
         // Attach keyboard event handlers to the UserControl itself to capture events
         // before DevExpress GridControl can handle them
         PreviewKeyDown += ClipDataGrid_PreviewKeyDown;
+        PreviewMouseWheel += OnPreviewMouseWheel;
 
         Loaded += (_, _) => AppFonts.ApplyClipList(this);
     }
@@ -310,6 +314,43 @@ public partial class ClipListControl
         control.SyncGridFocusedRow(e.NewValue as Clip);
     }
 
+    /// <summary>
+    /// Selects the previous or next clip instead of scrolling, when the General options or a held Ctrl or Shift say so.
+    /// </summary>
+    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_isInShortcutMode || _configurationService == null ||
+            !ClipListWheel.SelectsClip(_configurationService.Configuration.Preferences.MousewheelSelectsClip, Keyboard.Modifiers))
+            return;
+
+        e.Handled = true;
+
+        // The rows as shown, which a column's sorting can put in another order than the clips
+        var row = ClipListWheel.NextRow(ClipDataGrid.GetRowVisibleIndexByHandle(ClipTableView.FocusedRowHandle), e.Delta, ClipDataGrid.VisibleRowCount);
+        if (ClipDataGrid.GetRow(ClipDataGrid.GetRowHandleByVisibleIndex(row)) is not Clip clip || clip == SelectedItem)
+        {
+            _logger.LogDebug("Mouse wheel ignored: no clip further that way");
+            return;
+        }
+
+        SelectedItem = clip;
+        SelectedItems?.Clear();
+        SelectedItems?.Add(clip);
+    }
+
+    private void OnDisplayedClipsQuery(object recipient, DisplayedClipsQuery query)
+    {
+        if (!IsVisible)
+            return;
+
+        var clips = Enumerable.Range(0, ClipDataGrid.VisibleRowCount)
+            .Select(p => ClipDataGrid.GetRow(ClipDataGrid.GetRowHandleByVisibleIndex(p)))
+            .OfType<Clip>()
+            .ToList();
+
+        query.Answer(clips, Window.GetWindow(this)?.IsActive == true);
+    }
+
     private void SyncGridFocusedRow(Clip? clip)
     {
         if (ClipDataGrid == null || ClipTableView == null)
@@ -400,10 +441,10 @@ public partial class ClipListControl
             var _ => null,
         };
 
-        _logger.LogDebug("CurrentItemChanged - Grid: {Grid}, ClipId: {ClipId}, Title: {Title}",
+        _logger.LogDebug("CurrentItemChanged - Grid: {Grid}, ClipId: {ClipId}",
             isShortcutGrid
                 ? "Shortcuts"
-                : "Clips", newClip?.Id, newClip?.DisplayTitle);
+                : "Clips", newClip?.Id);
 
         _isSyncingSelectionFromGrid = true;
         try
@@ -639,6 +680,15 @@ public partial class ClipListControl
             return;
         }
 
+        // A read-only Database's clips can be copied, never moved, and dropping them on a collection is a move
+        if (viewModel?.IsReadOnly == true)
+        {
+            _logger.LogDebug("Drag refused: the clips are in a read-only database");
+            e.Handled = true;
+            e.AllowDrag = false;
+            return;
+        }
+
         // Get the dragged clips
         var draggedClips = e.Records.OfType<Clip>().ToList();
         if (draggedClips.Count != 0)
@@ -776,8 +826,8 @@ public partial class ClipListControl
             return;
         }
 
-        _logger.LogDebug("Using database key: '{DatabaseKey}', Clip ID: {ClipId}, Clip CollectionId: {CollectionId}, Clip Title: '{Title}'",
-            databaseKey, SelectedItem.Id, SelectedItem.CollectionId, SelectedItem.Title);
+        _logger.LogDebug("Using database key: '{DatabaseKey}', Clip ID: {ClipId}, Clip CollectionId: {CollectionId}",
+            databaseKey, SelectedItem.Id, SelectedItem.CollectionId);
 
         var app = (App)Application.Current;
         var renameViewModel = (RenameClipDialogViewModel?)app.ServiceProvider.GetService(typeof(RenameClipDialogViewModel));
@@ -827,6 +877,10 @@ public partial class ClipListControl
         var clip = Items.FirstOrDefault(p => p.Id == message.ClipId);
         if (clip == null)
             return;
+
+        // An unlocked clip's title can come from an edit; a locked clip keeps its encrypted one
+        if (message.Title != null && clip is { Encrypted: true, IsDecrypted: true })
+            clip.Title = message.Title;
 
         // Update encryption menu state if the updated clip is selected
         if (SelectedItems.Any(p => p.Id == message.ClipId))
@@ -1077,8 +1131,7 @@ public partial class ClipListControl
 
         try
         {
-            _logger.LogDebug("QuickPaste: Pasting clip (ID: {ClipId}, Title: {Title}) to target application",
-                selectedClip.Id, selectedClip.Title);
+            _logger.LogDebug("QuickPaste: Pasting clip {ClipId} to target application", selectedClip.Id);
 
             // QuickPaste loads the clip's content itself
             var success = await _quickPasteService.PasteClipAsync(databaseKey, selectedClip);
@@ -1090,40 +1143,6 @@ public partial class ClipListControl
         catch (Exception ex)
         {
             _logger.LogError(ex, "QuickPaste error");
-        }
-    }
-
-    /// <summary>
-    /// Prompts user for decryption key when an encrypted clip is selected.
-    /// </summary>
-    private void PromptForDecryptionKey(Clip clip)
-    {
-        try
-        {
-            var app = (App)Application.Current;
-            var serviceProvider = app.ServiceProvider;
-
-            // Create and configure the decryption dialog
-            var dialog = ActivatorUtilities.CreateInstance<EncryptionKeyDialog>(serviceProvider);
-            dialog.Owner = Window.GetWindow(this);
-            dialog.ViewModel.InitializeForDecryption();
-
-            var result = dialog.ShowDialog();
-            if (result != true)
-            {
-                _logger.LogDebug("Decryption cancelled for clip {ClipId}", clip.Id);
-                return;
-            }
-
-            // Get the messenger and send decrypt request
-            var messenger = serviceProvider.GetRequiredService<IMessenger>();
-            messenger.Send(new DecryptClipsRequestedEvent([clip.Id]));
-
-            _logger.LogDebug("Decryption key provided for clip {ClipId}", clip.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error prompting for decryption key");
         }
     }
 

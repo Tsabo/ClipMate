@@ -1,4 +1,5 @@
 using System.Text;
+using ClipMate.Core.Services.Abstractions;
 using ClipboardFormats = ClipMate.Core.Constants.Formats;
 
 namespace ClipMate.Core.Models;
@@ -25,6 +26,42 @@ public sealed record ClipContent(
     IReadOnlyList<BlobPng> PngBlobs,
     IReadOnlyList<BlobBlob> BinaryBlobs)
 {
+    /// <summary>
+    /// Fills <paramref name="target" /> with the content the user can read: the stored content, or for an Encrypted Clip
+    /// its decrypted content while it is unlocked. A locked clip gets none, so its ciphertext is never pasted or exported.
+    /// </summary>
+    /// <param name="target">The clip to fill.</param>
+    /// <param name="unlocked">The clip's decrypted content, or null when the clip isn't unlocked.</param>
+    /// <returns>False when the clip is locked.</returns>
+    public bool PopulateReadableContent(Clip target, DecryptedBlobData? unlocked)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        if (!Clip.Encrypted)
+        {
+            PopulateContent(target);
+
+            return true;
+        }
+
+        target.ClearContent();
+        if (unlocked == null)
+            return false;
+
+        var readable = this with
+        {
+            TextBlobs = unlocked.TextBlobs,
+            JpgBlobs = unlocked.JpgBlobs,
+            PngBlobs = unlocked.PngBlobs,
+            BinaryBlobs = unlocked.BinaryBlobs,
+        };
+
+        readable.PopulateContent(target);
+        target.ShowUnlocked(unlocked.Title);
+
+        return true;
+    }
+
     /// <summary>
     /// Fills the transient content properties of <paramref name="target" /> (text, RTF, HTML, image and file list)
     /// from the stored formats, the way the clipboard and paste operations expect them.

@@ -8,7 +8,9 @@ using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Models.Networking;
 using ClipMate.Core.Services;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Core.ValueObjects;
 using ClipMate.Data;
+using ClipMate.Data.Services;
 using ClipMate.Tests.Unit.Fakes;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
@@ -34,6 +36,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
     private IPowerPaste _mockPowerPaste = null!;
     private ISearchService _mockSearchService = null!;
     private IServiceProvider _mockServiceProvider = null!;
+    private readonly UndoService _undoService = new();
 
     [Before(Test)]
     public void Setup()
@@ -86,7 +89,14 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         // The Remote Database Copy to local copies from
         _databases.AddRemote(new RemoteDatabase(_remoteAddress, "Clips", "LAPTOP", PeerConnectionStatus.Online, null));
 
-        _coordinator = new ClipOperationsCoordinator(
+        _coordinator = CreateCoordinator(_mockMessenger);
+
+        // Clear any cached keys
+        EncryptionKeyDialogViewModel.ForgetKey();
+    }
+
+    private ClipOperationsCoordinator CreateCoordinator(IMessenger messenger) =>
+        new(
             _mockActiveWindowService,
             _mockClipListViewModel,
             _mockCollectionTreeViewModel,
@@ -95,16 +105,16 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
             _mockConfigurationService,
             _mockPowerPaste,
             _mockSearchService,
-            _mockMessenger,
+            messenger,
             _databases,
             _mockServiceProvider,
-            A.Fake<ICurrentClipWriter>(),
+            _currentClipWriter,
             new TextTransformService(),
+            _undoService,
+            A.Fake<IAppendMode>(),
             A.Fake<ILogger<ClipOperationsCoordinator>>());
 
-        // Clear any cached keys
-        EncryptionKeyDialogViewModel.ForgetKey();
-    }
+    private readonly ICurrentClipWriter _currentClipWriter = A.Fake<ICurrentClipWriter>();
 
     [After(Test)]
     public void Cleanup()
@@ -112,6 +122,97 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         EncryptionKeyDialogViewModel.ForgetKey();
         _mockClipListViewModel.Dispose();
         _mockCollectionTreeViewModel.Dispose();
+    }
+
+    [Test]
+    public async Task LockClipsRequestedEvent_EditNotSavedYet_LocksOnceItIsSaved()
+    {
+        // Arrange: messages reach real recipients, as the editor is one
+        var messenger = new StrongReferenceMessenger();
+        var saving = new TaskCompletionSource();
+        messenger.Register<SaveClipEditsRequest>(this, (_, request) => request.Add(saving.Task));
+        var coordinator = CreateCoordinator(messenger);
+        var lockClips = A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, A<IReadOnlyList<Guid>?>._, A<CancellationToken>._));
+        lockClips.Returns([]);
+
+        // Act
+        coordinator.Receive(new LockClipsRequestedEvent([Guid.NewGuid()]));
+
+        // Assert
+        lockClips.MustNotHaveHappened();
+        saving.SetResult();
+        lockClips.MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task CreateNewClip_IsDatedInLocalTime()
+    {
+        // Arrange
+        Clip? created = null;
+        A.CallTo(() => _mockClipService.CreateAsync(A<string>._, A<Clip>._, A<CancellationToken>._))
+            .Invokes(call => created = call.GetArgument<Clip>(1));
+        _mockClipListViewModel.CurrentCollectionId = Guid.NewGuid();
+
+        // Act
+        _coordinator.Receive(new CreateNewClipRequestedEvent(Guid.NewGuid()));
+
+        // Assert - the clip list shows the time as stored, so UTC would look hours off
+        await Assert.That(created).IsNotNull();
+        await Assert.That(created!.CapturedAt.Offset).IsEqualTo(TimeZoneInfo.Local.GetUtcOffset(created.CapturedAt));
+    }
+
+    [Test]
+    public async Task PassphraseTimeIsUp_TellsEveryViewerWhichClipsWereLocked()
+    {
+        // Arrange
+        var messenger = new StrongReferenceMessenger();
+        var clipId = Guid.NewGuid();
+        var told = new List<Guid>();
+        messenger.Register<ClipCacheExpiredMessage>(this, (_, message) => told.Add(message.ClipId));
+        A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, null, A<CancellationToken>._)).Returns([clipId]);
+        var coordinator = CreateCoordinator(messenger);
+
+        // Act
+        coordinator.Receive(new EncryptionKeyExpiredEvent());
+
+        // Assert
+        await Assert.That(told).IsEquivalentTo(new[] { clipId });
+    }
+
+    [Test]
+    public async Task SessionLock_NoCollectionSelected_LocksEveryClipAndForgetsEveryPassphrase()
+    {
+        // Arrange
+        A.CallTo(() => _mockCollectionTreeViewModel.SelectedNode).Returns(null);
+        A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, null, A<CancellationToken>._)).Returns([]);
+        using var remembered = new EncryptionKeyDialogViewModel(_mockMessenger);
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(Guid.NewGuid());
+
+        // Act
+        _coordinator.Receive(new LockClipsRequestedEvent([], true));
+
+        // Assert
+        A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, null, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Assert.That(EncryptionKeyDialogViewModel.HasCachedKey).IsFalse();
+    }
+
+    [Test]
+    public async Task SelectingAnUnlockedClip_StartsItsTimeAgain()
+    {
+        // Arrange
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true, IsDecrypted = true };
+        using var remembered = new EncryptionKeyDialogViewModel(_mockMessenger) { RetentionMinutes = 7 };
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(clip.Id);
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db"));
+
+        // Assert
+        A.CallTo(() => _mockClipService.KeepUnlocked(clip.Id, 7)).MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
     }
 
     [Test]
@@ -342,10 +443,225 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         _coordinator.Receive(new DecryptClipsRequestedEvent(ids));
         _coordinator.Receive(new ConvertFilePointerRequestedEvent());
         _coordinator.Receive(new MoveClipSortOrderRequestedEvent(true));
+        _coordinator.Receive(new CreateNewClipRequestedEvent(Guid.NewGuid()));
+        _coordinator.Receive(new ToggleMacroRequestedEvent());
         await Task.Delay(100);
 
         // Assert
+        await Assert.That(clip.Macro).IsFalse();
         A.CallTo(_mockClipService).Where(p => p.Method.Name != nameof(IClipService.GetByIdAsync)).MustNotHaveHappened();
+    }
+
+    #endregion
+
+    #region Undo
+
+    [Test]
+    public async Task CaseConversion_IsRecordedForUndo_WithTheTextAndTitleItReplaced()
+    {
+        // Arrange
+        var clip = AddSelectedClip("My Title");
+        SetStoredText("My Text");
+
+        // Act
+        _coordinator.Receive(new CaseConversionRequestedEvent(CaseConversionType.Upper));
+
+        // Assert
+        var change = _undoService.LastChange!;
+        await Assert.That(change.Includes("test-database-path", clip.Id)).IsTrue();
+        await Assert.That(change.Clips.Single()).IsEqualTo(new ClipTextChange(clip.Id, "My Text", "My Title", "MY TITLE"));
+    }
+
+    [Test]
+    public async Task ATextToolThatChangesNothing_KeepsTheEarlierUndo()
+    {
+        // Arrange
+        var earlier = new UndoableTextChange("test-database-path", [new ClipTextChange(Guid.NewGuid(), "before", null, null)]);
+        _undoService.Record(earlier);
+        AddSelectedClip("TITLE");
+        SetStoredText("TEXT");
+
+        // Act
+        _coordinator.Receive(new CaseConversionRequestedEvent(CaseConversionType.Upper));
+
+        // Assert
+        await Assert.That(_undoService.LastChange).IsSameReferenceAs(earlier);
+    }
+
+    [Test]
+    public async Task Undo_RestoresTheClipThatWasChanged_NotTheOneSelectedNow()
+    {
+        // Arrange
+        AddSelectedClip("Another clip");
+        var changedClip = new ClipTextChange(Guid.NewGuid(), "before", null, null);
+        _undoService.Record(new UndoableTextChange("db", [changedClip]));
+        A.CallTo(() => _mockClipService.RestoreTextAsync(A<string>._, A<ClipTextChange>._, A<CancellationToken>._)).Returns(new Clip { Id = changedClip.ClipId });
+
+        // Act
+        _coordinator.Receive(new UndoTextChangeRequestedEvent());
+
+        // Assert - and there is only one level
+        A.CallTo(() => _mockClipService.RestoreTextAsync("db", changedClip, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _mockClipService.RestoreTextAsync(A<string>._, A<ClipTextChange>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Assert.That(_undoService.LastChange).IsNull();
+    }
+
+    [Test]
+    public async Task Undo_InAReadOnlyCollection_IsRefusedAndKept()
+    {
+        // Arrange
+        var clip = AddSelectedClip("Title");
+        _undoService.Record(new UndoableTextChange("test-database-path", [new ClipTextChange(clip.Id, "before", null, null)]));
+        A.CallTo(() => _mockCollectionService.AnyReadOnlyAsync(A<string>._, A<IEnumerable<Guid?>>._, A<CancellationToken>._)).Returns(true);
+
+        // Act
+        _coordinator.Receive(new UndoTextChangeRequestedEvent());
+
+        // Assert
+        A.CallTo(() => _mockClipService.RestoreTextAsync(A<string>._, A<ClipTextChange>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(_undoService.LastChange).IsNotNull();
+    }
+
+    private Clip AddSelectedClip(string title)
+    {
+        var clip = new Clip { Id = Guid.NewGuid(), Title = title };
+        _mockClipListViewModel.Clips.Add(clip);
+        _mockClipListViewModel.SelectedClips.Add(clip);
+        return clip;
+    }
+
+    /// <summary>
+    /// Runs the text tools' changes on this text and the clip's title, as the database would.
+    /// </summary>
+    private void SetStoredText(string text) =>
+        A.CallTo(() => _mockClipService.TransformTextAsync(A<string>._, A<Guid>._, A<Func<string, string>>._, A<Func<string, string>?>._, A<CancellationToken>._))
+            .ReturnsLazily((string _, Guid id, Func<string, string> transform, Func<string, string>? titleTransform, CancellationToken _) =>
+            {
+                transform(text);
+                var title = _mockClipListViewModel.Clips.Single(p => p.Id == id).Title!;
+                return Task.FromResult<Clip?>(new Clip { Id = id, Title = titleTransform == null ? title : titleTransform(title) });
+            });
+
+    #endregion
+
+    #region Auto-prompt for decryption
+
+    [Test]
+    public async Task SelectingAnEncryptedClip_WithAutoPromptOff_LeavesItLockedWithoutAsking()
+    {
+        // Arrange
+        SetAutoPrompt(false);
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true };
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db"));
+
+        // Assert - no dialog was resolved and nothing was decrypted
+        A.CallTo(_mockServiceProvider).MustNotHaveHappened();
+        A.CallTo(() => _mockClipService.DecryptClipAsync(A<string>._, A<Clip>._, A<EncryptionKey>._, A<bool>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(clip.IsDecrypted).IsFalse();
+    }
+
+    [Test]
+    public async Task SelectingAnEncryptedClip_WithAutoPromptOffAndARememberedKey_DecryptsIt()
+    {
+        // Arrange
+        SetAutoPrompt(false);
+        var remembered = new EncryptionKeyDialogViewModel(_mockMessenger);
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(Guid.NewGuid());
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true, IconGlyph = "🔒" };
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db"));
+
+        // Assert
+        A.CallTo(() => _mockClipService.DecryptClipAsync("db", clip, A<EncryptionKey>._, A<bool>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task SelectingAnEncryptedClip_ThatIsUnlocked_CopiesItOnlyWhenTheUserPickedIt(bool isUserSelection)
+    {
+        // Arrange: the clip was locked when the clip list tried to copy it
+        SetAutoPrompt(false);
+        var remembered = new EncryptionKeyDialogViewModel(_mockMessenger);
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(Guid.NewGuid());
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true, IconGlyph = "🔒" };
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db", isUserSelection));
+
+        // Assert
+        A.CallTo(() => _currentClipWriter.MakeCurrentAsync("db", clip.Id, A<WriteOptions>._, A<CancellationToken>._))
+            .MustHaveHappened(isUserSelection ? 1 : 0, Times.Exactly);
+        await Task.CompletedTask;
+    }
+
+    private void SetAutoPrompt(bool autoPrompt)
+    {
+        var configuration = new ClipMateConfiguration();
+        configuration.Encryption.AutoPromptForDecryption = autoPrompt;
+        A.CallTo(() => _mockConfigurationService.Configuration).Returns(configuration);
+    }
+
+    #endregion
+
+    #region Deleting from safe collections
+
+    [Test]
+    [Arguments(true, 0, 0, false, true)]
+    [Arguments(true, 200, 0, false, false)]
+    [Arguments(true, 0, 30, false, false)]
+    [Arguments(true, 0, 0, true, false)]
+    [Arguments(false, 0, 0, false, false)]
+    public async Task NeedsDeleteConfirmation_OnlyForAClipInACollectionThatIsNeverPurged(bool confirm, int retentionLimit, int maxAgeDays,
+        bool alreadyInTrashcan, bool expected)
+    {
+        // Arrange
+        var collection = new Collection { Id = Guid.NewGuid(), Name = "Safe", RetentionLimit = retentionLimit, MaxAgeDays = maxAgeDays };
+        SetConfirmDeletion(confirm);
+        A.CallTo(() => _mockCollectionService.GetAllByDatabaseKeyAsync("db", A<CancellationToken>._))
+            .Returns([collection, new Collection { Id = Guid.NewGuid(), Name = "Other" }]);
+
+        // Act
+        var needed = await _coordinator.NeedsDeleteConfirmationAsync("db",
+            [new Clip { Id = Guid.NewGuid(), CollectionId = collection.Id, Del = alreadyInTrashcan }]);
+
+        // Assert
+        await Assert.That(needed).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task DeleteClips_WithoutConfirmation_DeletesEverySelectedClip()
+    {
+        // Arrange
+        SetConfirmDeletion(false);
+        Clip[] clips = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid() }];
+        foreach (var clip in clips)
+            _mockClipListViewModel.SelectedClips.Add(clip);
+
+        // Act
+        _coordinator.Receive(new DeleteClipsRequestedEvent([.. clips.Select(p => p.Id)]));
+
+        // Assert
+        foreach (var clip in clips)
+        {
+            var id = clip.Id;
+            A.CallTo(() => _mockClipService.DeleteAsync("test-database-path", id, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        }
+
+        await Task.CompletedTask;
+    }
+
+    private void SetConfirmDeletion(bool confirm)
+    {
+        var configuration = new ClipMateConfiguration();
+        configuration.Preferences.ConfirmDeletionFromSafeCollections = confirm;
+        A.CallTo(() => _mockConfigurationService.Configuration).Returns(configuration);
     }
 
     #endregion

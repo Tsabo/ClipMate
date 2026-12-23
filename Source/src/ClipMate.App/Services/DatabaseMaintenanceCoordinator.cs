@@ -180,24 +180,17 @@ public class DatabaseMaintenanceCoordinator :
         {
             try
             {
+                if (FindWritableDatabase("Comprehensive Repair") is not { } currentDb)
+                    return;
+
                 var result = ThemedMessageBox.Show(
-                    "This will backup, export, and rebuild the database.\n\nThis process may take several minutes.\n\nContinue?",
+                    $"This will back up, export, and rebuild the database '{currentDb.Name}'.\n\nThis process may take several minutes.\n\nContinue?",
                     "Comprehensive Repair",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
 
                 if (result != MessageBoxResult.Yes)
                     return;
-
-                var loadedDatabases = _databaseManager.GetLoadedDatabases().ToList();
-                if (loadedDatabases.Count == 0)
-                {
-                    ThemedMessageBox.Show("No database is currently loaded.", "Comprehensive Repair", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                // For now, operate on the first loaded database. In the future, could add database selection.
-                var currentDb = loadedDatabases[0];
 
                 var progress = new Progress<string>(p => _logger.LogInformation("Comprehensive Repair: {Message}", p));
                 await _maintenanceService.ComprehensiveRepairDatabaseAsync(currentDb, progress);
@@ -223,24 +216,17 @@ public class DatabaseMaintenanceCoordinator :
         {
             try
             {
+                if (FindWritableDatabase("Empty Trash") is not { } currentDb)
+                    return;
+
                 var result = ThemedMessageBox.Show(
-                    "Are you sure you want to permanently delete all items in the trash?\n\nThis action cannot be undone.",
+                    $"Are you sure you want to permanently delete all items in the trash of the database '{currentDb.Name}'?\n\nThis action cannot be undone.",
                     "Empty Trash",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
 
                 if (result != MessageBoxResult.Yes)
                     return;
-
-                var loadedDatabases = _databaseManager.GetLoadedDatabases().ToList();
-                if (loadedDatabases.Count == 0)
-                {
-                    ThemedMessageBox.Show("No database is currently loaded.", "Empty Trash", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                // For now, operate on the first loaded database. In the future, could add database selection.
-                var currentDb = loadedDatabases[0];
 
                 var progress = new Progress<string>(p => _logger.LogInformation("Empty Trash: {Message}", p));
                 var count = await _maintenanceService.EmptyTrashAsync(currentDb, progress);
@@ -276,6 +262,14 @@ public class DatabaseMaintenanceCoordinator :
                 }
 
                 var (databaseKey, databaseConfig) = target.Value;
+                if (databaseConfig.ReadOnly)
+                {
+                    ThemedMessageBox.Show($"The database '{databaseConfig.Name}' is read-only. Turn off Read Only in its properties before restoring a backup into it.",
+                        "Restore Database", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                    return;
+                }
+
                 var logger = _serviceProvider.GetRequiredService<ILogger<DatabaseRestoreWizard>>();
 
                 var wizard = new DatabaseRestoreWizard(databaseKey, databaseConfig, _maintenanceService, _databaseManager, logger)
@@ -291,6 +285,22 @@ public class DatabaseMaintenanceCoordinator :
                 ThemedMessageBox.Show($"Error opening restore wizard:\n{ex.Message}", "Restore Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         });
+    }
+
+    /// <summary>
+    /// The first loaded database that isn't read-only, which maintenance commands work on. Tells the user when there is none.
+    /// </summary>
+    private DatabaseConfiguration? FindWritableDatabase(string title)
+    {
+        var loadedDatabases = _databaseManager.GetLoadedDatabases().ToList();
+        var database = loadedDatabases.FirstOrDefault(p => !p.ReadOnly);
+        if (database != null)
+            return database;
+
+        ThemedMessageBox.Show(loadedDatabases.Count == 0 ? "No database is currently loaded." : "The open databases are all read-only.",
+            title, MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        return null;
     }
 
     private (string DatabaseKey, DatabaseConfiguration Config)? FindRestoreTarget()
@@ -319,24 +329,17 @@ public class DatabaseMaintenanceCoordinator :
         {
             try
             {
+                if (FindWritableDatabase("Simple Repair") is not { } currentDb)
+                    return;
+
                 var result = ThemedMessageBox.Show(
-                    "This will run VACUUM on the database to reclaim space and optimize performance.\n\nContinue?",
+                    $"This will run VACUUM on the database '{currentDb.Name}' to reclaim space and optimize performance.\n\nContinue?",
                     "Simple Repair",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
 
                 if (result != MessageBoxResult.Yes)
                     return;
-
-                var loadedDatabases = _databaseManager.GetLoadedDatabases().ToList();
-                if (loadedDatabases.Count == 0)
-                {
-                    ThemedMessageBox.Show("No database is currently loaded.", "Simple Repair", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                // For now, operate on the first loaded database. In the future, could add database selection.
-                var currentDb = loadedDatabases[0];
 
                 var progress = new Progress<string>(p => _logger.LogInformation("Repair: {Message}", p));
                 await _maintenanceService.RepairDatabaseAsync(currentDb, progress);

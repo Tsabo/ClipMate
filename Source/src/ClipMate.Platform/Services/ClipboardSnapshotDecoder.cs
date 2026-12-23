@@ -321,8 +321,8 @@ internal sealed class ClipboardSnapshotDecoder
         clip.LastModified = clip.CapturedAt;
         clip.Creator = $"{Environment.UserName}@{Environment.MachineName}";
 
-        _logger.LogDebug("Clip decoded: Type={Type}, Size={Size}, Title={Title}, raw formats {RawFormats}",
-            clip.Type, clip.Size, clip.Title, clip.RawFormats.Count);
+        _logger.LogDebug("Clip decoded: Type={Type}, Size={Size}, raw formats {RawFormats}",
+            clip.Type, clip.Size, clip.RawFormats.Count);
     }
 
     private static int CalculateTextSize(Clip clip) =>

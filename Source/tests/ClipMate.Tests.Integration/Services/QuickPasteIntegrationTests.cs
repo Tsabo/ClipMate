@@ -112,7 +112,6 @@ public class QuickPasteIntegrationTests : IntegrationTestBase
             _mockWin32,
             _pasteTarget,
             _mockCurrentClipWriter,
-            A.Fake<IDatabases>(),
             _configurationService,
             _messenger,
             A.Fake<IMacroExecutionService>(),

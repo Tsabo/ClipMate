@@ -23,7 +23,6 @@ public class QuickPasteService : IQuickPasteService, IDisposable
 {
     private readonly IConfigurationService _configurationService;
     private readonly ICurrentClipWriter _currentClipWriter;
-    private readonly IDatabases _databases;
     private readonly IDialogService _dialogService;
     private readonly ILogger<QuickPasteService> _logger;
     private readonly IMacroExecutionService _macroExecutionService;
@@ -43,7 +42,6 @@ public class QuickPasteService : IQuickPasteService, IDisposable
     public QuickPasteService(IWin32InputInterop win32Interop,
         IPasteTarget pasteTarget,
         ICurrentClipWriter currentClipWriter,
-        IDatabases databases,
         IConfigurationService configurationService,
         IMessenger messenger,
         IMacroExecutionService macroExecutionService,
@@ -54,7 +52,6 @@ public class QuickPasteService : IQuickPasteService, IDisposable
         _win32 = win32Interop ?? throw new ArgumentNullException(nameof(win32Interop));
         _pasteTarget = pasteTarget ?? throw new ArgumentNullException(nameof(pasteTarget));
         _currentClipWriter = currentClipWriter ?? throw new ArgumentNullException(nameof(currentClipWriter));
-        _databases = databases ?? throw new ArgumentNullException(nameof(databases));
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
         _macroExecutionService = macroExecutionService ?? throw new ArgumentNullException(nameof(macroExecutionService));
@@ -164,12 +161,10 @@ public class QuickPasteService : IQuickPasteService, IDisposable
             // A macro is typed instead of pasted, so it needs its text but doesn't go on the clipboard
             if (clip.Macro)
             {
-                var content = await _databases.Get(databaseKey).GetClipContentAsync(clip.Id, cancellationToken);
-                if (content != null)
-                {
-                    clip = content.Clip;
-                    content.PopulateContent(clip);
-                }
+                if (await _currentClipWriter.LoadAsync(databaseKey, clip.Id, cancellationToken) is not { } macro)
+                    return false;
+
+                clip = macro;
             }
 
             _logger.LogDebug("Checking macro execution: Macro={Macro}, HasTextContent={HasText}",
@@ -183,7 +178,7 @@ public class QuickPasteService : IQuickPasteService, IDisposable
                 var macroText = _templateService.ReplaceTagsInText(clip.TextContent, clip, _sequenceCounter);
                 _sequenceCounter++; // Increment for next macro
 
-                _logger.LogDebug("Macro text after tag replacement: {Text}", macroText);
+                _logger.LogDebug("Macro text after tag replacement: {TextLength} characters", macroText.Length);
 
                 // Security check before executing macro
                 if (!_macroExecutionService.IsMacroSafe(macroText))

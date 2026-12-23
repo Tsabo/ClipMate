@@ -62,6 +62,14 @@ public partial class DatabaseEditDialog
             return;
         }
 
+        if (_viewModel.ReadOnlyConflictMessage is { } readOnlyConflict)
+        {
+            DXMessageBox.Show(this, readOnlyConflict, "Cannot Make This Database Read-Only",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+
+            return;
+        }
+
         if (!_viewModel.CanAccept)
         {
             DXMessageBox.Show(this,

@@ -195,13 +195,15 @@ public partial class XmlExportViewModel : ObservableObject
                     collections.Add(collection);
             }
 
-            // Load blob data for all clips before exporting
+            // Export copies with their stored content: an encrypted clip stays encrypted in the file, unlocked or not
+            var clips = _selectedClips;
             var databaseKey = _collectionService.GetActiveDatabaseKey();
             if (!string.IsNullOrEmpty(databaseKey))
             {
                 ProcessingLog += "Loading clip content...\n";
+                clips = [];
                 foreach (var clip in _selectedClips)
-                    await _clipService.LoadBlobDataAsync(databaseKey, clip);
+                    clips.Add(await _clipService.GetStoredCopyAsync(databaseKey, clip));
             }
 
             void ProgressCallback(ExportProgressMessage msg)
@@ -216,7 +218,7 @@ public partial class XmlExportViewModel : ObservableObject
             }
 
             await _exportImportService.ExportToXmlAsync(
-                _selectedClips,
+                clips,
                 collections,
                 XmlExportFilePath,
                 ProgressCallback,
