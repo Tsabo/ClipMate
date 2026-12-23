@@ -38,7 +38,7 @@ You can enable or disable this confirmation in **Options → General → Confirm
 
 ## Recovery
 
-Deleted clips go to the Trashcan virtual collection, where they remain for the retention period configured in the database properties. To recover a clip:
+Deleted clips, and the clips of a deleted collection, go to the Trashcan virtual collection, where they remain for the retention period configured in the database properties. To recover a clip:
 
 1. Navigate to the **Trashcan** collection
 2. Select the clip(s) to recover

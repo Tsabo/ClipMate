@@ -157,16 +157,9 @@ public class CollectionService : ICollectionService
 
         var databaseKey = _activeDatabaseKey; // Save before potentially clearing
 
-        if (_activeCollectionId == id)
-        {
-            _activeCollectionId = null;
-            _activeDatabaseKey = null;
-        }
-
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
                                     ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
 
-        // First check if this is a virtual collection
         var collection = await dbContext.Collections.FindAsync([id], cancellationToken);
         if (collection == null)
             throw new InvalidOperationException($"Collection {id} not found.");
@@ -175,13 +168,31 @@ public class CollectionService : ICollectionService
         var childCollections = await GetDescendantsAsync(dbContext, id, cancellationToken);
         var ids = childCollections.Select(p => p.Id).Append(id).ToList();
 
+        if (childCollections.FirstOrDefault(p => p.ReadOnly) is { } readOnly)
+            throw new InvalidOperationException(CollectionMessages.ReadOnlyInside(readOnly.Title));
+
+        if (_activeCollectionId == id)
+        {
+            _activeCollectionId = null;
+            _activeDatabaseKey = null;
+        }
+
+        // The clips can be restored from the Trashcan, as in ClipMate 7, to any collection: theirs is gone.
         // Even virtual collections might have orphaned clips due to bugs
         var clips = await dbContext.Clips
             .Where(p => p.CollectionId != null && ids.Contains(p.CollectionId.Value) || p.FolderId != null && ids.Contains(p.FolderId.Value))
             .ToListAsync(cancellationToken);
 
-        if (clips.Count > 0)
-            dbContext.Clips.RemoveRange(clips);
+        foreach (var item in clips)
+        {
+            item.CollectionId = null;
+            item.FolderId = null;
+            if (item.Del)
+                continue;
+
+            item.Del = true;
+            item.DelDate = DateTimeOffset.Now;
+        }
 
         if (childCollections.Count > 0)
             dbContext.Collections.RemoveRange(childCollections);

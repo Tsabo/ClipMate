@@ -217,7 +217,7 @@ public class CollectionServiceDatabaseTests
     }
 
     [Test]
-    public async Task DeleteAsync_CollectionWithNestedOnes_DeletesThemAndTheirClips()
+    public async Task DeleteAsync_CollectionWithNestedOnes_DeletesThemAndSendsTheirClipsToTheTrashcan()
     {
         // Arrange
         var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
@@ -227,17 +227,13 @@ public class CollectionServiceDatabaseTests
         await using (var context = CreateContext())
         {
             context.Clips.AddRange(new Clip { Id = Guid.NewGuid(), CollectionId = deep.Id, Title = "Deep clip", ContentHash = "1" },
+                new Clip { Id = Guid.NewGuid(), CollectionId = folder.Id, Title = "Own clip", ContentHash = "3" },
                 new Clip { Id = Guid.NewGuid(), CollectionId = safe.Id, Title = "Safe clip", ContentHash = "2" });
 
             await context.SaveChangesAsync();
         }
 
-        var databaseManager = A.Fake<IDatabaseManager>();
-        A.CallTo(() => databaseManager.CreateDatabaseContext(_databaseKey)).ReturnsLazily(CreateContext);
-        var factory = A.Fake<IDatabaseContextFactory>();
-        A.CallTo(() => factory.GetCollectionRepository(_databaseKey)).ReturnsLazily(() => new CollectionRepository(CreateContext()));
-        var service = new CollectionService(databaseManager, factory);
-        await service.SetActiveAsync(folder.Id, _databaseKey);
+        var service = await CreateServiceWithActiveAsync(folder.Id);
 
         // Act
         await service.DeleteAsync(folder.Id);
@@ -245,7 +241,44 @@ public class CollectionServiceDatabaseTests
         // Assert
         await using var result = CreateContext();
         await Assert.That((await result.Collections.SingleAsync()).Id).IsEqualTo(safe.Id);
-        await Assert.That((await result.Clips.SingleAsync()).Title).IsEqualTo("Safe clip");
+        await Assert.That((await result.Clips.SingleAsync(p => !p.Del)).Title).IsEqualTo("Safe clip");
+        var trash = await result.Clips.Where(p => p.Del).ToListAsync();
+        await Assert.That(string.Join(", ", trash.Select(p => p.Title).Order())).IsEqualTo("Deep clip, Own clip");
+        await Assert.That(trash.All(p => p.DelDate != null && p.CollectionId == null)).IsTrue();
+    }
+
+    [Test]
+    public async Task DeleteAsync_ReadOnlyCollectionInside_IsRefusedAndChangesNothing()
+    {
+        // Arrange
+        var folder = await AddAsync("Projects", 100, lmType: CollectionLmType.Folder);
+        var alpha = await AddAsync("Alpha", 100, folder.Id);
+        var kept = await AddAsync("Kept", 100, alpha.Id);
+        await using (var context = CreateContext())
+        {
+            (await context.Collections.SingleAsync(p => p.Id == kept.Id)).ReadOnly = true;
+            context.Clips.Add(new Clip { Id = Guid.NewGuid(), CollectionId = folder.Id, Title = "Own clip", ContentHash = "1" });
+            await context.SaveChangesAsync();
+        }
+
+        var service = await CreateServiceWithActiveAsync(folder.Id);
+
+        // Act / Assert
+        await Assert.That(async () => await service.DeleteAsync(folder.Id)).Throws<InvalidOperationException>().WithMessageContaining("'Kept'");
+        await using var result = CreateContext();
+        await Assert.That(await result.Collections.CountAsync()).IsEqualTo(3);
+        await Assert.That(await result.Clips.CountAsync(p => !p.Del)).IsEqualTo(1);
+    }
+
+    private async Task<CollectionService> CreateServiceWithActiveAsync(Guid collectionId)
+    {
+        var databaseManager = A.Fake<IDatabaseManager>();
+        A.CallTo(() => databaseManager.CreateDatabaseContext(_databaseKey)).ReturnsLazily(CreateContext);
+        var factory = A.Fake<IDatabaseContextFactory>();
+        A.CallTo(() => factory.GetCollectionRepository(_databaseKey)).ReturnsLazily(() => new CollectionRepository(CreateContext()));
+        var service = new CollectionService(databaseManager, factory);
+        await service.SetActiveAsync(collectionId, _databaseKey);
+        return service;
     }
 
     [Test]
