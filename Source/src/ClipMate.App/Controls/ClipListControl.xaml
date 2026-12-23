@@ -288,6 +288,7 @@
                                  ShowBorder="True"
                                  helpers:GridControlSelectionSync.SelectedItems="{Binding SelectedItems, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                  CurrentItemChanged="ClipDataGrid_CurrentItemChanged"
+                                 EndSorting="ClipDataGrid_EndSorting"
                                  Loaded="ClipDataGrid_Loaded">
 
                     <!-- Context Menu -->
@@ -549,14 +550,14 @@
                             </dxg:GridColumn.CellTemplate>
                         </dxg:GridColumn>
 
-                        <!-- Size Column -->
-                        <dxg:GridColumn FieldName="SizeDisplay"
+                        <!-- Size Column - Sorted by the number, not by the text shown -->
+                        <dxg:GridColumn FieldName="Size"
                                         Header="Size"
                                         Width="60"
                                         HorizontalHeaderContentAlignment="Right">
                             <dxg:GridColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Value}"
+                                    <TextBlock Text="{Binding RowData.Row.SizeDisplay}"
                                                HorizontalAlignment="Right"
                                                VerticalAlignment="Center"
                                                Padding="2,0" />

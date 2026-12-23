@@ -88,6 +88,24 @@ public interface ICollectionService
     Task<bool> AnyReadOnlyAsync(string databaseKey, IEnumerable<Guid?> collectionIds, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// How the clips of a collection or folder are sorted, or null to show them in the order its query gives (a virtual
+    /// collection never sorted) or when there is no such collection.
+    /// </summary>
+    /// <param name="databaseKey">The Database the collection is in.</param>
+    /// <param name="collectionId">The collection or folder.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<ClipListSort?> GetSortAsync(string databaseKey, Guid collectionId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Remembers how the clips of a collection or folder are sorted.
+    /// </summary>
+    /// <param name="databaseKey">The Database the collection is in.</param>
+    /// <param name="collectionId">The collection or folder.</param>
+    /// <param name="sort">How it is sorted.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task SetSortAsync(string databaseKey, Guid collectionId, ClipListSort sort, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Updates an existing collection.
     /// </summary>
     /// <param name="collection">The collection to update.</param>

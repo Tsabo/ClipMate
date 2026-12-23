@@ -609,6 +609,7 @@
                                                           Items="{Binding PrimaryClipList.Clips, Mode=OneWay}"
                                                           SelectedItem="{Binding PrimaryClipList.SelectedClip}"
                                                           SelectedItems="{Binding PrimaryClipList.SelectedClips, Mode=TwoWay}"
+                                                          Sort="{Binding PrimaryClipList.Sort, Mode=TwoWay}"
                                                           ShowsCollectionColumn="{Binding PrimaryClipList.ShowsSearchResults}" />
                             </Grid>
                         </dxdo:LayoutPanel>

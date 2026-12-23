@@ -118,16 +118,17 @@ public class Collection
     public bool AcceptDuplicates { get; set; }
 
     /// <summary>
-    /// Default sort column (SORTCOLUMN in ClipMate 7.5).
-    /// - -2 = Sort by date
-    /// - -3 = Custom sort order
-    /// - Positive values = Column index
+    /// The column the collection's clips are sorted by (SORTCOLUMN in ClipMate 7.5), as <see cref="ClipListSort" /> reads
+    /// it: a <see cref="ClipListColumn" />, negative to sort descending.
+    /// - 0 = Not set
+    /// - -2 = By sort key, newest first
+    /// - -3 = By date, newest first
     /// </summary>
     public int SortColumn { get; set; }
 
     /// <summary>
-    /// Sort direction (SORTASCENDING in ClipMate 7.5).
-    /// True = ascending, False = descending.
+    /// Sort direction (SORTASCENDING in ClipMate 7.5). Like ClipMate 7, ClipMate goes by the sign of
+    /// <see cref="SortColumn" /> instead.
     /// </summary>
     public bool SortAscending { get; set; }
 

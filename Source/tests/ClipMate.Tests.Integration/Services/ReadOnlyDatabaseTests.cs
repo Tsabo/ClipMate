@@ -136,6 +136,7 @@ public class ReadOnlyDatabaseTests
             ["create child collection"] = () => _collections.CreateAsync("New", null, _archiveKey),
             ["update collection"] = () => _collections.UpdateAsync(_collection),
             ["delete collection"] = () => _collections.DeleteAsync(_collection.Id),
+            ["sort collection"] = () => _collections.SetSortAsync(_archiveKey, _collection.Id, new ClipListSort(ClipListColumn.Title, true)),
             ["move collection up"] = () => _collections.MoveCollectionUpAsync(_collection.Id, _archiveKey),
             ["move collection down"] = () => _collections.MoveCollectionDownAsync(_collection.Id, _archiveKey),
             ["resequence"] = () => _clips.ResequenceSortKeysAsync(_archiveKey, ids, 1000, 10),

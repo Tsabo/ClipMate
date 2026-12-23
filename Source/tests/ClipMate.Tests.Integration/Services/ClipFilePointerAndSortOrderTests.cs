@@ -22,6 +22,54 @@ public class ClipFilePointerAndSortOrderTests : IntegrationTestBase
     private const string _testDatabaseKey = "db_test0001";
 
     [Test]
+    public async Task CreateAsync_AfterClipsWereDeletedForGood_GoesAboveTheClipsLeft()
+    {
+        // Arrange: the number of clips alone would give the new clip a sort key below the clips left
+        var service = CreateClipService();
+        var clips = new List<Clip>();
+        for (var i = 0; i < 6; i++)
+            clips.Add(await CreateTextClipAsync(service, $"Clip {i}"));
+
+        foreach (var item in clips.Take(3))
+            await service.DeleteAsync(_testDatabaseKey, item.Id);
+
+        // Act
+        var added = await CreateTextClipAsync(service, "New");
+
+        // Assert
+        await Assert.That(added.SortKey).IsGreaterThan(clips.Max(p => p.SortKey));
+    }
+
+    [Test]
+    [Arguments(int.MaxValue)]
+    [Arguments(-100)]
+    public async Task CreateAsync_AfterAClipWasGivenItsOwnSortKey_ContinuesFromTheOthers(int ownSortKey)
+    {
+        // Arrange: a very high sort key keeps a clip at the top (manual, Sorting Clips), so new clips stay below it
+        var service = CreateClipService();
+        var clips = new List<Clip>();
+        for (var i = 0; i < 4; i++)
+            clips.Add(await CreateTextClipAsync(service, $"Clip {i}"));
+
+        await service.ResequenceSortKeysAsync(_testDatabaseKey, [clips[^1].Id], ownSortKey, 1);
+
+        // Act
+        var added = await CreateTextClipAsync(service, "New");
+
+        // Assert
+        await Assert.That(added.SortKey).IsGreaterThan(clips[2].SortKey);
+        await Assert.That(added.SortKey).IsLessThan(10_000);
+    }
+
+    private static Task<Clip> CreateTextClipAsync(IClipService service, string text) => service.CreateAsync(_testDatabaseKey, new Clip
+    {
+        Type = ClipType.Text,
+        TextContent = text,
+        ContentHash = text,
+        CapturedAt = DateTimeOffset.Now,
+    });
+
+    [Test]
     public async Task ConvertFilePointerToTextAsync_WithFilesClipAndExistingTextBlob_ShouldSwitchToTextType()
     {
         // Arrange

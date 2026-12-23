@@ -7,7 +7,9 @@ title: Sorting Clips
 
 Click on a column heading to sort the clips according to the data in that column. ClipMate understands alphabetic, numeric, and date sorts. Click again to sort in the opposite direction.
 
-The sort direction and column can be different for each collection, so you can have one collection sorted alphabetically, another sorted with new clips on top, and another with new clips on the bottom.
+ClipMate remembers the sort column and direction of each collection, so you can have one collection sorted alphabetically, another sorted with new clips on top, and another with new clips on the bottom. **Next** and **Previous** clip and PowerPaste follow the order you see.
+
+A new collection is sorted by **SortKey**, with the newest clip on top. Sorting isn't remembered for the Trashcan, search results, Remote Databases and databases that are read-only.
 
 ## The SortKey Column
 
@@ -23,10 +25,10 @@ After moving clips, none of the usual sort criteria (alphabetic, date, size) app
 
 ## SortKey Assignment
 
-New clips get a SortKey of 100 for each clip in the database. This means:
+A new clip gets a SortKey about 100 higher than the clips you captured before it. This means:
 - The sequence grows automatically
 - There's lots of room between clips for insertions
-- You won't run out of numbers (wraps around at ~2 billion)
+- A clip you give a very high SortKey yourself stays above new clips
 
 ## Resequence Sort Keys
 
@@ -42,7 +44,7 @@ Use a negative step if you sort with the largest SortKey on top. For example, a 
 ClipMate remembers both values for next time. Resequencing can't be undone.
 
 :::tip Choose a start that isn't too high
-New clips get a SortKey of 100 for each clip in the database. If you start much higher than the highest SortKey the clips have now, which the window shows, new clips appear below them.
+If you start much higher than the highest SortKey the clips have now, which the window shows, new clips can appear below them.
 :::
 
 ## Tips

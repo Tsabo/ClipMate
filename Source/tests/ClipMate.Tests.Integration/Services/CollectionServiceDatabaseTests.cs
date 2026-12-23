@@ -291,6 +291,44 @@ public class CollectionServiceDatabaseTests
     }
 
     [Test]
+    public async Task SetSortAsync_OneCollection_IsRememberedForThatOneOnly()
+    {
+        // Arrange
+        var inbox = await AddAsync("InBox", 100);
+        var safe = await AddAsync("Safe", 200);
+        var service = CreateCollectionService();
+        var byTitle = new ClipListSort(ClipListColumn.Title, true);
+
+        // Act
+        await service.SetSortAsync(_databaseKey, inbox.Id, byTitle);
+
+        // Assert
+        await Assert.That(await service.GetSortAsync(_databaseKey, inbox.Id)).IsEqualTo(byTitle);
+        await Assert.That(await service.GetSortAsync(_databaseKey, safe.Id)).IsEqualTo(ClipListSort.Default);
+
+        await using var context = CreateContext();
+        var stored = (await context.Collections.FindAsync(inbox.Id))!;
+        await Assert.That(stored.Title).IsEqualTo("InBox");
+        await Assert.That(stored.SortKey).IsEqualTo(100);
+    }
+
+    [Test]
+    public async Task GetSortAsync_VirtualCollectionNeverSortedOrNoCollection_IsNull()
+    {
+        // Arrange: a virtual collection's query can have its own order
+        var today = await AddAsync("Today", 100, lmType: CollectionLmType.Virtual);
+        var service = CreateCollectionService();
+
+        // Act and assert
+        await Assert.That(await service.GetSortAsync(_databaseKey, today.Id)).IsNull();
+        await Assert.That(await service.GetSortAsync(_databaseKey, Guid.NewGuid())).IsNull();
+    }
+
+    [Test]
+    public async Task CreateAsync_NewCollection_StoresClipMate7sDefaultSort() =>
+        await Assert.That((await CreateCollectionService().CreateAsync("Notes", null, _databaseKey)).SortColumn).IsEqualTo(-2);
+
+    [Test]
     public async Task CreateAsync_WithParent_GoesAfterTheLastNonVirtualSibling()
     {
         // Arrange

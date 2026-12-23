@@ -37,6 +37,7 @@ public class CollectionService : ICollectionService
             Id = Guid.NewGuid(),
             Name = name,
             Description = description,
+            SortColumn = ClipListSort.Default.ToStored(),
             CreatedAt = DateTime.UtcNow,
             ModifiedAt = DateTime.UtcNow,
             AcceptNewClips = _configurationService.Configuration.Preferences.DefaultAcceptClipsFromClipboard,
@@ -244,6 +245,34 @@ public class CollectionService : ICollectionService
         return false;
     }
 
+    public async Task<ClipListSort?> GetSortAsync(string databaseKey, Guid collectionId, CancellationToken cancellationToken = default)
+    {
+        await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
+                                    ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
+
+        var collection = await dbContext.Collections.AsNoTracking().FirstOrDefaultAsync(p => p.Id == collectionId, cancellationToken);
+
+        return collection is null or { SortColumn: 0, IsVirtual: true }
+            ? null
+            : ClipListSort.FromStored(collection.SortColumn);
+    }
+
+    public async Task SetSortAsync(string databaseKey, Guid collectionId, ClipListSort sort, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sort);
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
+        await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
+                                    ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
+
+        var column = sort.ToStored();
+        await dbContext.Collections
+            .Where(p => p.Id == collectionId)
+            .ExecuteUpdateAsync(p => p
+                .SetProperty(q => q.SortColumn, column)
+                .SetProperty(q => q.SortAscending, sort.Ascending), cancellationToken);
+    }
+
     public async Task<int> GetCollectionItemCountAsync(Guid collectionId, string databaseKey, CancellationToken cancellationToken = default)
     {
         await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
@@ -393,6 +422,7 @@ public class CollectionService : ICollectionService
             AcceptNewClips = _configurationService.Configuration.Preferences.DefaultAcceptClipsFromClipboard,
             LmType = CollectionLmType.Normal,
             ListType = CollectionListType.Normal,
+            SortColumn = ClipListSort.Default.ToStored(),
         };
 
         dbContext.Collections.Add(collection);

@@ -361,6 +361,107 @@ public class ClipListViewModelTests
     }
 
     [Test]
+    public async Task LoadAsync_CollectionWithItsOwnSort_ShowsItAndSelectsTheFirstClipShown()
+    {
+        // Arrange
+        var scope = new ClipListScope.Collection(Guid.NewGuid());
+        _local.WithClips(scope, Clip("b"), Clip("c"), Clip("a"));
+        ReturnSort(scope.CollectionId, _byTitle);
+        var viewModel = CreateViewModel();
+
+        // Act
+        await viewModel.LoadAsync("db_local", scope);
+
+        // Assert
+        await Assert.That(viewModel.Sort).IsEqualTo(_byTitle);
+        await Assert.That(viewModel.SelectedClip?.Title).IsEqualTo("a");
+        await AssertSortNotSavedAsync();
+    }
+
+    [Test]
+    public async Task Sort_PickedByTheUser_IsSavedForTheCollectionShown()
+    {
+        // Arrange
+        var first = new ClipListScope.Collection(Guid.NewGuid());
+        var second = new ClipListScope.Collection(Guid.NewGuid());
+        ReturnSort(first.CollectionId, ClipListSort.Default);
+        ReturnSort(second.CollectionId, ClipListSort.Default);
+        var viewModel = CreateViewModel();
+        await viewModel.LoadAsync("db_local", first);
+
+        // Act
+        viewModel.Sort = _byTitle;
+        await viewModel.LoadAsync("db_local", second);
+
+        // Assert
+        A.CallTo(() => _mockCollectionService.SetSortAsync("db_local", first.CollectionId, _byTitle, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _mockCollectionService.SetSortAsync(A<string>._, second.CollectionId, A<ClipListSort>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(viewModel.Sort).IsEqualTo(ClipListSort.Default);
+    }
+
+    [Test]
+    public async Task Sort_PickedInAReadOnlyDatabaseOrTheTrash_IsNotSaved()
+    {
+        // Arrange
+        var viewModel = CreateViewModel();
+        await viewModel.LoadAsync("db_local", new ClipListScope.Trash());
+        viewModel.Sort = _byTitle;
+        _local.IsReadOnly = true;
+        await viewModel.LoadAsync("db_local", new ClipListScope.Collection(Guid.NewGuid()));
+
+        // Act
+        viewModel.Sort = new ClipListSort(ClipListColumn.Size, false);
+
+        // Assert
+        await AssertSortNotSavedAsync();
+    }
+
+    [Test]
+    public async Task RefreshAsync_SameCollection_KeepsTheSortPicked()
+    {
+        // Arrange: in a read-only database the pick isn't saved, but it still holds while the collection is shown
+        _local.IsReadOnly = true;
+        var viewModel = CreateViewModel();
+        await viewModel.LoadAsync("db_local", new ClipListScope.Collection(Guid.NewGuid()));
+        viewModel.Sort = _byTitle;
+
+        // Act
+        await viewModel.RefreshAsync();
+
+        // Assert
+        await Assert.That(viewModel.Sort).IsEqualTo(_byTitle);
+    }
+
+    [Test]
+    public async Task SelectNextAndPowerPaste_SortedList_FollowTheOrderShown()
+    {
+        // Arrange
+        var scope = new ClipListScope.Collection(Guid.NewGuid());
+        _local.WithClips(scope, Clip("b"), Clip("c"), Clip("a"));
+        ReturnSort(scope.CollectionId, _byTitle);
+        var viewModel = CreateViewModel();
+        await viewModel.LoadAsync("db_local", scope);
+
+        // Act
+        viewModel.Receive(new SelectNextClipEvent());
+
+        // Assert
+        await Assert.That(viewModel.SelectedClip?.Title).IsEqualTo("b");
+        await Assert.That(string.Join(",", viewModel.GetClipsForPowerPaste(PowerPasteDirection.Down).Select(p => p.Title))).IsEqualTo("b,c");
+    }
+
+    private static readonly ClipListSort _byTitle = new(ClipListColumn.Title, true);
+
+    private void ReturnSort(Guid collectionId, ClipListSort sort) =>
+        A.CallTo(() => _mockCollectionService.GetSortAsync("db_local", collectionId, A<CancellationToken>._)).Returns(sort);
+
+    private async Task AssertSortNotSavedAsync()
+    {
+        var saves = Fake.GetCalls(_mockCollectionService).Count(p => p.Method.Name == nameof(ICollectionService.SetSortAsync));
+        await Assert.That(saves).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task LoadAsync_LoadedClipDeletedMidLoad_StillShowsEveryRemainingClip()
     {
         // Arrange

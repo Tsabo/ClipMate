@@ -231,9 +231,8 @@ public class ClipRepository : IClipRepository
         ArgumentNullException.ThrowIfNull(clip);
 
         // Generate auto-increment SortKey for ClipMate 7.5 compatibility
-        // SortKey = (count + 1) * 100 to allow manual re-ordering between clips
-        var clipCount = await _context.Clips.CountAsync(cancellationToken);
-        clip.SortKey = (clipCount + 1) * 100;
+        // Steps of 100 allow manual re-ordering between clips
+        clip.SortKey = await GetNextSortKeyAsync(cancellationToken);
 
         // Set denormalized GUIDs for ClipMate 7.5 compatibility
         // CLIP_GUID = Clip.Id (already set)
@@ -442,6 +441,28 @@ public class ClipRepository : IClipRepository
         await LoadFormatFlagsAsync([clip], cancellationToken);
 
         return clip;
+    }
+
+    /// <summary>
+    /// The sort key for a new clip, above the clips added before it. The number of clips alone doesn't give one: it goes
+    /// down as clips are deleted for good, and says nothing about clips imported with higher sort keys. The middle one of
+    /// the last three added does, even when the user just gave one of them a very high or low sort key.
+    /// </summary>
+    private async Task<int> GetNextSortKeyAsync(CancellationToken cancellationToken)
+    {
+        const int step = 100;
+        var clipCount = await _context.Clips.CountAsync(cancellationToken);
+        var byCount = (clipCount + 1L) * step;
+
+        var latest = await _context.Database
+            .SqlQueryRaw<int>("SELECT SortKey AS Value FROM Clips ORDER BY rowid DESC LIMIT 3")
+            .ToListAsync(cancellationToken);
+
+        if (latest.Count < 3)
+            return (int)byCount;
+
+        latest.Sort();
+        return (int)Math.Min(Math.Max(byCount, latest[1] + 2L * step), int.MaxValue);
     }
 
     /// <inheritdoc />
