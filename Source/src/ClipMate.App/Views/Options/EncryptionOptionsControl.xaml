@@ -85,7 +85,7 @@
             <!-- Information Section -->
             <dxlc:LayoutGroup View="GroupBox" Header="Information" Orientation="Vertical">
                 <TextBlock TextWrapping="Wrap" Margin="10">
-                    <Run Text="ClipMate uses AES-256-CBC encryption with PBKDF2 key derivation. " FontWeight="SemiBold" />
+                    <Run Text="ClipMate uses AES-256-GCM encryption with PBKDF2 key derivation. " FontWeight="SemiBold" />
                     <Run Text="All clip types can be encrypted (text, images, files, etc.). " />
                     <Run Text="Encrypted clips are marked with 🔒 when locked or 🔓 when unlocked. " />
                     <Run
