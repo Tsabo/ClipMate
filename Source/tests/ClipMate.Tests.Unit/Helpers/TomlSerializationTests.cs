@@ -63,6 +63,30 @@ public class TomlSerializationTests
     }
 
     [Test]
+    public async Task Deserialize_RemovedEncryptionAndDatabaseSettings_AreIgnored()
+    {
+        // Arrange - written when these could be set, though nothing read them
+        const string toml = """
+                            [preferences]
+                            html_use_pictures_from_cache = true
+                            [databases.db_1]
+                            name = "My Clips"
+                            temp_file_location = "SystemTmp"
+                            purge_days = 9
+                            [encryption]
+                            pbkdf_iterations = 100000
+                            default_key_retention_minutes = 15
+                            """;
+
+        // Act
+        var configuration = TomlSerializer.Deserialize<ClipMateConfiguration>(toml, TomlSerialization.Options)!;
+
+        // Assert - the rest of the file still loads
+        await Assert.That(configuration.Encryption.DefaultKeyRetentionMinutes).IsEqualTo(15);
+        await Assert.That(configuration.Databases["db_1"].PurgeDays).IsEqualTo(9);
+    }
+
+    [Test]
     public async Task WindowVisibility_RoundTrips()
     {
         // Arrange

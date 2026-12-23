@@ -6,13 +6,7 @@ namespace ClipMate.Core.Models.Configuration;
 public class EncryptionConfiguration
 {
     /// <summary>
-    /// Gets or sets the number of PBKDF2 iterations for key derivation.
-    /// Higher values are more secure but slower. Minimum: 100,000. Default: 600,000.
-    /// </summary>
-    public int PbkdfIterations { get; set; } = 600_000;
-
-    /// <summary>
-    /// Gets or sets the default key retention time in minutes.
+    /// Gets or sets how many minutes the passphrase dialog offers to remember the encryption key (1 to 60).
     /// After this time, the encryption key will be automatically forgotten.
     /// Default: 1 minute.
     /// </summary>

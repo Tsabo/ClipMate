@@ -681,7 +681,6 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
                 // Load HTML viewer options from configuration
                 var config = _configurationService.Configuration;
-                HtmlUsePicturesFromCacheCheckItem.IsChecked = config.Preferences.HtmlUsePicturesFromCache;
                 HtmlUseAllHtmlInClipCheckItem.IsChecked = config.Preferences.HtmlUseAllHtmlInClip;
                 HtmlDeleteScriptsCheckItem.IsChecked = config.Preferences.HtmlDeleteScripts;
 
@@ -822,15 +821,13 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         var config = _configurationService.Configuration;
 
         // Update configuration from checkboxes
-        config.Preferences.HtmlUsePicturesFromCache = HtmlUsePicturesFromCacheCheckItem?.IsChecked ?? false;
         config.Preferences.HtmlUseAllHtmlInClip = HtmlUseAllHtmlInClipCheckItem?.IsChecked ?? false;
         config.Preferences.HtmlDeleteScripts = HtmlDeleteScriptsCheckItem?.IsChecked ?? true;
 
         // Save configuration asynchronously
         _ = _configurationService.SaveAsync();
 
-        _logger.LogInformation("[ClipViewer] HTML options changed - UsePicturesFromCache: {UsePictures}, UseAllHtml: {UseAllHtml}, DeleteScripts: {DeleteScripts}",
-            config.Preferences.HtmlUsePicturesFromCache,
+        _logger.LogInformation("[ClipViewer] HTML options changed - UseAllHtml: {UseAllHtml}, DeleteScripts: {DeleteScripts}",
             config.Preferences.HtmlUseAllHtmlInClip,
             config.Preferences.HtmlDeleteScripts);
 
@@ -1442,7 +1439,9 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         // Show text tab with encrypted message
         TextTab.Visibility = Visibility.Visible;
         FormatTabControl.SelectedItem = TextTab;
-        TextEditor.Text = "🔒 This clip is encrypted.\n\nSelect the clip in the list to decrypt it for viewing.";
+        TextEditor.Text = _configurationService.Configuration.Encryption.AutoPromptForDecryption
+            ? "🔒 This clip is encrypted.\n\nSelect the clip in the list to decrypt it for viewing."
+            : "🔒 This clip is encrypted.\n\nTo be asked for the passphrase when you select it, turn on Auto-prompt for decryption in the Encryption options.";
         TextEditor.IsReadOnly = true;
 
         _logger.LogInformation("[ClipViewer] Showing encrypted placeholder");

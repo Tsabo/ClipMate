@@ -302,7 +302,7 @@ public class ClipOperationsCoordinator :
             return;
 
         _isDecryptingClip = true;
-        _logger.LogInformation("Selected clip {ClipId} is encrypted - prompting for passphrase", message.SelectedClip.Id);
+        _logger.LogInformation("Selected clip {ClipId} is encrypted", message.SelectedClip.Id);
 
         try
         {
@@ -324,7 +324,7 @@ public class ClipOperationsCoordinator :
                 // Use cached key and extend expiration
                 _logger.LogInformation("Using cached encryption key");
                 using var tempViewModel = new EncryptionKeyDialogViewModel(_messenger);
-                tempViewModel.InitializeForDecryption();
+                tempViewModel.InitializeForDecryption(_configurationService.Configuration.Encryption.DefaultKeyRetentionMinutes);
                 passphrase = tempViewModel.GetPassphrase();
 
                 // Get expiration setting from cached key
@@ -334,12 +334,19 @@ public class ClipOperationsCoordinator :
 
                 shouldCacheKey = true; // Re-associate this clip with the cached key
             }
+            else if (!_configurationService.Configuration.Encryption.AutoPromptForDecryption)
+            {
+                _logger.LogDebug("Not asking for the passphrase of clip {ClipId}: Auto-prompt for decryption is off", message.SelectedClip.Id);
+                SendStatus("This clip is encrypted");
+                _messenger.Send(new ShowEncryptionCancelledEvent());
+                return;
+            }
             else
             {
                 // Prompt for passphrase
                 var dialog = ActivatorUtilities.CreateInstance<EncryptionKeyDialog>(_serviceProvider);
                 dialog.Owner = _activeWindowService.DialogOwner;
-                dialog.ViewModel.InitializeForDecryption();
+                dialog.ViewModel.InitializeForDecryption(_configurationService.Configuration.Encryption.DefaultKeyRetentionMinutes);
 
                 var result = dialog.ShowDialog();
                 if (result != true)
@@ -712,7 +719,7 @@ public class ClipOperationsCoordinator :
         {
             var dialog = ActivatorUtilities.CreateInstance<EncryptionKeyDialog>(_serviceProvider);
             dialog.Owner = _activeWindowService.DialogOwner;
-            dialog.ViewModel.InitializeForDecryption();
+            dialog.ViewModel.InitializeForDecryption(_configurationService.Configuration.Encryption.DefaultKeyRetentionMinutes);
 
             var result = dialog.ShowDialog();
             if (result != true)

@@ -1129,40 +1129,6 @@ public partial class ClipListControl
         }
     }
 
-    /// <summary>
-    /// Prompts user for decryption key when an encrypted clip is selected.
-    /// </summary>
-    private void PromptForDecryptionKey(Clip clip)
-    {
-        try
-        {
-            var app = (App)Application.Current;
-            var serviceProvider = app.ServiceProvider;
-
-            // Create and configure the decryption dialog
-            var dialog = ActivatorUtilities.CreateInstance<EncryptionKeyDialog>(serviceProvider);
-            dialog.Owner = Window.GetWindow(this);
-            dialog.ViewModel.InitializeForDecryption();
-
-            var result = dialog.ShowDialog();
-            if (result != true)
-            {
-                _logger.LogDebug("Decryption cancelled for clip {ClipId}", clip.Id);
-                return;
-            }
-
-            // Get the messenger and send decrypt request
-            var messenger = serviceProvider.GetRequiredService<IMessenger>();
-            messenger.Send(new DecryptClipsRequestedEvent([clip.Id]));
-
-            _logger.LogDebug("Decryption key provided for clip {ClipId}", clip.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error prompting for decryption key");
-        }
-    }
-
     private void EncryptClips_Click(object sender, RoutedEventArgs e)
     {
         var clipIds = SelectedItems.Select(p => p.Id).ToList();

@@ -63,9 +63,6 @@ public partial class DatabaseEditViewModel : ObservableObject
     [ObservableProperty]
     private CleanupMethod _cleanupMethod = CleanupMethod.AtStartup;
 
-    [ObservableProperty]
-    private TempFileLocation _tempFileLocation = TempFileLocation.DatabaseDirectory;
-
     /// <summary>
     /// Whether paired Devices can browse this Database (read-only) while networking is on.
     /// </summary>
@@ -190,7 +187,6 @@ public partial class DatabaseEditViewModel : ObservableObject
         ReadOnly = config.ReadOnly;
         PurgeDays = config.PurgeDays;
         CleanupMethod = config.CleanupMethod;
-        TempFileLocation = config.TempFileLocation;
         ShareWithPeers = config.ShareWithPeers;
     }
 
@@ -207,7 +203,6 @@ public partial class DatabaseEditViewModel : ObservableObject
             ReadOnly = ReadOnly,
             PurgeDays = PurgeDays,
             CleanupMethod = CleanupMethod,
-            TempFileLocation = TempFileLocation,
             UseModificationTimeStamp = true,
             ShareWithPeers = ShareWithPeers,
         };

@@ -38,7 +38,7 @@ The Options Dialog contains settings organized into tabs:
 | [Hotkeys](hotkeys.md) | Keyboard shortcuts |
 | [Database](databases.md) | Data storage settings |
 | [Advanced](advanced-options.md) | Power user settings |
-| Encryption | How encrypted clips are locked and unlocked |
+| [Encryption](encryption.md) | How encrypted clips are locked and unlocked |
 | Printing | Printer, header, footer and layout |
 | [Devices](devices.md) | Peer networking, Device Name and Device ID |
 

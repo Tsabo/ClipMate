@@ -8,6 +8,7 @@ using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Models.Networking;
 using ClipMate.Core.Services;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Core.ValueObjects;
 using ClipMate.Data;
 using ClipMate.Tests.Unit.Fakes;
 using CommunityToolkit.Mvvm.Messaging;
@@ -349,6 +350,51 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         // Assert
         await Assert.That(clip.Macro).IsFalse();
         A.CallTo(_mockClipService).Where(p => p.Method.Name != nameof(IClipService.GetByIdAsync)).MustNotHaveHappened();
+    }
+
+    #endregion
+
+    #region Auto-prompt for decryption
+
+    [Test]
+    public async Task SelectingAnEncryptedClip_WithAutoPromptOff_LeavesItLockedWithoutAsking()
+    {
+        // Arrange
+        SetAutoPrompt(false);
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true };
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db"));
+
+        // Assert - no dialog was resolved and nothing was decrypted
+        A.CallTo(_mockServiceProvider).MustNotHaveHappened();
+        A.CallTo(() => _mockClipService.DecryptClipAsync(A<string>._, A<Clip>._, A<EncryptionKey>._, A<bool>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(clip.IsDecrypted).IsFalse();
+    }
+
+    [Test]
+    public async Task SelectingAnEncryptedClip_WithAutoPromptOffAndARememberedKey_DecryptsIt()
+    {
+        // Arrange
+        SetAutoPrompt(false);
+        var remembered = new EncryptionKeyDialogViewModel(_mockMessenger);
+        remembered.SetPassphrase(CreateSecureString("remembered"));
+        remembered.CacheKey(Guid.NewGuid());
+        var clip = new Clip { Id = Guid.NewGuid(), Encrypted = true, IconGlyph = "🔒" };
+
+        // Act
+        _coordinator.Receive(new ClipSelectedEvent(clip, "db"));
+
+        // Assert
+        A.CallTo(() => _mockClipService.DecryptClipAsync("db", clip, A<EncryptionKey>._, A<bool>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
+    }
+
+    private void SetAutoPrompt(bool autoPrompt)
+    {
+        var configuration = new ClipMateConfiguration();
+        configuration.Encryption.AutoPromptForDecryption = autoPrompt;
+        A.CallTo(() => _mockConfigurationService.Configuration).Returns(configuration);
     }
 
     #endregion

@@ -17,9 +17,6 @@ public partial class EncryptionOptionsViewModel : ObservableObject
     [ObservableProperty]
     private bool _lockOnScreenLock = true;
 
-    [ObservableProperty]
-    private int _pbkdfIterations = 600_000;
-
     /// <summary>
     /// Loads settings from configuration.
     /// </summary>
@@ -27,7 +24,6 @@ public partial class EncryptionOptionsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(config);
 
-        PbkdfIterations = config.PbkdfIterations;
         DefaultKeyRetentionMinutes = config.DefaultKeyRetentionMinutes;
         LockOnScreenLock = config.LockOnScreenLock;
         AutoPromptForDecryption = config.AutoPromptForDecryption;
@@ -40,7 +36,6 @@ public partial class EncryptionOptionsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(config);
 
-        config.PbkdfIterations = PbkdfIterations;
         config.DefaultKeyRetentionMinutes = DefaultKeyRetentionMinutes;
         config.LockOnScreenLock = LockOnScreenLock;
         config.AutoPromptForDecryption = AutoPromptForDecryption;

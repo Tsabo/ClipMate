@@ -262,12 +262,51 @@ public class EncryptionKeyDialogViewModelTests : TestFixtureBase
 
         // Act
         var retrieveViewModel = new EncryptionKeyDialogViewModel(_mockMessenger);
-        retrieveViewModel.InitializeForDecryption();
+        retrieveViewModel.InitializeForDecryption(5);
 
         // Assert - Should have loaded passphrase from cache
         using var retrievedPassphrase = retrieveViewModel.GetPassphrase();
         await Assert.That(retrievedPassphrase).IsNotNull();
         await Assert.That(retrievedPassphrase!.Length).IsGreaterThan(0);
+    }
+
+    [Test]
+    [Arguments(15, 15)]
+    [Arguments(0, 1)]
+    [Arguments(500, 60)]
+    public async Task InitializeForDecryption_WithoutACachedKey_OffersTheConfiguredMinutes(int configured, int expected)
+    {
+        // Act
+        var viewModel = new EncryptionKeyDialogViewModel(_mockMessenger);
+        viewModel.InitializeForDecryption(configured);
+
+        // Assert
+        await Assert.That(viewModel.RetentionMinutes).IsEqualTo(expected);
+        await Assert.That(viewModel.RememberForMinutes).IsTrue();
+    }
+
+    [Test]
+    [Arguments(30)]
+    [Arguments(null)]
+    public async Task InitializeForDecryption_WithCachedKey_KeepsTheTimeTheUserChoseForIt(int? minutes)
+    {
+        // Arrange
+        var chosen = new EncryptionKeyDialogViewModel(_mockMessenger);
+        chosen.SetPassphrase(CreateSecureString("chosen-time"));
+        chosen.RememberForMinutes = minutes != null;
+        chosen.RememberUntilShutdown = minutes == null;
+        chosen.RetentionMinutes = minutes ?? 1;
+        chosen.CacheKey(Guid.NewGuid());
+
+        // Act
+        var reused = new EncryptionKeyDialogViewModel(_mockMessenger);
+        reused.InitializeForDecryption(5);
+
+        // Assert
+        await Assert.That(reused.RememberUntilShutdown).IsEqualTo(minutes == null);
+        await Assert.That(reused.RememberForMinutes).IsEqualTo(minutes != null);
+        if (minutes != null)
+            await Assert.That(reused.RetentionMinutes).IsEqualTo(minutes.Value);
     }
 
     [Test]

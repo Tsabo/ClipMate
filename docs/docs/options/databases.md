@@ -72,13 +72,6 @@ A new version of ClipMate sometimes has to update a database's file before it ca
 |----------|-------------|
 | **Trashcan Retention Days** | 7-30 days recommended |
 | **Purging and Aging** | When to run overflow/trashcan processing |
-| **Temp File Location** | Where database temp files are stored |
-
-### Temp File Location Options
-
-1. **Database Directory** - Best option (don't use for slow devices or network)
-2. **System TMP** - Good performance but may conflict with cleanup utilities
-3. **Program Directory** - Use if other options don't work
 
 ## Database Backup
 

@@ -17,11 +17,18 @@ namespace ClipMate.App.ViewModels;
 /// </summary>
 public partial class EncryptionKeyDialogViewModel : ObservableObject, IDisposable
 {
+    // The range the dialog and the Encryption options offer; a hand-edited setting can be outside it
+    private const int _minRetentionMinutes = 1;
+    private const int _maxRetentionMinutes = 60;
+
     // Per-clip key tracking
     private static readonly Dictionary<Guid, string> _clipKeyHashes = new();
     private static readonly Dictionary<string, SecureString> _keysByHash = new();
     private static readonly Dictionary<string, DateTime?> _expirationsByHash = new();
     private static readonly Dictionary<string, Timer> _timersByHash = new();
+
+    // How long the user chose to keep each key: minutes, or null until ClipMate shuts down
+    private static readonly Dictionary<string, int?> _retentionByHash = new();
     private static IMessenger? _messenger;
     private static readonly Lock _lock = new();
 
@@ -91,11 +98,14 @@ public partial class EncryptionKeyDialogViewModel : ObservableObject, IDisposabl
     public void InitializeForEncryption() => IsExtendedMode = false;
 
     /// <summary>
-    /// Initializes the dialog for decryption (extended mode with remember options).
+    /// Initializes the dialog for decryption (extended mode with remember options), or with the cached key and how long it was
+    /// to be remembered.
     /// </summary>
-    public void InitializeForDecryption()
+    /// <param name="retentionMinutes">The minutes to offer for a new key, from the Encryption options.</param>
+    public void InitializeForDecryption(int retentionMinutes)
     {
         IsExtendedMode = true;
+        RetentionMinutes = Math.Clamp(retentionMinutes, _minRetentionMinutes, _maxRetentionMinutes);
 
         // Try to use any cached key if available
         lock (_lock)
@@ -111,7 +121,15 @@ public partial class EncryptionKeyDialogViewModel : ObservableObject, IDisposabl
                 });
 
                 if (validKey.Value != null)
+                {
                     _currentPassphrase = validKey.Value.Copy();
+
+                    var retention = _retentionByHash.GetValueOrDefault(validKey.Key);
+                    RememberUntilShutdown = retention == null;
+                    RememberForMinutes = retention != null;
+                    if (retention != null)
+                        RetentionMinutes = retention.Value;
+                }
             }
         }
     }
@@ -147,49 +165,28 @@ public partial class EncryptionKeyDialogViewModel : ObservableObject, IDisposabl
             // Track which key this clip uses
             _clipKeyHashes[clipId] = keyHash;
 
-            // If we already have this key cached, just update the clip mapping
-            if (_keysByHash.ContainsKey(keyHash))
+            if (!_keysByHash.ContainsKey(keyHash))
+                _keysByHash[keyHash] = _currentPassphrase.Copy();
+
+            // The latest choice replaces the one before, starting its time again
+            StopTimer(keyHash);
+            _retentionByHash[keyHash] = RememberForMinutes
+                ? RetentionMinutes
+                : null;
+
+            if (!RememberForMinutes) // RememberUntilShutdown or neither (treat as RememberUntilShutdown)
             {
-                // Extend expiration if needed
-                if (RememberForMinutes)
-                {
-                    _expirationsByHash[keyHash] = DateTime.Now.AddMinutes(RetentionMinutes);
-
-                    // Reset timer
-                    if (!_timersByHash.TryGetValue(keyHash, out var existingTimer))
-                        return;
-
-                    existingTimer.Stop();
-                    existingTimer.Interval = RetentionMinutes * 60 * 1000;
-                    existingTimer.Start();
-                }
-                else // RememberUntilShutdown or neither (treat as RememberUntilShutdown)
-                    _expirationsByHash[keyHash] = null;
-
+                _expirationsByHash[keyHash] = null;
                 return;
             }
 
-            // Cache new key
-            _keysByHash[keyHash] = _currentPassphrase.Copy();
+            _expirationsByHash[keyHash] = DateTime.Now.AddMinutes(RetentionMinutes);
 
-            if (RememberForMinutes)
-            {
-                // Set expiration time
-                _expirationsByHash[keyHash] = DateTime.Now.AddMinutes(RetentionMinutes);
-
-                // Start timer
-                var timer = new Timer(RetentionMinutes * 60 * 1000);
-                var capturedHash = keyHash; // Capture for closure
-                timer.Elapsed += (_, _) => OnTimerElapsed(capturedHash);
-                timer.AutoReset = false;
-                timer.Start();
-                _timersByHash[keyHash] = timer;
-            }
-            else // RememberUntilShutdown or neither (treat as RememberUntilShutdown)
-            {
-                // No expiration - clear on app shutdown only
-                _expirationsByHash[keyHash] = null;
-            }
+            var timer = new Timer(RetentionMinutes * 60 * 1000);
+            timer.Elapsed += (_, _) => OnTimerElapsed(keyHash);
+            timer.AutoReset = false;
+            timer.Start();
+            _timersByHash[keyHash] = timer;
         }
     }
 
@@ -273,13 +270,17 @@ public partial class EncryptionKeyDialogViewModel : ObservableObject, IDisposabl
         }
 
         _expirationsByHash.Remove(keyHash);
+        _retentionByHash.Remove(keyHash);
+        StopTimer(keyHash);
+    }
 
-        if (!_timersByHash.TryGetValue(keyHash, out var timer))
+    private static void StopTimer(string keyHash)
+    {
+        if (!_timersByHash.Remove(keyHash, out var timer))
             return;
 
         timer.Stop();
         timer.Dispose();
-        _timersByHash.Remove(keyHash);
     }
 
     /// <summary>
@@ -297,6 +298,7 @@ public partial class EncryptionKeyDialogViewModel : ObservableObject, IDisposabl
             _keysByHash.Clear();
 
             _expirationsByHash.Clear();
+            _retentionByHash.Clear();
 
             foreach (var item in _timersByHash.Values)
             {

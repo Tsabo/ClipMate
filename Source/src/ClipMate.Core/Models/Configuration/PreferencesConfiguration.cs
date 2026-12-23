@@ -584,11 +584,6 @@ public class PreferencesConfiguration
     ];
 
     /// <summary>
-    /// Gets or sets whether to use pictures from browser cache when displaying HTML.
-    /// </summary>
-    public bool HtmlUsePicturesFromCache { get; set; } = false;
-
-    /// <summary>
     /// Gets or sets whether to use all HTML content in clip (including headers).
     /// </summary>
     public bool HtmlUseAllHtmlInClip { get; set; } = false;

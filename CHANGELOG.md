@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Deleting Clips** - ClipMate asks before deleting clips only when they are in a collection that is never purged, as in ClipMate 7. Other clips go straight to the Trashcan, where you can restore them. ClipMate used to ask every time.
 - **Duplicates in New Collections** - A new collection no longer accepts duplicates unless you turn that on in its properties, as in ClipMate 7. Existing collections keep their setting.
 - **Taskbar Icon Setting** - **Taskbar icon left-click action** is gone from the General options. It never did anything, because Windows itself decides what a click on a taskbar button does.
+- **Encryption Options** - **Default key retention (minutes)** and **Auto-prompt for decryption** now work. The first sets the time the passphrase dialog starts with, which was always 1 minute. With the second turned off, selecting an encrypted clip leaves it locked instead of asking for the passphrase.
+- **Remembered Passphrases** - Choosing **Until ClipMate is Shut Down** in the passphrase dialog now lasts until then. It fell back to 1 minute as soon as you selected another encrypted clip, as did any longer time you had chosen.
+- **Settings Without Effect** - **PBKDF2 Iterations** (Encryption options), **Temp File Location** (database properties) and **Use Pictures From Browser Cache** (HTML tab) are gone, because they never did anything. Your encrypted clips are not affected.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

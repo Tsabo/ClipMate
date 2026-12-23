@@ -15,25 +15,6 @@
             <!-- Security Section -->
             <dxlc:LayoutGroup View="GroupBox" Header="Security" Orientation="Vertical">
 
-                <!-- PBKDF2 Iterations -->
-                <dxlc:LayoutItem Label="PBKDF2 Iterations:">
-                    <StackPanel>
-                        <dxe:SpinEdit Value="{Binding PbkdfIterations, Mode=TwoWay}"
-                                      MinValue="100000"
-                                      MaxValue="2000000"
-                                      Increment="100000"
-                                      IsFloatValue="False"
-                                      Width="200"
-                                      HorizontalAlignment="Left"
-                                      ToolTip="Number of iterations for key derivation. Higher is more secure but slower." />
-                        <TextBlock Text="Higher values are more secure but slower. Default: 600,000"
-                                   Margin="0,5,0,0"
-                                   Foreground="Gray"
-                                   FontSize="11"
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-                </dxlc:LayoutItem>
-
                 <!-- Default Key Retention -->
                 <dxlc:LayoutItem Label="Default key retention (minutes):">
                     <StackPanel>
@@ -44,8 +25,8 @@
                                       IsFloatValue="False"
                                       Width="200"
                                       HorizontalAlignment="Left"
-                                      ToolTip="How long to remember the encryption key before auto-lock" />
-                        <TextBlock Text="Key will be forgotten after this time. Range: 1-60 minutes"
+                                      ToolTip="How long the passphrase dialog offers to remember the encryption key" />
+                        <TextBlock Text="The time the passphrase dialog starts with; you can change it there. Range: 1-60 minutes"
                                    Margin="0,5,0,0"
                                    Foreground="Gray"
                                    FontSize="11"

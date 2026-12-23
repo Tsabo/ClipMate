@@ -89,11 +89,6 @@ public class DatabaseConfiguration
     public string BackupDirectory { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the temp file location for this database.
-    /// </summary>
-    public TempFileLocation TempFileLocation { get; set; } = TempFileLocation.DatabaseDirectory;
-
-    /// <summary>
     /// Gets or sets the time when the database should be set offline daily.
     /// Null means the feature is disabled.
     /// </summary>
