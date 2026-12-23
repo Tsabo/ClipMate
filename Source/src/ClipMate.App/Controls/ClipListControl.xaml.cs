@@ -191,6 +191,7 @@ public partial class ClipListControl
         // before DevExpress GridControl can handle them
         PreviewKeyDown += ClipDataGrid_PreviewKeyDown;
         PreviewMouseWheel += OnPreviewMouseWheel;
+        PreviewTextInput += OnPreviewTextInput;
 
         Loaded += (_, _) => AppFonts.ApplyClipList(this);
     }
@@ -319,7 +320,7 @@ public partial class ClipListControl
     /// </summary>
     private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_isInShortcutMode || _configurationService == null ||
+        if (_isInShortcutMode || _quickPick.IsActive || _configurationService == null ||
             !ClipListWheel.SelectsClip(_configurationService.Configuration.Preferences.MousewheelSelectsClip, Keyboard.Modifiers))
             return;
 
@@ -343,12 +344,7 @@ public partial class ClipListControl
         if (!IsVisible)
             return;
 
-        var clips = Enumerable.Range(0, ClipDataGrid.VisibleRowCount)
-            .Select(p => ClipDataGrid.GetRow(ClipDataGrid.GetRowHandleByVisibleIndex(p)))
-            .OfType<Clip>()
-            .ToList();
-
-        query.Answer(clips, Window.GetWindow(this)?.IsActive == true);
+        query.Answer(GetDisplayedClips(), Window.GetWindow(this)?.IsActive == true);
     }
 
     private void SyncGridFocusedRow(Clip? clip)
@@ -410,7 +406,14 @@ public partial class ClipListControl
         if (d is not ClipListControl control)
             return;
 
+        if (e.OldValue is ObservableCollection<Clip> oldCollection)
+            oldCollection.CollectionChanged -= control.OnItemsCollectionChanged;
+
         var newCollection = e.NewValue as ObservableCollection<Clip>;
+        if (newCollection != null)
+            newCollection.CollectionChanged += control.OnItemsCollectionChanged;
+
+        control.EndQuickPick();
         control._logger.LogDebug("ClipListView.Items changed: Count={Count}", newCollection?.Count ?? 0);
     }
 
@@ -428,8 +431,20 @@ public partial class ClipListControl
     /// </summary>
     private async void ClipDataGrid_CurrentItemChanged(object sender, CurrentItemChangedEventArgs e)
     {
+        if (_isSyncingQuickPickSelection)
+            return;
+
         // Determine which grid triggered the event
         var isShortcutGrid = Equals(sender, ShortcutsDataGrid);
+
+        // A QuickPick match is a clip of this list, so it is selected like any other
+        if (isShortcutGrid && _quickPick.IsActive)
+        {
+            if (e.NewItem is Clip match)
+                SelectQuickPickClip(match);
+
+            return;
+        }
 
         // Update the SelectedItem property
         // Handle both Clip objects and ShortcutClipViewModel wrappers
@@ -719,6 +734,12 @@ public partial class ClipListControl
             return;
         }
 
+        if (_quickPick.IsActive)
+        {
+            HandleQuickPickKey(e);
+            return;
+        }
+
         // ESC exits shortcut mode
         if (e.Key == Key.Escape && _isInShortcutMode)
         {
@@ -892,6 +913,13 @@ public partial class ClipListControl
             var rowHandle = ClipDataGrid.FindRow(clip);
             if (rowHandle != DataControlBase.InvalidRowHandle)
                 ClipDataGrid.RefreshRow(rowHandle);
+
+            if (!_quickPick.IsActive)
+                return;
+
+            var matchHandle = ShortcutsDataGrid.FindRow(clip);
+            if (matchHandle != DataControlBase.InvalidRowHandle)
+                ShortcutsDataGrid.RefreshRow(matchHandle);
         });
     }
 

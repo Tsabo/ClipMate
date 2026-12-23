@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **QuickPick** - Type `?` and part of a title in the clip list to see only the clips with that text in their title, as in ClipMate 7. They are listed above the others, separated by a blue bar, with the first one selected. The arrow keys move through them, **Enter** pastes and **Esc** goes back to the whole list. Locked encrypted clips are found only by a title you gave them yourself.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed

@@ -233,6 +233,22 @@ public class ExplorerWindowViewModelTests
     }
 
     [Test]
+    [Arguments("?", 2, 0, "QuickPick: type 2 more characters of a title.")]
+    [Arguments("?j", 1, 0, "QuickPick: type 1 more character of a title.")]
+    [Arguments("?jo", 0, 3, "(3) All matches on '?jo' are retrieved and displayed.")]
+    public async Task Receive_QuickPickStatus_SaysWhatIsMissingOrFound(string filter, int charactersNeeded, int matches, string expected)
+    {
+        // Arrange
+        var viewModel = CreateViewModel();
+
+        // Act
+        viewModel.Receive(new ShortcutModeStatusMessage(true, filter, matches, charactersNeeded));
+
+        // Assert
+        await Assert.That(viewModel.StatusMessage).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task SetStatus_ShouldUpdateStatusMessage()
     {
         // Arrange

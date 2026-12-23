@@ -37,6 +37,10 @@ Thumbnail size can be adjusted.
 - **Shift+Click** - Select range of clips
 - **Ctrl+A** - Select all clips
 
+## Finding a Clip by Its Title
+
+Type `?` and at least two characters of a title in the ClipList. This is QuickPick: the clips of the list that match are shown at the top, above a blue bar. Press **Escape** to exit. See [Lesson 6: QuickPick](../../tutorial/lesson-six-quickpick.md).
+
 ## Sorting
 
 Clips can be sorted by any column by clicking the column header. Click again to reverse the sort order. See [Sorting Clips](sorting-clips.md) for details.
