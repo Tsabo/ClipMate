@@ -856,6 +856,7 @@ public partial class ExplorerWindow : IWindow,
         if (IsVisible)
             SavePlacement();
 
+        ClipEditsAtExit.Save(_messenger);
         _isExiting = true;
         Application.Current.Shutdown();
     }

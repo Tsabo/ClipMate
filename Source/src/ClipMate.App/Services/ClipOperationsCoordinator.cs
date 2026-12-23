@@ -224,6 +224,8 @@ public class ClipOperationsCoordinator :
 
         try
         {
+            await SaveClipEditsAsync();
+
             var changedCount = 0;
             var textChanges = new List<ClipTextChange>();
             foreach (var clip in selectedClips)
@@ -877,6 +879,8 @@ public class ClipOperationsCoordinator :
                     return;
             }
 
+            await SaveClipEditsAsync();
+
             var deletedIds = new List<Guid>();
             foreach (var item in selectedClips)
             {
@@ -967,6 +971,7 @@ public class ClipOperationsCoordinator :
             // Convert SecureString to string temporarily for EncryptionKey creation
             var passphraseString = new NetworkCredential(null, passphrase).Password;
             var encryptionKey = EncryptionKey.FromPassphrase(passphraseString);
+            await SaveClipEditsAsync();
             await _clipService.EncryptClipsAsync(databaseKey, clipIds, encryptionKey);
             _logger.LogInformation("Encrypted {Count} clip(s)", clipIds.Count);
             SendStatus($"Encrypted {clipIds.Count} clip(s)");
@@ -1088,10 +1093,12 @@ public class ClipOperationsCoordinator :
     /// <summary>
     /// Handles forget encryption key request.
     /// </summary>
-    public void Receive(ForgetEncryptionKeyRequestedEvent message)
+    public async void Receive(ForgetEncryptionKeyRequestedEvent message)
     {
         try
         {
+            // An edit of an unlocked clip can't be saved without its key
+            await SaveClipEditsAsync();
             EncryptionKeyDialogViewModel.ForgetKey();
             _logger.LogInformation("Encryption key forgotten");
             SendStatus("Encryption key cleared from memory");
@@ -1134,6 +1141,7 @@ public class ClipOperationsCoordinator :
                 clipIdsToLock = _clipListViewModel.SelectedClips.Select(p => p.Id).ToList();
             }
 
+            await SaveClipEditsAsync();
             var lockedClipIds = await _clipService.LockClipsAsync(databaseKey, clipIdsToLock);
             _logger.LogInformation("Locked {Count} encrypted clips", lockedClipIds.Count);
 
@@ -1642,6 +1650,16 @@ public class ClipOperationsCoordinator :
             return;
 
         await TransformSelectedClipsAsync(p => p, null, "Stripped the non-text formats of");
+    }
+
+    /// <summary>
+    /// Saves what was typed in the editors a moment ago, before a command changes, deletes or locks its clip.
+    /// </summary>
+    private Task SaveClipEditsAsync()
+    {
+        var request = new SaveClipEditsRequest();
+        _messenger.Send(request);
+        return request.Completion;
     }
 
     /// <summary>

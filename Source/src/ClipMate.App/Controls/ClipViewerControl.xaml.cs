@@ -8,6 +8,7 @@ using System.Text;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
+using ClipMate.App.Models;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
@@ -43,7 +44,7 @@ namespace ClipMate.App.Controls;
 /// </summary>
 public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipient<PreferencesChangedEvent>, IRecipient<ClipCacheExpiredMessage>,
     IRecipient<PowerPasteFragmentChangedEvent>, IRecipient<CheckSpellingRequestedEvent>,
-    IRecipient<UndoTextChangeRequestedEvent>
+    IRecipient<UndoTextChangeRequestedEvent>, IRecipient<SaveClipEditsRequest>
 {
     #region Constructor
 
@@ -66,6 +67,8 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _undoService = serviceProvider.GetRequiredService<IUndoService>();
         _blobCacheService = serviceProvider.GetRequiredService<IDecryptedBlobCacheService>();
         _databases = serviceProvider.GetRequiredService<IDatabases>();
+
+        _pendingEdits = new PendingClipEdits(SaveEditAsync);
 
         // Initialize toolbar ViewModel
         _toolbarViewModel = serviceProvider.GetRequiredService<ClipViewerToolbarViewModel>();
@@ -95,6 +98,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Register<PowerPasteFragmentChangedEvent>(this);
             _messenger.Register<CheckSpellingRequestedEvent>(this);
             _messenger.Register<UndoTextChangeRequestedEvent>(this);
+            _messenger.Register<SaveClipEditsRequest>(this);
 
             // Apply initial editor settings
             ApplyEditorSettings();
@@ -103,7 +107,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             // Wrapped as a Func because ThrottleDebounce 3.0.0's Action overloads throw RuntimeBinderException on execution
             _debouncedTextSave = Debouncer.Debounce(() =>
             {
-                SaveTextEditorDebounced();
+                Dispatcher.InvokeAsync(() => _pendingEdits.SaveAsync(true));
                 return true;
             }, TimeSpan.FromSeconds(1));
 
@@ -120,6 +124,13 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             isInitDescriptor?.AddValueChanged(TextEditor, OnMonacoInitialized);
         };
 
+        // Hidden, minimized to the tray or on another tab: the edited clip is what the user pastes next
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is false)
+                _ = SavePendingEditsAsync(true);
+        };
+
         Unloaded += (_, _) =>
         {
             _messenger.Unregister<ClipSelectedEvent>(this);
@@ -128,6 +139,9 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Unregister<PowerPasteFragmentChangedEvent>(this);
             _messenger.Unregister<CheckSpellingRequestedEvent>(this);
             _messenger.Unregister<UndoTextChangeRequestedEvent>(this);
+            _messenger.Unregister<SaveClipEditsRequest>(this);
+
+            _ = SavePendingEditsAsync(false);
 
             // Cancel any ongoing load operation
             _loadCancellationTokenSource?.Cancel();
@@ -155,6 +169,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         if (d is not ClipViewerControl control)
             return;
 
+        control._requestedClipId = e.NewValue as Guid?;
         if (e.NewValue is Guid clipId)
         {
             // When ClipId is set directly (not via event), we don't have database key
@@ -207,6 +222,9 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _logger.LogDebug("[ClipViewer] Ignoring ClipSelectedEvent because viewer is tacked");
             return;
         }
+
+        if (clipId.HasValue)
+            _requestedClipId = clipId;
 
         // Cancel previous load operation
         _loadCancellationTokenSource?.Cancel();
@@ -277,9 +295,14 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// </summary>
     public void Receive(UndoTextChangeRequestedEvent message)
     {
-        if (_undoService.LastChange?.Includes(_currentDatabaseKey, ClipId) == true)
-            _textEditorTextDirty = false;
+        if (ClipId is { } clipId && _undoService.LastChange?.Includes(_currentDatabaseKey, clipId) == true)
+            _pendingEdits.Discard(clipId);
     }
+
+    /// <summary>
+    /// Saves the edits not saved yet, before something else changes or locks their clips.
+    /// </summary>
+    public void Receive(SaveClipEditsRequest message) => message.Add(SavePendingEditsAsync(false));
 
     public void Receive(PowerPasteFragmentChangedEvent message)
     {
@@ -374,11 +397,16 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     private bool _isLoadingContent;
 
     // Track what changed to optimize saves
-    private bool _textEditorTextDirty;
+    private readonly PendingClipEdits _pendingEdits;
 
-    // Encrypting takes long enough for another save to start
-    private bool _isSavingEncryptedText;
-    private bool _textEditorLanguageDirty;
+    // Another clip, or exiting, waits for the save, so an editor that doesn't answer can't hold it up
+    private static readonly TimeSpan _editorTimeout = TimeSpan.FromSeconds(2);
+
+    // The Database of the text shown; _currentDatabaseKey already names the next clip's while that one loads
+    private string? _textFormatDatabaseKey;
+
+    // The clip last asked for, which can still be loading
+    private Guid? _requestedClipId;
 
     // Debounced actions for auto-save
     private RateLimitedFunc<bool>? _debouncedTextSave;
@@ -395,16 +423,16 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         await _loadSemaphore.WaitAsync(cancellationToken);
         try
         {
+            // The edits so far belong to the clip shown until now
+            await SavePendingEditsAsync(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
             IsLoading = true;
             _isLoadingContent = true; // Suppress save operations during load
 
             // Store the clip ID and database key for this clip
             ClipId = clipId;
             _currentDatabaseKey = databaseKey;
-
-            // Reset dirty flags for new clip
-            _textEditorTextDirty = false;
-            _textEditorLanguageDirty = false;
 
             _logger.LogInformation("[ClipViewer] LoadClipDataAsync START - ClipId: {ClipId}", clipId);
 
@@ -643,6 +671,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
             // Track the ClipData ID for saving changes (never for a clip that can't be edited)
             _textFormatClipDataId = isReadOnly ? null : textFormat.Id;
+            _textFormatDatabaseKey = _currentDatabaseKey;
 
             await ShowFragmentAsync();
             return;
@@ -1101,14 +1130,14 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         if (_isLoadingContent)
             return;
 
-        if (_textFormatClipDataId == null || TextEditor.IsReadOnly)
+        if (CreateEdit() is not { } edit)
             return;
 
         // Undo is offered as soon as the user types; saving the edit adds what it did to the title
-        if (!_textEditorTextDirty && _textBlobs.TryGetValue(_textFormatClipDataId.Value, out var blob))
-            RecordTextChange(blob.Data, TextEditor.Text, null, null);
+        if (_pendingEdits.LatestTextEdit == null && _currentClip != null)
+            RecordTextChange(edit.DatabaseKey, _currentClip, edit.PreviousText, TextEditor.Text, null, null);
 
-        _textEditorTextDirty = true;
+        _pendingEdits.Add(edit with { Text = TextEditor.Text });
         // Trigger debounced save
         _debouncedTextSave?.Invoke();
         _logger.LogDebug("[ClipViewer] Text editor text changed by user, save scheduled");
@@ -1124,12 +1153,12 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         if (_isLoadingContent)
             return;
 
-        if (_textFormatClipDataId == null || TextEditor.IsReadOnly)
+        if (CreateEdit() is not { } edit)
             return;
 
-        _textEditorLanguageDirty = true;
+        _pendingEdits.Add(edit with { Language = TextEditor.Language });
         // Save immediately when user changes language (no debounce)
-        _ = SaveTextEditorAsync();
+        _ = _pendingEdits.SaveAsync(true);
         _logger.LogInformation("[ClipViewer] Text editor language changed by user to: {TextEditorLanguage}", TextEditor.Language);
     }
 
@@ -1163,14 +1192,16 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// Whether the clip shown is in a Database nothing may be written to; a Database that can no longer be found
     /// counts as read-only, so nothing is saved to it.
     /// </summary>
-    private bool IsReadOnlyDatabase()
+    private bool IsReadOnlyDatabase() => IsReadOnlyDatabase(_currentDatabaseKey);
+
+    private bool IsReadOnlyDatabase(string? databaseKey)
     {
-        if (string.IsNullOrEmpty(_currentDatabaseKey))
+        if (string.IsNullOrEmpty(databaseKey))
             return false;
 
         try
         {
-            return _databases.Get(_currentDatabaseKey).IsReadOnly;
+            return _databases.Get(databaseKey).IsReadOnly;
         }
         catch (DatabaseUnavailableException)
         {
@@ -1181,9 +1212,11 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// <summary>
     /// Whether a clip can't be edited because Read Only is set for its collection.
     /// </summary>
-    private async Task<bool> IsInReadOnlyCollectionAsync(Guid? collectionId) =>
-        !string.IsNullOrEmpty(_currentDatabaseKey) && !IsReadOnlyDatabase() &&
-        await _collectionService.AnyReadOnlyAsync(_currentDatabaseKey, [collectionId]);
+    private Task<bool> IsInReadOnlyCollectionAsync(Guid? collectionId) => IsInReadOnlyCollectionAsync(_currentDatabaseKey, collectionId);
+
+    private async Task<bool> IsInReadOnlyCollectionAsync(string? databaseKey, Guid? collectionId) =>
+        !string.IsNullOrEmpty(databaseKey) && !IsReadOnlyDatabase(databaseKey) &&
+        await _collectionService.AnyReadOnlyAsync(databaseKey, [collectionId]);
 
     /// <summary>
     /// Runs a toolbar command that changes the text, or says why the clip shown can't be edited.
@@ -1203,152 +1236,150 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Send(new StatusUpdateEvent(CollectionMessages.ReadOnly, true));
     });
 
-    public async Task SaveTextEditorAsync()
+    /// <summary>
+    /// An edit of the text shown, without its changes yet, or null if that text can't be edited.
+    /// </summary>
+    private ClipEdit? CreateEdit() =>
+        _textFormatClipDataId is { } clipDataId && !TextEditor.IsReadOnly &&
+        !string.IsNullOrEmpty(_textFormatDatabaseKey) && _textBlobs.TryGetValue(clipDataId, out var blob)
+            ? new ClipEdit(_textFormatDatabaseKey, blob.ClipId, clipDataId, blob, blob.Data)
+            : null;
+
+    /// <summary>
+    /// Saves the edits not saved yet, including what was typed just now and is still being read from the editor.
+    /// </summary>
+    private async Task SavePendingEditsAsync(bool putOnClipboard)
     {
-        if (_textFormatClipDataId == null)
+        try
         {
-            _logger.LogWarning("Cannot save text editor - no ClipData ID tracked");
-            return;
+            await TextEditor.PendingTextRead.WaitAsync(_editorTimeout);
+        }
+        catch (TimeoutException ex)
+        {
+            _logger.LogWarning(ex, "[ClipViewer] The text editor didn't answer; saving the edits known so far");
         }
 
-        // Another clip can be shown while an edit is being encrypted
-        var clipDataId = _textFormatClipDataId.Value;
+        await _pendingEdits.SaveAsync(putOnClipboard);
+    }
 
-        // Edits are saved in the order they were made
-        if (_isSavingEncryptedText)
-        {
-            _debouncedTextSave?.Invoke();
+    /// <summary>
+    /// Makes the text shown read-only after its edit was refused, unless the editor shows another clip by now.
+    /// </summary>
+    private void StopEditing(ClipEdit edit)
+    {
+        if (_textFormatClipDataId != edit.ClipDataId)
             return;
-        }
 
+        TextEditor.IsReadOnly = true;
+        _pendingEdits.Discard(edit.ClipId);
+    }
+
+    /// <summary>
+    /// Saves an edit to the clip it was made in, which the editor may no longer show.
+    /// </summary>
+    private async Task SaveEditAsync(ClipEdit edit, bool putOnClipboard)
+    {
         // A read-only Database's clips are never saved
-        if (IsReadOnlyDatabase())
+        if (IsReadOnlyDatabase(edit.DatabaseKey))
+        {
+            _logger.LogDebug("[ClipViewer] Edit of clip {ClipId} not saved: its database is read-only", edit.ClipId);
             return;
+        }
 
         try
         {
-            var textChanged = _textEditorTextDirty;
-            var languageChanged = _textEditorLanguageDirty;
+            // Create repositories using factory
+            var blobRepository = _databaseContextFactory.GetBlobRepository(edit.DatabaseKey);
+            var monacoStateRepository = _databaseContextFactory.GetMonacoEditorStateRepository(edit.DatabaseKey);
+            var clipRepository = _databaseContextFactory.GetClipRepository(edit.DatabaseKey);
 
-            // Early exit if nothing changed
-            if (!textChanged && !languageChanged)
+            var clip = await clipRepository.GetByIdAsync(edit.ClipId);
+            if (clip == null)
             {
-                _logger.LogDebug("[ClipViewer] No changes to save for text editor");
+                _logger.LogDebug("[ClipViewer] Edit of clip {ClipId} not saved: the clip was deleted", edit.ClipId);
                 return;
             }
 
-            var newText = TextEditor.Text;
-            var newLanguage = TextEditor.Language;
-
-            // Get database context for the current clip
-            if (string.IsNullOrEmpty(_currentDatabaseKey))
-                throw new InvalidOperationException("No database key available for current clip");
-
-            // Create repositories using factory
-            var blobRepository = _databaseContextFactory.GetBlobRepository(_currentDatabaseKey);
-            var monacoStateRepository = _databaseContextFactory.GetMonacoEditorStateRepository(_currentDatabaseKey);
-            var clipRepository = _databaseContextFactory.GetClipRepository(_currentDatabaseKey);
-
             // Read Only can be set, or the clip moved, after the clip was shown
-            var editedClipId = _currentClipData.FirstOrDefault(p => p.Id == clipDataId)?.ClipId;
-            var editedClip = editedClipId == null ? null : await clipRepository.GetByIdAsync(editedClipId.Value);
-            if (await IsInReadOnlyCollectionAsync(editedClip?.CollectionId))
+            if (await IsInReadOnlyCollectionAsync(edit.DatabaseKey, clip.CollectionId))
             {
-                _logger.LogDebug("[ClipViewer] Edit of clip {ClipId} not saved: its collection is read-only", editedClipId);
-                TextEditor.IsReadOnly = true;
-                _textEditorTextDirty = false;
-                _textEditorLanguageDirty = false;
+                _logger.LogDebug("[ClipViewer] Edit of clip {ClipId} not saved: its collection is read-only", edit.ClipId);
+                StopEditing(edit);
                 _messenger.Send(new StatusUpdateEvent(CollectionMessages.ReadOnly, true));
                 return;
             }
 
             // The text of an encrypted clip is only ever stored encrypted
-            if (textChanged && editedClip is { Encrypted: true })
+            if (edit.Text != null && clip.Encrypted)
             {
-                if (!await SaveEncryptedTextAsync(editedClip, clipDataId, newText))
+                if (!await SaveEncryptedTextAsync(edit, clip, edit.Text))
                 {
-                    if (_textFormatClipDataId == clipDataId)
-                    {
-                        TextEditor.IsReadOnly = true;
-                        _textEditorTextDirty = false;
-                        _textEditorLanguageDirty = false;
-                    }
-
+                    StopEditing(edit);
                     return;
                 }
             }
-            // Save text content to BlobTxt only if text changed
-            else if (textChanged && _textBlobs.TryGetValue(clipDataId, out var blob))
+            else if (edit.Text != null)
             {
-                var previousText = blob.Data;
-                blob.Data = newText;
-                await blobRepository.UpdateTextAsync(blob);
-                _logger.LogDebug("[ClipViewer] Saved text content ({TextLength} chars)", newText.Length);
+                var previousText = edit.Blob.Data;
+                edit.Blob.Data = edit.Text;
+                await blobRepository.UpdateTextAsync(edit.Blob);
+                _logger.LogDebug("[ClipViewer] Saved text content ({TextLength} chars)", edit.Text.Length);
 
                 // Update clip's ContentHash since the text content has changed
                 // This prevents duplicate detection from treating the edited clip as a new clip
-                var clipData = _currentClipData.FirstOrDefault(p => p.Id == clipDataId);
-                if (clipData != null)
+                var newHash = ContentHasher.HashText(edit.Text);
+                if (clip.ContentHash != newHash)
                 {
-                    var clip = await clipRepository.GetByIdAsync(clipData.ClipId);
-                    if (clip != null)
+                    clip.ContentHash = newHash;
+
+                    // Also update Checksum for ClipMate 7.5 compatibility
+                    clip.Checksum = ContentHasher.Checksum(newHash);
+
+                    _logger.LogDebug("[ClipViewer] Updated ContentHash after text edit");
+                }
+
+                // Update clip title if AutoChangeClipTitles is enabled AND CustomTitle is false
+                // If CustomTitle=true, the user manually renamed the clip and title should never auto-update
+                var previousTitle = clip.Title;
+                if (_configurationService.Configuration.Preferences.AutoChangeClipTitles && !clip.CustomTitle)
+                {
+                    var newTitle = GenerateClipTitle(edit.Text);
+                    if (clip.Title != newTitle)
                     {
-                        // Recalculate the content hash with the new text
-                        var newHash = ContentHasher.HashText(newText);
-                        if (clip.ContentHash != newHash)
-                        {
-                            clip.ContentHash = newHash;
-
-                            // Also update Checksum for ClipMate 7.5 compatibility
-                            clip.Checksum = ContentHasher.Checksum(newHash);
-
-                            _logger.LogDebug("[ClipViewer] Updated ContentHash after text edit");
-                        }
-
-                        // Update clip title if AutoChangeClipTitles is enabled AND CustomTitle is false
-                        // If CustomTitle=true, the user manually renamed the clip and title should never auto-update
-                        var previousTitle = clip.Title;
-                        if (_configurationService.Configuration.Preferences.AutoChangeClipTitles && !clip.CustomTitle)
-                        {
-                            var newTitle = GenerateClipTitle(newText);
-                            if (clip.Title != newTitle)
-                            {
-                                clip.Title = newTitle;
-                                _logger.LogInformation("[ClipViewer] Updated clip title to: {Title}", newTitle);
-                                _messenger.Send(new ClipUpdatedMessage(clip.Id, newTitle));
-                            }
-                        }
-                        else if (clip.CustomTitle)
-                            _logger.LogDebug("[ClipViewer] Skipped title update - CustomTitle flag is set");
-
-                        // Save all clip changes (hash, checksum, and possibly title)
-                        await clipRepository.UpdateAsync(clip);
-                        RecordTextChange(previousText, newText, previousTitle, clip.Title);
+                        clip.Title = newTitle;
+                        _logger.LogInformation("[ClipViewer] Updated clip title to: {Title}", newTitle);
+                        _messenger.Send(new ClipUpdatedMessage(clip.Id, newTitle));
                     }
                 }
+                else if (clip.CustomTitle)
+                    _logger.LogDebug("[ClipViewer] Skipped title update - CustomTitle flag is set");
+
+                // Save all clip changes (hash, checksum, and possibly title)
+                await clipRepository.UpdateAsync(clip);
+                RecordTextChange(edit.DatabaseKey, clip, previousText, edit.Text, previousTitle, clip.Title);
             }
 
             // Save language and view state to MonacoEditorState
-            var editorState = await monacoStateRepository.GetByClipDataIdAsync(clipDataId)
+            var editorState = await monacoStateRepository.GetByClipDataIdAsync(edit.ClipDataId)
                               ?? new MonacoEditorState
                               {
                                   Id = Guid.NewGuid(),
-                                  ClipDataId = clipDataId,
+                                  ClipDataId = edit.ClipDataId,
                               };
 
-            if (languageChanged)
+            if (edit.Language != null)
             {
-                editorState.Language = newLanguage;
-                _logger.LogDebug("[ClipViewer] Saved language: {Language}", newLanguage);
+                editorState.Language = edit.Language;
+                _logger.LogDebug("[ClipViewer] Saved language: {Language}", edit.Language);
             }
 
             // Only fetch view state if text changed (cursor/scroll might have moved)
             // If only language changed, skip the round trip to Monaco
-            if (textChanged && _textFormatClipDataId == clipDataId)
+            if (edit.Text != null && _textFormatClipDataId == edit.ClipDataId)
             {
                 try
                 {
-                    var viewState = await TextEditor.SaveViewStateAsync();
+                    var viewState = await TextEditor.SaveViewStateAsync().WaitAsync(_editorTimeout);
                     if (!string.IsNullOrEmpty(viewState))
                     {
                         editorState.ViewState = viewState;
@@ -1366,21 +1397,12 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             editorState.LastModified = DateTime.UtcNow;
             await monacoStateRepository.UpsertAsync(editorState);
 
-            // Clear dirty flags, unless another clip is shown by now or more was typed while an encrypted clip was saved
-            if (_textFormatClipDataId == clipDataId)
-            {
-                _textEditorTextDirty = editedClip is { Encrypted: true } && textChanged && TextEditor.Text != newText;
-                _textEditorLanguageDirty = false;
-                if (_textEditorTextDirty)
-                    _debouncedTextSave?.Invoke();
-            }
-
             _logger.LogInformation("[ClipViewer] Saved text editor changes (text: {TextChanged}, language: {LanguageChanged})",
-                textChanged, languageChanged);
+                edit.Text != null, edit.Language != null);
 
-            // Update clipboard with the edited content if text changed
-            if (textChanged)
-                await UpdateClipboardAfterEditAsync();
+            // Update clipboard with the edited content if text changed, unless another clip was selected meanwhile
+            if (edit.Text != null && putOnClipboard && (_requestedClipId ?? edit.ClipId) == edit.ClipId)
+                await UpdateClipboardAfterEditAsync(edit);
         }
         catch (Exception ex)
         {
@@ -1393,9 +1415,8 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// <summary>
     /// Saves the text of an encrypted clip that is unlocked, encrypted with the passphrase that unlocked it, or says why it can't.
     /// </summary>
-    private async Task<bool> SaveEncryptedTextAsync(Clip clip, Guid clipDataId, string newText)
+    private async Task<bool> SaveEncryptedTextAsync(ClipEdit edit, Clip clip, string newText)
     {
-        _isSavingEncryptedText = true;
         try
         {
             using var passphrase = EncryptionKeyDialogViewModel.GetPassphraseForClip(clip.Id);
@@ -1410,11 +1431,11 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
                 ? GenerateClipTitle(newText)
                 : null;
 
-            // The text shown is the cached one, which stays current until the clip is locked
-            var shownText = _textBlobs.GetValueOrDefault(clipDataId);
             using var key = EncryptionKey.FromPassphrase(new NetworkCredential(null, passphrase).Password);
-            await _clipService.SaveEncryptedTextAsync(_currentDatabaseKey!, clip.Id, clipDataId, newText, newTitle, key);
-            shownText?.Data = newText;
+            await _clipService.SaveEncryptedTextAsync(edit.DatabaseKey, clip.Id, edit.ClipDataId, newText, newTitle, key);
+
+            // The text shown is the cached one, which stays current until the clip is locked
+            edit.Blob.Data = newText;
             if (newTitle != null)
                 _messenger.Send(new ClipUpdatedMessage(clip.Id, newTitle));
 
@@ -1426,56 +1447,34 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Send(new StatusUpdateEvent(EncryptionMessages.EditNotSaved, true));
             return false;
         }
-        finally
-        {
-            _isSavingEncryptedText = false;
-        }
     }
 
     /// <summary>
     /// Remembers an edit of the clip shown for Edit > Undo.
     /// </summary>
-    private void RecordTextChange(string previousText, string newText, string? previousTitle, string? changedTitle)
+    private void RecordTextChange(string databaseKey, Clip clip, string previousText, string newText, string? previousTitle, string? changedTitle)
     {
         // The editor changes line endings as it loads a clip, which is not an edit
         if (previousText.ReplaceLineEndings("\n") == newText.ReplaceLineEndings("\n"))
             return;
 
         // The text of an encrypted clip must not be kept once the clip is locked again
-        if (_currentClip is not { Encrypted: false } || string.IsNullOrEmpty(_currentDatabaseKey))
+        if (clip.Encrypted)
             return;
 
-        _undoService.Record(new UndoableTextChange(_currentDatabaseKey, [new ClipTextChange(_currentClip.Id, previousText, previousTitle, changedTitle)]));
+        _undoService.Record(new UndoableTextChange(databaseKey, [new ClipTextChange(clip.Id, previousText, previousTitle, changedTitle)]));
     }
-
-    /// <summary>
-    /// Wrapper for SaveTextEditorAsync that marshals to UI thread.
-    /// Called by debouncer which executes on background thread.
-    /// </summary>
-    private void SaveTextEditorDebounced() => Dispatcher.InvokeAsync(async () => await SaveTextEditorAsync());
 
     /// <summary>
     /// Updates the Windows clipboard with the currently edited clip's content.
     /// Called after saving changes to ensure clipboard reflects the latest edits.
     /// </summary>
-    private async Task UpdateClipboardAfterEditAsync()
+    private async Task UpdateClipboardAfterEditAsync(ClipEdit edit)
     {
         try
         {
-            if (!ClipId.HasValue)
-            {
-                _logger.LogWarning("[ClipViewer] Cannot update clipboard - no clip ID");
-                return;
-            }
-
-            if (string.IsNullOrEmpty(_currentDatabaseKey))
-            {
-                _logger.LogWarning("[ClipViewer] Cannot update clipboard - no database key");
-                return;
-            }
-
-            await _currentClipWriter.MakeCurrentAsync(_currentDatabaseKey, ClipId.Value);
-            _logger.LogInformation("[ClipViewer] Updated clipboard after editing clip: {ClipId}", ClipId.Value);
+            await _currentClipWriter.MakeCurrentAsync(edit.DatabaseKey, edit.ClipId);
+            _logger.LogInformation("[ClipViewer] Updated clipboard after editing clip: {ClipId}", edit.ClipId);
         }
         catch (Exception ex)
         {

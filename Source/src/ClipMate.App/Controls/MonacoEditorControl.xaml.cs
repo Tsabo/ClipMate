@@ -309,7 +309,7 @@ public partial class MonacoEditorControl
                     break;
 
                 case "textChanged":
-                    OnTextChangedFromEditor();
+                    PendingTextRead = Task.WhenAll(PendingTextRead, ReadChangedTextAsync());
                     break;
 
                 case "error":
@@ -345,7 +345,12 @@ public partial class MonacoEditorControl
         }
     }
 
-    private async void OnTextChangedFromEditor()
+    /// <summary>
+    /// Completes once <see cref="Text" /> has everything the editor reported as typed so far.
+    /// </summary>
+    public Task PendingTextRead { get; private set; } = Task.CompletedTask;
+
+    private async Task ReadChangedTextAsync()
     {
         _logger.LogTrace("Text changed from editor");
         try
@@ -358,6 +363,10 @@ public partial class MonacoEditorControl
                 return;
 
             SetCurrentValue(TextProperty, text);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error reading the changed text from the editor");
         }
         finally
         {

@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Database Properties** - Saving a database's properties cleared its last backup date, last cleanup date, backup folder and other settings the window doesn't show, even if you changed nothing. They are now kept.
 - **New in the Editor Toolbar** - **New** erased the text of the clip you were viewing. It now creates a new, empty clip in the current collection, like **File** > **Create New, Empty Clip**.
 - **Create New, Empty Clip** - You couldn't type in a new, empty clip, because the editor stayed hidden for it. You now can.
+- **Edits Lost When Moving On Quickly** - An edit in the editor was lost if you selected another clip, created one, closed or hid the window, or exited ClipMate within about a second of typing. It is now saved first, in the clip you typed it in, in Explorer and in the floating Clip Viewer.
 - **SQL Window** - The SQL window opened for the active database now always works on that database. It could open an empty file instead.
 
 ### Security

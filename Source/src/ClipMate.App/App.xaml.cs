@@ -399,6 +399,17 @@ public partial class App
     }
 
     /// <summary>
+    /// Called when Windows signs the user out or shuts down.
+    /// </summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        if (_host != null)
+            ClipEditsAtExit.Save(ServiceProvider.GetRequiredService<IMessenger>());
+
+        base.OnSessionEnding(e);
+    }
+
+    /// <summary>
     /// Called when the application exits.
     /// </summary>
     protected override async void OnExit(ExitEventArgs e)

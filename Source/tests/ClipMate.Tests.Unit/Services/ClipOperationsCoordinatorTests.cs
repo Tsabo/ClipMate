@@ -89,7 +89,14 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         // The Remote Database Copy to local copies from
         _databases.AddRemote(new RemoteDatabase(_remoteAddress, "Clips", "LAPTOP", PeerConnectionStatus.Online, null));
 
-        _coordinator = new ClipOperationsCoordinator(
+        _coordinator = CreateCoordinator(_mockMessenger);
+
+        // Clear any cached keys
+        EncryptionKeyDialogViewModel.ForgetKey();
+    }
+
+    private ClipOperationsCoordinator CreateCoordinator(IMessenger messenger) =>
+        new(
             _mockActiveWindowService,
             _mockClipListViewModel,
             _mockCollectionTreeViewModel,
@@ -98,7 +105,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
             _mockConfigurationService,
             _mockPowerPaste,
             _mockSearchService,
-            _mockMessenger,
+            messenger,
             _databases,
             _mockServiceProvider,
             A.Fake<ICurrentClipWriter>(),
@@ -106,16 +113,33 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
             _undoService,
             A.Fake<ILogger<ClipOperationsCoordinator>>());
 
-        // Clear any cached keys
-        EncryptionKeyDialogViewModel.ForgetKey();
-    }
-
     [After(Test)]
     public void Cleanup()
     {
         EncryptionKeyDialogViewModel.ForgetKey();
         _mockClipListViewModel.Dispose();
         _mockCollectionTreeViewModel.Dispose();
+    }
+
+    [Test]
+    public async Task LockClipsRequestedEvent_EditNotSavedYet_LocksOnceItIsSaved()
+    {
+        // Arrange: messages reach real recipients, as the editor is one
+        var messenger = new StrongReferenceMessenger();
+        var saving = new TaskCompletionSource();
+        messenger.Register<SaveClipEditsRequest>(this, (_, request) => request.Add(saving.Task));
+        var coordinator = CreateCoordinator(messenger);
+        var lockClips = A.CallTo(() => _mockClipService.LockClipsAsync(A<string>._, A<IReadOnlyList<Guid>?>._, A<CancellationToken>._));
+        lockClips.Returns([]);
+
+        // Act
+        coordinator.Receive(new LockClipsRequestedEvent([Guid.NewGuid()]));
+
+        // Assert
+        lockClips.MustNotHaveHappened();
+        saving.SetResult();
+        lockClips.MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
     }
 
     [Test]
