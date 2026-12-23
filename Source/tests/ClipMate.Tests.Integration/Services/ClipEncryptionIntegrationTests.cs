@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ClipMate.Core.Models;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Core.ValueObjects;
@@ -483,6 +484,76 @@ public class ClipEncryptionIntegrationTests : IntegrationTestBase
         {
             return false;
         }
+    }
+
+    #endregion
+
+    #region Editing Encrypted Clips
+
+    [Test]
+    public async Task SaveEncryptedText_KeepsTheTextAndTitleEncrypted_AndTheClipCanBeUnlockedAgain()
+    {
+        // Arrange
+        var clipService = CreateClipService();
+        var clip = await CreateTestClipWithData(clipService, "Old title", "Old secret");
+        using var encryptionKey = EncryptionKey.FromPassphrase(_testPassphrase);
+        await clipService.EncryptClipsAsync(_testDatabaseKey, [clip.Id], encryptionKey);
+        var blobRepository = new BlobRepository(DbContext);
+        var clipDataId = (await blobRepository.GetTextByClipIdAsync(clip.Id))[0].ClipDataId;
+
+        // Act
+        await clipService.SaveEncryptedTextAsync(_testDatabaseKey, clip.Id, clipDataId, "New secret", "New title", encryptionKey);
+
+        // Assert - nothing readable is stored, not even a hash to check a guess against
+        var stored = await clipService.GetByIdAsync(_testDatabaseKey, clip.Id);
+        await Assert.That(IsBase64String((await blobRepository.GetTextByClipIdAsync(clip.Id))[0].Data)).IsTrue();
+        await Assert.That(IsBase64String(stored!.Title)).IsTrue();
+        await Assert.That(stored.Encrypted).IsTrue();
+        await Assert.That(stored.ContentHash).IsEmpty();
+        await Assert.That(stored.Checksum).IsEqualTo(0);
+
+        // The passphrase still opens it, with the edit
+        await Assert.That(await clipService.DecryptClipsAsync(_testDatabaseKey, [clip.Id], encryptionKey, true)).IsEqualTo(1);
+        await Assert.That((await blobRepository.GetTextByClipIdAsync(clip.Id))[0].Data).IsEqualTo("New secret");
+        await Assert.That((await clipService.GetByIdAsync(_testDatabaseKey, clip.Id))!.Title).IsEqualTo("New title");
+    }
+
+    [Test]
+    public async Task SaveEncryptedText_WithAnotherPassphrase_ChangesNothing()
+    {
+        // Arrange
+        var clipService = CreateClipService();
+        var clip = await CreateTestClipWithData(clipService, "Title", "Secret");
+        using var encryptionKey = EncryptionKey.FromPassphrase(_testPassphrase);
+        using var otherKey = EncryptionKey.FromPassphrase("another-passphrase");
+        await clipService.EncryptClipsAsync(_testDatabaseKey, [clip.Id], encryptionKey);
+        var blobRepository = new BlobRepository(DbContext);
+        var blob = (await blobRepository.GetTextByClipIdAsync(clip.Id))[0];
+        var storedText = blob.Data;
+
+        // Act & Assert
+        await Assert.That(() => clipService.SaveEncryptedTextAsync(_testDatabaseKey, clip.Id, blob.ClipDataId, "New secret", null, otherKey)).Throws<CryptographicException>();
+        await Assert.That((await blobRepository.GetTextByClipIdAsync(clip.Id))[0].Data).IsEqualTo(storedText);
+    }
+
+    [Test]
+    public async Task SaveEncryptedText_OfAClipInTheOldFormat_IsRefused()
+    {
+        // Arrange - its other fields share the old format, so a new one can't be mixed in
+        var clipService = CreateClipService();
+        var clip = await CreateTestClipWithData(clipService, "Title", "Secret");
+        using var encryptionKey = EncryptionKey.FromPassphrase(_testPassphrase);
+        await clipService.EncryptClipsAsync(_testDatabaseKey, [clip.Id], encryptionKey);
+        var stored = (await DbContext.Clips.FindAsync(clip.Id))!;
+        stored.EncryptionMethod = EncryptionMetadata.LegacyCbcAlgorithm;
+        await DbContext.SaveChangesAsync();
+        var blobRepository = new BlobRepository(DbContext);
+        var blob = (await blobRepository.GetTextByClipIdAsync(clip.Id))[0];
+        var storedText = blob.Data;
+
+        // Act & Assert
+        await Assert.That(() => clipService.SaveEncryptedTextAsync(_testDatabaseKey, clip.Id, blob.ClipDataId, "New secret", null, encryptionKey)).Throws<InvalidOperationException>();
+        await Assert.That((await blobRepository.GetTextByClipIdAsync(clip.Id))[0].Data).IsEqualTo(storedText);
     }
 
     #endregion

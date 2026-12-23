@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security;
 using ClipMate.App.ViewModels;
 using CommunityToolkit.Mvvm.Messaging;
@@ -45,6 +46,40 @@ public class EncryptionKeyDialogViewModelTests : TestFixtureBase
 
         // Assert
         await Assert.That(EncryptionKeyDialogViewModel.HasCachedKey).IsTrue();
+    }
+
+    [Test]
+    public async Task GetPassphraseForClip_ReturnsTheOneThatOpenedTheClip_UntilItIsForgotten()
+    {
+        // Arrange - two clips with different passphrases
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        CacheKey(first, "first-password");
+        CacheKey(second, "second-password");
+
+        // Act & Assert
+        await Assert.That(ReadPassphrase(first)).IsEqualTo("first-password");
+        await Assert.That(ReadPassphrase(second)).IsEqualTo("second-password");
+        await Assert.That(ReadPassphrase(Guid.NewGuid())).IsNull();
+
+        EncryptionKeyDialogViewModel.ForgetKeysForClips([second]);
+        await Assert.That(ReadPassphrase(second)).IsNull();
+        await Assert.That(ReadPassphrase(first)).IsEqualTo("first-password");
+    }
+
+    private void CacheKey(Guid clipId, string passphrase)
+    {
+        using var viewModel = new EncryptionKeyDialogViewModel(_mockMessenger) { RetentionMinutes = 5 };
+        viewModel.SetPassphrase(CreateSecureString(passphrase));
+        viewModel.CacheKey(clipId);
+    }
+
+    private static string? ReadPassphrase(Guid clipId)
+    {
+        using var passphrase = EncryptionKeyDialogViewModel.GetPassphraseForClip(clipId);
+        return passphrase == null
+            ? null
+            : new NetworkCredential(null, passphrase).Password;
     }
 
     [Test]

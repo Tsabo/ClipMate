@@ -947,6 +947,60 @@ public class ClipService : IClipService
     }
 
     /// <inheritdoc />
+    public async Task SaveEncryptedTextAsync(string databaseKey, Guid clipId, Guid clipDataId, string text, string? title, EncryptionKey encryptionKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(encryptionKey);
+        _databaseContextFactory.ThrowIfReadOnly(databaseKey);
+        await ThrowIfInReadOnlyCollectionAsync(databaseKey, [clipId], cancellationToken);
+
+        var clipRepository = GetRepository(databaseKey);
+        var blobRepository = _databaseContextFactory.GetBlobRepository(databaseKey);
+        var clip = await clipRepository.GetByIdAsync(clipId, cancellationToken);
+        var blob = (await blobRepository.GetTextByClipIdAsync(clipId, cancellationToken)).FirstOrDefault(p => p.ClipDataId == clipDataId);
+
+        // One field of a clip can't change format on its own, so clips in the legacy format aren't edited
+        if (clip is not { Encrypted: true, EncryptionMethod: EncryptionMetadata.AesGcmAlgorithm, EncryptionSalt: { Length: > 0 } salt } || blob == null)
+            throw new InvalidOperationException($"The text of clip {clipId} can't be saved encrypted.");
+
+        // The other fields keep their salt and passphrase, so this one must have the same: fails unless the key opens it
+        var metadata = new EncryptionMetadata(salt, string.Empty, EncryptionMetadata.AesGcmAlgorithm, 0);
+        byte[] storedText;
+        try
+        {
+            storedText = Convert.FromBase64String(blob.Data);
+        }
+        catch (FormatException ex)
+        {
+            throw new InvalidOperationException($"The stored text of clip {clipId} isn't encrypted.", ex);
+        }
+
+        await _encryptionService.DecryptAsync(storedText, metadata, encryptionKey, ClipContentEncryption.Iterations);
+
+        // Everything is encrypted before anything is stored
+        var encryptedText = await EncryptAsync(text);
+        var encryptedTitle = clip.CustomTitle || string.IsNullOrWhiteSpace(title)
+            ? clip.Title
+            : await EncryptAsync(title);
+
+        blob.Data = encryptedText;
+        await blobRepository.UpdateTextAsync(blob, cancellationToken);
+
+        clip.Title = encryptedTitle;
+        clip.ContentHash = string.Empty;
+        clip.Checksum = 0;
+        await clipRepository.UpdateAsync(clip, cancellationToken);
+        _logger.LogInformation("Saved an edit of encrypted clip {ClipId}", clipId);
+        return;
+
+        async Task<string> EncryptAsync(string value)
+        {
+            var result = await _encryptionService.EncryptAsync(Encoding.UTF8.GetBytes(value), encryptionKey, ClipContentEncryption.Iterations, metadata);
+            return Convert.ToBase64String(result.EncryptedData);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<int> DecryptClipsAsync(string databaseKey, IReadOnlyList<Guid> clipIds, EncryptionKey encryptionKey, bool isPermanent = false, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(clipIds);

@@ -228,6 +228,20 @@ public interface IClipService
     Task<int> EncryptClipsAsync(string databaseKey, IReadOnlyList<Guid> clipIds, EncryptionKey encryptionKey, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Saves an edit of an encrypted clip's text, which stays encrypted with the same passphrase.
+    /// </summary>
+    /// <param name="databaseKey">The database configuration key.</param>
+    /// <param name="clipId">The encrypted clip.</param>
+    /// <param name="clipDataId">The text format that was edited.</param>
+    /// <param name="text">The new text, not encrypted.</param>
+    /// <param name="title">The new title, not encrypted, or null to keep the one it has. A custom title is always kept.</param>
+    /// <param name="encryptionKey">The passphrase the clip is encrypted with.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="InvalidOperationException">The clip can't be saved encrypted; nothing was changed.</exception>
+    /// <exception cref="System.Security.Cryptography.CryptographicException">The passphrase is wrong; nothing was changed.</exception>
+    Task SaveEncryptedTextAsync(string databaseKey, Guid clipId, Guid clipDataId, string text, string? title, EncryptionKey encryptionKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Decrypts multiple clips with the provided encryption key.
     /// Can be used for temporary decryption (viewing) or permanent decryption (manual decrypt).
     /// </summary>

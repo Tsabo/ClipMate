@@ -2,6 +2,8 @@ using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -9,6 +11,7 @@ using System.Windows.Media.Imaging;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
+using ClipMate.Core.Constants;
 using ClipMate.Core.Events;
 using ClipMate.Core.Helpers;
 using ClipMate.Core.Models;
@@ -17,6 +20,7 @@ using ClipMate.Core.Models.Networking;
 using ClipMate.Core.Repositories;
 using ClipMate.Core.Services;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Core.ValueObjects;
 using ClipMate.Data;
 using ClipMate.Platform.Helpers;
 using CommunityToolkit.Mvvm.Messaging;
@@ -371,6 +375,9 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
     // Track what changed to optimize saves
     private bool _textEditorTextDirty;
+
+    // Encrypting takes long enough for another save to start
+    private bool _isSavingEncryptedText;
     private bool _textEditorLanguageDirty;
 
     // Debounced actions for auto-save
@@ -1204,6 +1211,16 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             return;
         }
 
+        // Another clip can be shown while an edit is being encrypted
+        var clipDataId = _textFormatClipDataId.Value;
+
+        // Edits are saved in the order they were made
+        if (_isSavingEncryptedText)
+        {
+            _debouncedTextSave?.Invoke();
+            return;
+        }
+
         // A read-only Database's clips are never saved
         if (IsReadOnlyDatabase())
             return;
@@ -1233,7 +1250,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             var clipRepository = _databaseContextFactory.GetClipRepository(_currentDatabaseKey);
 
             // Read Only can be set, or the clip moved, after the clip was shown
-            var editedClipId = _currentClipData.FirstOrDefault(p => p.Id == _textFormatClipDataId.Value)?.ClipId;
+            var editedClipId = _currentClipData.FirstOrDefault(p => p.Id == clipDataId)?.ClipId;
             var editedClip = editedClipId == null ? null : await clipRepository.GetByIdAsync(editedClipId.Value);
             if (await IsInReadOnlyCollectionAsync(editedClip?.CollectionId))
             {
@@ -1245,8 +1262,23 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
                 return;
             }
 
+            // The text of an encrypted clip is only ever stored encrypted
+            if (textChanged && editedClip is { Encrypted: true })
+            {
+                if (!await SaveEncryptedTextAsync(editedClip, clipDataId, newText))
+                {
+                    if (_textFormatClipDataId == clipDataId)
+                    {
+                        TextEditor.IsReadOnly = true;
+                        _textEditorTextDirty = false;
+                        _textEditorLanguageDirty = false;
+                    }
+
+                    return;
+                }
+            }
             // Save text content to BlobTxt only if text changed
-            if (textChanged && _textBlobs.TryGetValue(_textFormatClipDataId.Value, out var blob))
+            else if (textChanged && _textBlobs.TryGetValue(clipDataId, out var blob))
             {
                 var previousText = blob.Data;
                 blob.Data = newText;
@@ -1255,7 +1287,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
                 // Update clip's ContentHash since the text content has changed
                 // This prevents duplicate detection from treating the edited clip as a new clip
-                var clipData = _currentClipData.FirstOrDefault(p => p.Id == _textFormatClipDataId.Value);
+                var clipData = _currentClipData.FirstOrDefault(p => p.Id == clipDataId);
                 if (clipData != null)
                 {
                     var clip = await clipRepository.GetByIdAsync(clipData.ClipId);
@@ -1297,11 +1329,11 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             }
 
             // Save language and view state to MonacoEditorState
-            var editorState = await monacoStateRepository.GetByClipDataIdAsync(_textFormatClipDataId.Value)
+            var editorState = await monacoStateRepository.GetByClipDataIdAsync(clipDataId)
                               ?? new MonacoEditorState
                               {
                                   Id = Guid.NewGuid(),
-                                  ClipDataId = _textFormatClipDataId.Value,
+                                  ClipDataId = clipDataId,
                               };
 
             if (languageChanged)
@@ -1312,7 +1344,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
 
             // Only fetch view state if text changed (cursor/scroll might have moved)
             // If only language changed, skip the round trip to Monaco
-            if (textChanged)
+            if (textChanged && _textFormatClipDataId == clipDataId)
             {
                 try
                 {
@@ -1334,9 +1366,14 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             editorState.LastModified = DateTime.UtcNow;
             await monacoStateRepository.UpsertAsync(editorState);
 
-            // Clear dirty flags
-            _textEditorTextDirty = false;
-            _textEditorLanguageDirty = false;
+            // Clear dirty flags, unless another clip is shown by now or more was typed while an encrypted clip was saved
+            if (_textFormatClipDataId == clipDataId)
+            {
+                _textEditorTextDirty = editedClip is { Encrypted: true } && textChanged && TextEditor.Text != newText;
+                _textEditorLanguageDirty = false;
+                if (_textEditorTextDirty)
+                    _debouncedTextSave?.Invoke();
+            }
 
             _logger.LogInformation("[ClipViewer] Saved text editor changes (text: {TextChanged}, language: {LanguageChanged})",
                 textChanged, languageChanged);
@@ -1350,6 +1387,48 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _logger.LogError(ex, "Error saving text editor changes");
             MessageBox.Show($"Error saving text: {ex.Message}", "Save Error",
                 MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    /// <summary>
+    /// Saves the text of an encrypted clip that is unlocked, encrypted with the passphrase that unlocked it, or says why it can't.
+    /// </summary>
+    private async Task<bool> SaveEncryptedTextAsync(Clip clip, Guid clipDataId, string newText)
+    {
+        _isSavingEncryptedText = true;
+        try
+        {
+            using var passphrase = EncryptionKeyDialogViewModel.GetPassphraseForClip(clip.Id);
+            if (passphrase == null)
+            {
+                _logger.LogDebug("[ClipViewer] Edit of encrypted clip {ClipId} not saved: its passphrase isn't remembered", clip.Id);
+                _messenger.Send(new StatusUpdateEvent(EncryptionMessages.EditNeedsPassphrase, true));
+                return false;
+            }
+
+            var newTitle = _configurationService.Configuration.Preferences.AutoChangeClipTitles && !clip.CustomTitle
+                ? GenerateClipTitle(newText)
+                : null;
+
+            // The text shown is the cached one, which stays current until the clip is locked
+            var shownText = _textBlobs.GetValueOrDefault(clipDataId);
+            using var key = EncryptionKey.FromPassphrase(new NetworkCredential(null, passphrase).Password);
+            await _clipService.SaveEncryptedTextAsync(_currentDatabaseKey!, clip.Id, clipDataId, newText, newTitle, key);
+            shownText?.Data = newText;
+            if (newTitle != null)
+                _messenger.Send(new ClipUpdatedMessage(clip.Id, newTitle));
+
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or CryptographicException)
+        {
+            _logger.LogWarning(ex, "[ClipViewer] Edit of encrypted clip {ClipId} not saved", clip.Id);
+            _messenger.Send(new StatusUpdateEvent(EncryptionMessages.EditNotSaved, true));
+            return false;
+        }
+        finally
+        {
+            _isSavingEncryptedText = false;
         }
     }
 

@@ -191,6 +191,21 @@ public partial class EncryptionKeyDialogViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>
+    /// Gets the passphrase that opened a clip, or null if it is no longer remembered.
+    /// </summary>
+    public static SecureString? GetPassphraseForClip(Guid clipId)
+    {
+        lock (_lock)
+        {
+            return _clipKeyHashes.TryGetValue(clipId, out var keyHash) &&
+                   _keysByHash.TryGetValue(keyHash, out var passphrase) &&
+                   (_expirationsByHash.GetValueOrDefault(keyHash) is not { } expiration || DateTime.Now < expiration)
+                ? passphrase.Copy()
+                : null;
+        }
+    }
+
+    /// <summary>
     /// Computes a hash of the passphrase for key deduplication.
     /// </summary>
     private static string ComputeKeyHash(SecureString passphrase)
