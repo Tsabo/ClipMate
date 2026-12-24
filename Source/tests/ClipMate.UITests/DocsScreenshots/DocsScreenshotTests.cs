@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using ClipMate.UITests.Fixtures;
+using Microsoft.Data.Sqlite;
 
 namespace ClipMate.UITests.DocsScreenshots;
 
@@ -31,6 +32,7 @@ public class DocsScreenshotTests
     private const string _desktopName = "Docs Desktop";
     private const string _laptopName = "Docs Laptop";
     private const string _firstClipTitle = "Fall farmers market hours";
+    private const string _pictureClipTitle = "October budget chart";
 
     // The Explorer window hosts a text editor that fills in a moment after it reports the clip loaded
     private const int _webContentMatches = 10;
@@ -76,6 +78,34 @@ public class DocsScreenshotTests
     }
 
     [Test]
+    public async Task ThumbnailView()
+    {
+        await using var copy = await StartCopyAsync(UseSampleDatabaseWithPictureInInboxAsync, "preferences.explorer_shows_thumbnails=true");
+        var page = new DocsCopyPage(copy.Process);
+
+        await page.WaitForWindowTitleAsync(DocsCopyPage.ExplorerTitle);
+        await page.WaitForClipRowAsync(DocsCopyPage.ExplorerTitle, _pictureClipTitle);
+        await Poll.UntilAsync(() => copy.ReadLog().Contains("Default tab selected and load complete", StringComparison.Ordinal), "the clip viewer to load");
+        await SaveAsync(page, DocsCopyPage.ExplorerTitle, "user-interface/cliplist/img/thumbnail-view.png", _webContentMatches);
+    }
+
+    [Test]
+    public async Task ClassicWindowRolledUp()
+    {
+        await using var copy = await StartAsync(
+            "preferences.initial_show_mode=\"Classic\"",
+            "preferences.classic_window_taskbar.left=100",
+            "preferences.classic_window_taskbar.top=100",
+            "preferences.classic_window_taskbar.width=900");
+
+        var page = new DocsCopyPage(copy.Process);
+
+        await page.WaitForWindowTitleAsync(DocsCopyPage.ClassicTitle);
+        await page.WaitForTextAsync(DocsCopyPage.ClassicTitle, _firstClipTitle);
+        await SaveAsync(page, DocsCopyPage.ClassicTitle, "user-interface/img/clipmate-classic-rolled-up.png");
+    }
+
+    [Test]
     public async Task ClassicWindow()
     {
         await using var copy = await StartAsync(
@@ -83,7 +113,9 @@ public class DocsScreenshotTests
             "preferences.classic_window_taskbar.left=100",
             "preferences.classic_window_taskbar.top=100",
             "preferences.classic_window_taskbar.width=900",
-            "preferences.classic_window_taskbar.height=420");
+            "preferences.classic_window_taskbar.height=520",
+            "preferences.classic_is_dropped_down=true",
+            "preferences.classic_is_tacked=true");
 
         var page = new DocsCopyPage(copy.Process);
 
@@ -293,6 +325,23 @@ public class DocsScreenshotTests
         }, "the first run's database to be released");
 
         File.Copy(sample, copy.DatabasePath);
+    }
+
+    /// <summary>
+    /// The sample picture is in Work, and UI Automation doesn't report the collection tree's rows, so the picture is
+    /// moved to the collection that is open at startup.
+    /// </summary>
+    private static async Task UseSampleDatabaseWithPictureInInboxAsync(AppFixture copy)
+    {
+        await UseSampleDatabaseAsync(copy);
+        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = copy.DatabasePath, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE Clips SET CollectionId = $inbox WHERE Title = $title";
+        command.Parameters.AddWithValue("$inbox", SampleCollections.Inbox.ToString().ToUpperInvariant());
+        command.Parameters.AddWithValue("$title", _pictureClipTitle);
+        if (await command.ExecuteNonQueryAsync() != 1)
+            throw new InvalidOperationException($"The sample database has no clip \"{_pictureClipTitle}\"");
     }
 
     private static async Task SaveAsync(DocsCopyPage page, string title, string relativePath, int matches = 2)

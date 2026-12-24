@@ -7,6 +7,8 @@ title: Thumbnail View
 
 Thumbnail View shows your clips as a grid of small previews, so you can find a picture or a piece of text by how it looks. It is available in ClipMate Explorer.
 
+![ClipMate Explorer showing clips as thumbnails, one of them a picture of a chart](img/thumbnail-view.png)
+
 ## Switching Views
 
 Click the 🖼️ **View Mode** button at the far right of the ClipMate Explorer toolbar, or select **View** > **Thumbnails**. Do the same to go back to Detail View. ClipMate remembers your choice for the next time it starts.

@@ -13,6 +13,8 @@ ClipMate Classic closely resembles previous versions of ClipMate and takes up mu
 
 ClipMate Classic opens **rolled up**: a slim bar with the menu, the toolbar and one line for the current clip.
 
+![ClipMate Classic rolled up, with the menu, the toolbar and the current clip's title](img/clipmate-classic-rolled-up.png)
+
 Press the **Spacebar**, or click the arrow at the right end of the bar, and it **drops down** to show:
 
 - The **ClipList**, with the clips of the current collection
