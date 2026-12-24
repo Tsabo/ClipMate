@@ -34,6 +34,17 @@
 
         </dxlc:LayoutGroup>
 
+        <!-- ClipList Section -->
+        <dxlc:LayoutGroup View="GroupBox" Header="ClipList" Orientation="Vertical">
+
+            <dxlc:LayoutItem>
+                <dxe:CheckEdit Content="Show the start of a clip's text when hovering over it"
+                               IsChecked="{Binding ShowClipHint}"
+                               ToolTip="Hover over a clip's title in the ClipList to read the start of its text without selecting it. When off, only the title is shown." />
+            </dxlc:LayoutItem>
+
+        </dxlc:LayoutGroup>
+
         <!-- System Tray Hint Section -->
         <dxlc:LayoutGroup View="GroupBox" Header="System Tray Hint" Orientation="Vertical">
 

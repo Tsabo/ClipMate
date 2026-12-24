@@ -263,8 +263,13 @@
                                         <emoji:TextBlock Text="{Binding Value}"
                                                          TextTrimming="CharacterEllipsis"
                                                          VerticalAlignment="Center"
-                                                         Padding="2,0"
-                                                         ToolTip="{Binding Value}" />
+                                                         Padding="2,0">
+                                            <emoji:TextBlock.ToolTip>
+                                                <ToolTip Opened="ClipHint_Opened" Closed="ClipHint_Closed">
+                                                    <TextBlock MaxWidth="600" TextWrapping="Wrap" />
+                                                </ToolTip>
+                                            </emoji:TextBlock.ToolTip>
+                                        </emoji:TextBlock>
                                     </DataTemplate>
                                 </dxg:GridColumn.CellTemplate>
                             </dxg:GridColumn>
@@ -516,8 +521,13 @@
                                     <emoji:TextBlock Text="{Binding Value}"
                                                      TextTrimming="CharacterEllipsis"
                                                      VerticalAlignment="Center"
-                                                     Padding="2,0"
-                                                     ToolTip="{Binding Value}" />
+                                                     Padding="2,0">
+                                        <emoji:TextBlock.ToolTip>
+                                            <ToolTip Opened="ClipHint_Opened" Closed="ClipHint_Closed">
+                                                <TextBlock MaxWidth="600" TextWrapping="Wrap" />
+                                            </ToolTip>
+                                        </emoji:TextBlock.ToolTip>
+                                    </emoji:TextBlock>
                                 </DataTemplate>
                             </dxg:GridColumn.CellTemplate>
                         </dxg:GridColumn>

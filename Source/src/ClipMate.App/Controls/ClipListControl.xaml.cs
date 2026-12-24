@@ -148,6 +148,7 @@ public partial class ClipListControl
 
     private readonly IConfigurationService? _configurationService;
     private readonly ICurrentClipWriter? _currentClipWriter;
+    private readonly ClipHintReader? _clipHintReader;
     private readonly ILogger<ClipListControl> _logger;
     private readonly IMessenger _messenger;
     private readonly PreferencesConfiguration _preferences;
@@ -178,6 +179,7 @@ public partial class ClipListControl
         _quickPasteService = app.ServiceProvider.GetService<IQuickPasteService>();
         _pasteTargetTracker = app.ServiceProvider.GetService<IPasteTargetTracker>();
         _currentClipWriter = app.ServiceProvider.GetService<ICurrentClipWriter>();
+        _clipHintReader = app.ServiceProvider.GetService<ClipHintReader>();
         _configurationService = app.ServiceProvider.GetService<IConfigurationService>();
         _logger = app.ServiceProvider.GetService<ILogger<ClipListControl>>()!;
         var options = app.ServiceProvider.GetService<IOptions<ClipMateConfiguration>>();
@@ -186,6 +188,7 @@ public partial class ClipListControl
         // Register for clip updated messages
         _messenger.Register<ClipUpdatedMessage>(this, OnClipUpdated);
         _messenger.Register<DisplayedClipsQuery>(this, OnDisplayedClipsQuery);
+        _messenger.Register<ClipCacheExpiredMessage>(this, OnClipLocked);
 
         // Attach keyboard event handlers to the UserControl itself to capture events
         // before DevExpress GridControl can handle them

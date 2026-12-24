@@ -41,6 +41,12 @@ Thumbnail size can be adjusted.
 
 Type `?` and at least two characters of a title in the ClipList. This is QuickPick: the clips of the list that match are shown at the top, above a blue bar. Press **Escape** to exit. See [Lesson 6: QuickPick](../../tutorial/lesson-six-quickpick.md).
 
+## Reading a Clip Without Selecting It
+
+Hover over a clip's title to see the start of its text: up to 1,024 characters or 20 lines. The clipboard doesn't change. If you gave the clip a title of your own, that comes first.
+
+An encrypted clip shows no text until you unlock it, and a clip without text, such as an image, shows its title. To always show only the title, turn off [Show the Start of a Clip's Text When Hovering Over It](../../options/visual.md#show-the-start-of-a-clips-text-when-hovering-over-it).
+
 ## Dragging Clips
 
 Select one or more clips, then drag them:

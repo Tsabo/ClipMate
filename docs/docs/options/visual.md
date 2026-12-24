@@ -21,6 +21,12 @@ Choose **Light** or **Dark**.
 
 When enabled, the clip text editor switches between its light and dark theme to match. Turn this off to pick the editor theme yourself on the [Editor](editor.md) tab.
 
+## ClipList
+
+### Show the Start of a Clip's Text When Hovering Over It
+
+When enabled (default), hovering over a clip's title in the [ClipList](../user-interface/cliplist/index.md) shows the start of the clip's text. When disabled, it shows only the title.
+
 ## System Tray Hint
 
 Choose what the tooltip shows when you hover over the tray icon:

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Search Words Highlighted** - A clip opened from the results of ClipMate's Search shows what you searched for already highlighted, like Visual Studio Code's search across files. The highlight looks different from that of **Find and Replace** on the editor toolbar and goes away when you select another collection.
 - **Base64 and URL Encoding** - **Transform** > **Encoding** on the editor toolbar encodes or decodes the selected text, or all of it, as Base64 or for web addresses.
 - **Set As Title** - A button on the editor toolbar makes the selected text the clip's title.
+- **Preview by Hovering** - Hover over a clip's title in the ClipList to read the start of its text without selecting it. An encrypted clip shows none until you unlock it. You can turn this off in **Options** > **Appearance**.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed

@@ -26,6 +26,9 @@ public partial class AppearanceOptionsViewModel : ObservableObject
     [ObservableProperty]
     private bool _showClipWhenScrollingWithHotkeys;
 
+    [ObservableProperty]
+    private bool _showClipHint;
+
     public AppearanceOptionsViewModel(IConfigurationService configurationService,
         ILogger<AppearanceOptionsViewModel> logger)
     {
@@ -44,6 +47,7 @@ public partial class AppearanceOptionsViewModel : ObservableObject
         MonacoThemeFollowsAppTheme = config.MonacoThemeFollowsAppTheme;
         SystemTrayHint = config.SystemTrayHint;
         ShowClipWhenScrollingWithHotkeys = config.ShowClipWhenScrollingWithHotkeys;
+        ShowClipHint = config.ShowClipHint;
 
         _logger.LogDebug("Appearance configuration loaded");
     }
@@ -59,6 +63,7 @@ public partial class AppearanceOptionsViewModel : ObservableObject
         config.MonacoThemeFollowsAppTheme = MonacoThemeFollowsAppTheme;
         config.SystemTrayHint = SystemTrayHint;
         config.ShowClipWhenScrollingWithHotkeys = ShowClipWhenScrollingWithHotkeys;
+        config.ShowClipHint = ShowClipHint;
 
         _logger.LogDebug("Appearance configuration saved");
     }
@@ -73,6 +78,7 @@ public partial class AppearanceOptionsViewModel : ObservableObject
         MonacoThemeFollowsAppTheme = true;
         SystemTrayHint = SystemTrayHint.ClipTitle;
         ShowClipWhenScrollingWithHotkeys = true;
+        ShowClipHint = true;
 
         _logger.LogInformation("Appearance settings reset to defaults");
     }
