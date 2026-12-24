@@ -30,7 +30,7 @@ The editor toolbar provides quick access to many text manipulation features:
 | **Change Case** | Upper, lower, title case |
 | **Text Cleanup** | Opens [Text Cleanup Options](clean-up-text.md#text-cleanup-options) |
 | **Trim** | Removes leading/trailing whitespace |
-| **Find/Replace** | Search and replace text |
+| **Find and Replace** | Searches the text of this clip, and replaces what it finds. You can also press **Ctrl+F** in the editor. Outside the editor, **Ctrl+F** opens [Search](../main-toolbar/search.md), which looks through all your clips. **Esc** closes the box |
 | **Undo** | Reverses the last edit made since you selected the clip. Click it again to go back further |
 | **Check Spelling** | Checks the clip's spelling one word at a time (F7, or **Edit** > **Check Spelling**), with Change, Change All, Ignore, Ignore All and Add to Dictionary. Uses the spell checker built into Windows, in your Windows language |
 | **Highlight URLs** | Makes URLs clickable |

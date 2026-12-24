@@ -169,7 +169,7 @@
         <dxb:BarButtonItem Content="Find"
                            Glyph="{helpers:EmojiIconSource Emoji='🔍'}"
                            Command="{Binding FindCommand}"
-                           ToolTip="Find and Replace (Ctrl+F)" />
+                           ToolTip="Find and Replace (Ctrl+F in the editor)" />
 
         <dxb:BarItemSeparator />
 

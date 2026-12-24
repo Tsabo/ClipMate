@@ -83,6 +83,10 @@ public partial class ClipViewerWindow
         if (e.Key != Key.Escape || Keyboard.Modifiers != ModifierKeys.None)
             return;
 
+        // The find box closes on Esc too, and goes first
+        if (ClipViewer.IsFindOpenFor(e.OriginalSource as DependencyObject))
+            return;
+
         e.Handled = true;
         Hide();
     }

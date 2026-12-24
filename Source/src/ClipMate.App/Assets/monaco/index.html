@@ -82,6 +82,14 @@
                     automaticLayout: true
                 });
 
+                // The find box has keys of its own, which ClipMate leaves to it while it is open
+                const findState = monacoEditor.getContribution('editor.contrib.findController').getState();
+                findState.onFindReplaceStateChange(e => {
+                    if (e.isRevealed) {
+                        window.chrome.webview.postMessage({ type: 'findVisible', visible: findState.isRevealed });
+                    }
+                });
+
                 // Edits can add or remove what was searched for
                 monacoEditor.onDidChangeModelContent(() => {
                     if (searchWords.length > 0) {
@@ -458,19 +466,19 @@
             }
         }
 
-        // Trigger find dialog
-        function triggerFind() {
+        // Run one of the editor's own commands, such as opening the find box
+        function runEditorAction(actionId) {
             if (!monacoEditor) {
                 return false;
             }
             try {
-                monacoEditor.trigger('toolbar', 'actions.find');
+                monacoEditor.trigger('clipmate', actionId);
                 if (debugMode) {
-                    console.log('[Monaco] Find dialog triggered');
+                    console.log('[Monaco] Editor action run: ' + actionId);
                 }
                 return true;
             } catch (error) {
-                console.error('[Monaco] Trigger find error:', error);
+                console.error('[Monaco] Editor action error:', error);
                 return false;
             }
         }

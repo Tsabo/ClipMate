@@ -2152,6 +2152,12 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         }
     }
 
+    /// <summary>
+    /// Whether a key pressed in <paramref name="source" /> is for the text editor's open find box.
+    /// </summary>
+    public bool IsFindOpenFor(DependencyObject? source) =>
+        source != null && TextEditor.IsFindOpen && TextEditor.IsAncestorOf(source);
+
     private async Task HandleFindAsync()
     {
         try
