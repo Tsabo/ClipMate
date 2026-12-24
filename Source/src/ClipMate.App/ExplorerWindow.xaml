@@ -216,6 +216,13 @@
                                        Command="{Binding MainMenu.ShowEventLogCommand}"
                                        ToolTip="Show event log window"
                                        Glyph="{helpers:EmojiIconSource Emoji='📜'}" />
+
+                    <!-- View Mode: rows or thumbnails in the clip list -->
+                    <dxb:BarCheckItem x:Name="ViewModeToggle"
+                                      Content="View Mode"
+                                      IsChecked="{Binding ShowsThumbnails, Mode=TwoWay}"
+                                      ToolTip="Show the clips as thumbnails or as a list"
+                                      Glyph="{helpers:EmojiIconSource Emoji='🖼️'}" />
                 </dxb:Bar>
 
                 <!-- Menu Bar -->
@@ -540,6 +547,9 @@
                                            Command="{Binding MainMenu.CloseAllWindowsCommand}"
                                            Glyph="{helpers:EmojiIconSource Emoji='❌'}" />
                         <dxb:BarItemSeparator />
+                        <dxb:BarCheckItem Content="Thumbnails"
+                                          IsChecked="{Binding ShowsThumbnails, Mode=TwoWay}"
+                                          Glyph="{helpers:EmojiIconSource Emoji='🖼️'}" />
                         <!-- TODO : Re-implement Dual ClipList Mode 
                         <dxb:BarCheckItem Content="_Dual ClipList Mode"
                                           IsChecked="{Binding IsDualClipListMode}"
@@ -633,6 +643,8 @@
                                                           SelectedItem="{Binding PrimaryClipList.SelectedClip}"
                                                           SelectedItems="{Binding PrimaryClipList.SelectedClips, Mode=TwoWay}"
                                                           Sort="{Binding PrimaryClipList.Sort, Mode=TwoWay}"
+                                                          ShowsThumbnails="{Binding ShowsThumbnails}"
+                                                          ThumbnailDatabaseKey="{Binding PrimaryClipList.CurrentDatabaseKey}"
                                                           ShowsCollectionColumn="{Binding PrimaryClipList.ShowsSearchResults}" />
                             </Grid>
                         </dxdo:LayoutPanel>

@@ -19,7 +19,8 @@ public partial class ClipListControl
 
     private async void ClipHint_Opened(object sender, RoutedEventArgs e)
     {
-        if (sender is not ToolTip { Content: TextBlock text } hint || (hint.DataContext as GridCellData)?.RowData.Row is not ClipModel clip)
+        if (sender is not ToolTip { Content: TextBlock text } hint ||
+            ((hint.DataContext as GridCellData)?.RowData ?? (hint.DataContext as CardHeaderData)?.RowData)?.Row is not ClipModel clip)
             return;
 
         CancelHintLoad();

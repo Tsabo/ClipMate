@@ -79,7 +79,7 @@ public partial class ClipListControl
         ShortcutTitleColumn.Header = "Title";
         ShortcutsDataGrid.ItemsSource = _quickPickClips;
         ShortcutsPanel.Visibility = Visibility.Visible;
-        ClipTableView.ShowColumnHeaders = false;
+        SetColumnHeaders(false);
     }
 
     private void EndQuickPick()
@@ -99,7 +99,7 @@ public partial class ClipListControl
             BindingOperations.SetBinding(ShortcutsDataGrid, DataControlBase.ItemsSourceProperty,
                 new Binding(nameof(ShortcutClips)) { Source = this });
             ShortcutsPanel.Visibility = Visibility.Collapsed;
-            ClipTableView.ShowColumnHeaders = true;
+            SetColumnHeaders(true);
         }
         finally
         {

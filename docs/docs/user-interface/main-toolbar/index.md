@@ -43,7 +43,7 @@ The menus always keep all their commands, even when you drag one to a toolbar.
 | 🔍 [Search](search.md) | Find Clips | Open the search dialog |
 | 🔀 [Switch Classic/Explorer](switch-classic-explorer.md) | Toggle View | Switch between interface modes |
 | 👁️ [View Clip](view-clip.md) | Floating Editor | Open clip in separate window |
-| 🖼️ [View Mode](view-mode.md) | Change Display | Toggle Detail/Thumbnail view |
+| 🖼️ [View Mode](view-mode.md) | Change Display | Switch between Detail View and Thumbnail View |
 | 📊 [Outbound Filtering](outbound-clip-filtering.md) | Format Control | Filter clipboard output to plain text |
 | 📄 [Templates](templates.md) | Formatted Paste | Paste clips with metadata |
 | 🧹 [Text Clean-up](../preview-edit/clean-up-text.md) | Format Text | Clean up text formatting issues |

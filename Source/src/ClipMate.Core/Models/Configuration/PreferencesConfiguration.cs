@@ -377,6 +377,11 @@ public class PreferencesConfiguration
     /// </summary>
     public ExplorerLayoutMode ExplorerLayout { get; set; } = ExplorerLayoutMode.FullWidthEditor;
 
+    /// <summary>
+    /// Gets or sets whether Explorer's clip list shows thumbnails instead of rows.
+    /// </summary>
+    public bool ExplorerShowsThumbnails { get; set; }
+
     // ==================== Capturing Tab Settings ====================
 
     /// <summary>

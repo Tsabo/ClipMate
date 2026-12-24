@@ -23,12 +23,11 @@ Shows clips in a list format with columns for:
 Columns can be resized, reordered, and shown/hidden.
 
 ### Thumbnail View
-Shows clips as visual previews in a grid. Particularly useful for:
-- Image clips - see the actual image
-- Text clips - see a preview of the content
-- HTML clips - see rendered preview
+Shows clips as a grid of small previews, in ClipMate Explorer:
+- Clips with a picture show a small version of it
+- Clips with text show the start of the text
 
-Thumbnail size can be adjusted.
+To switch views, click the 🖼️ **View Mode** button at the far right of the toolbar. See [Thumbnail View](thumbnail-view.md).
 
 ## Selecting Clips
 

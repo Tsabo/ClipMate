@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Customize the Toolbar** - **View** > **Toolbar** > **Customize...** lets you add, remove and rearrange the buttons in Explorer and Classic, change their size and make toolbars of your own. ClipMate remembers the layout of each window, and **Reset to Default** brings the original toolbar back.
 - **Classic Drops Down** - ClipMate Classic is now a slim bar, as in ClipMate 7. Press the Spacebar or click the arrow to drop down the clip list and a preview. It rolls up when you switch to another program, unless you click the tack to keep it down. Its hotkey opens it dropped down.
 - **Startup Recovery** - Hold **Shift** while ClipMate starts to reset its windows and toolbars, or to back up, repair or restore a database before it is opened, as in ClipMate 7. ClipMate asks before it changes anything, and keeps a copy of a database it replaces.
+- **Thumbnails** - The **View Mode** button on the Explorer toolbar switches the clip list between rows and a grid of small previews, as in ClipMate 7. Pictures are shown small, and other clips show the start of their text. An encrypted clip shows only a lock until you unlock it. ClipMate remembers the view you chose.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed

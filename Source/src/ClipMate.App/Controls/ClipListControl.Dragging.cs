@@ -73,10 +73,10 @@ public partial class ClipListControl
     private void ClipDataGrid_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         _rightDragStart = null;
-        if (e.OriginalSource is not DependencyObject source || ClipTableView.CalcHitInfo(source) is not { InRow: true } hit)
+        if (e.OriginalSource is not DependencyObject source || FindRowAt(source) is not { } row)
             return;
 
-        _rightDragClip = ClipDataGrid.GetRow(hit.RowHandle) as ClipModel;
+        _rightDragClip = ClipDataGrid.GetRow(row) as ClipModel;
         _rightDragStart = e.GetPosition(ClipDataGrid);
     }
 
