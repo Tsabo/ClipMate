@@ -68,7 +68,7 @@ Explorer opens where you left it, at the same size, and maximized if it was. If 
 
 ## Toolbar
 
-The Explorer toolbar provides quick access to common operations. You can customize which buttons appear by right-clicking on the toolbar and selecting **Customize**.
+The Explorer toolbar provides quick access to common operations. To choose which buttons it shows, use **View** > **Toolbar** > **Customize...**.
 
 [Learn more about toolbar buttons →](main-toolbar/index.md)
 

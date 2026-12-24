@@ -25,6 +25,8 @@ public class SettingsResetTests
                 ClassicWindowHotkey = new WindowStateConfiguration { Left = 10, Top = 20, Width = 300, Height = 400 },
                 ClassicWindowTaskbar = new WindowStateConfiguration { Left = 30, Top = 40 },
                 ExplorerWindow = new WindowStateConfiguration { Width = 900 },
+                ExplorerToolbar = "<explorer />",
+                ClassicToolbar = "<classic />",
                 ClassicExpandedHeight = 777,
                 ClassicIsDroppedDown = true,
                 ClassicIsTacked = true,

@@ -42,6 +42,7 @@ public partial class ExplorerWindow : IWindow,
     private readonly IServiceProvider _serviceProvider;
     private readonly ISessionMonitorService _sessionMonitorService;
     private readonly ITemplateService _templateService;
+    private readonly ToolbarLayout _toolbarLayout;
     private readonly ExplorerWindowViewModel _viewModel;
     private bool _isExiting;
 
@@ -73,6 +74,7 @@ public partial class ExplorerWindow : IWindow,
         _logger = logger;
 
         DataContext = _viewModel;
+        _toolbarLayout = new ToolbarLayout(BarManager, SaveToolbar, _logger);
 
         // Always On Top / Normal / Auto-Hide
         ArgumentNullException.ThrowIfNull(visibilityFactory);
@@ -291,6 +293,8 @@ public partial class ExplorerWindow : IWindow,
 
     private async void ExplorerWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        _toolbarLayout.Start(_configurationService.Configuration.Preferences.ExplorerToolbar);
+
         try
         {
             // Initialize ExplorerWindowViewModel (loads all child VMs, data, etc.)
@@ -353,6 +357,16 @@ public partial class ExplorerWindow : IWindow,
         // now sends LockClipsRequestedEvent directly via messenger.
         // Keeping the method stub for now in case there are manual subscriptions,
         // but it should be removed in a future cleanup.
+    }
+
+    private void CustomizeToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Customize();
+
+    private void ResetToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Reset();
+
+    private void SaveToolbar(string layout)
+    {
+        _configurationService.Configuration.Preferences.ExplorerToolbar = layout;
+        _ = _configurationService.SaveAsync();
     }
 
     /// <summary>

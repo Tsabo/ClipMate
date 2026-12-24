@@ -68,7 +68,7 @@
         <dxb:BarManager x:Name="BarManager" Grid.Row="0">
             <dxb:BarManager.Bars>
                 <!-- Main Menu -->
-                <dxb:Bar Caption="Main Menu" IsMainMenu="True">
+                <dxb:Bar x:Name="MainMenuBar" Caption="Main Menu" IsMainMenu="True" AllowRemove="False" AllowRename="False" AllowHide="False">
                     <!-- File Menu -->
                     <dxb:BarSubItem Content="_File">
                         <dxb:BarButtonItem Content="Create New, Empty Clip" KeyGesture="Ctrl+N"
@@ -408,6 +408,12 @@
                         <dxb:BarButtonItem Content="Transparency..."
                                            Command="{Binding WindowVisibility.TransparencyCommand}"
                                            Glyph="{helpers:EmojiIconSource Emoji='💫'}" />
+                        <dxb:BarSubItem Content="Toolbar" Glyph="{helpers:EmojiIconSource Emoji='🧰'}">
+                            <dxb:BarButtonItem Content="Customize..." ItemClick="CustomizeToolbar_ItemClick"
+                                               Glyph="{helpers:EmojiIconSource Emoji='🔧'}" />
+                            <dxb:BarButtonItem Content="Reset to Default" ItemClick="ResetToolbar_ItemClick"
+                                               Glyph="{helpers:EmojiIconSource Emoji='↩️'}" />
+                        </dxb:BarSubItem>
                     </dxb:BarSubItem>
 
                     <!-- Help Menu -->
@@ -424,25 +430,30 @@
                 </dxb:Bar>
 
                 <!-- Toolbar -->
-                <dxb:Bar Caption="Main Toolbar" IsMainMenu="False" AllowCollapse="True">
-                    <dxb:BarButtonItem Content="PowerPaste"
+                <dxb:Bar x:Name="MainToolbarBar" Caption="Main Toolbar" IsMainMenu="False" AllowRemove="False" AllowCollapse="True">
+                    <dxb:BarButtonItem x:Name="PowerPasteButton"
+                                       Content="PowerPaste"
                                        Command="{Binding MainMenu.PowerPasteToggleCommand}"
                                        ToolTip="Toggle PowerPaste"
                                        Glyph="{Binding MainMenu.PowerPasteIcon, Converter={StaticResource IconGlyphToImageSourceConverter}}" />
-                    <dxb:BarButtonItem Content="Delete"
+                    <dxb:BarButtonItem x:Name="DeleteButton"
+                                       Content="Delete"
                                        Command="{Binding MainMenu.DeleteSelectedCommand}"
                                        ToolTip="Delete selected clip(s)"
                                        Glyph="{helpers:CustomFontIconSource Glyph={x:Static local:Icons.Delete}, Size=24}" />
-                    <dxb:BarButtonItem Content="Print"
+                    <dxb:BarButtonItem x:Name="PrintButton"
+                                       Content="Print"
                                        Command="{Binding MainMenu.PrintCommand}"
                                        ToolTip="Print selected clip(s)"
                                        Glyph="{dx:DXImage 'SvgImages/Print/Print.svg'}" />
-                    <dxb:BarCheckItem Content="Append"
+                    <dxb:BarCheckItem x:Name="AppendToggle"
+                                      Content="Append"
                                       IsChecked="{Binding MainMenu.IsAutoAppendActive, Mode=OneWay}"
                                       Command="{Binding MainMenu.AppendClipsCommand}"
                                       ToolTip="Append selected clips together, or click with fewer than 2 selected to toggle Auto-Append mode"
                                       Glyph="{helpers:CustomFontIconSource Glyph={x:Static local:Icons.Append}, Size=24}" />
-                    <dxb:BarButtonItem Content="Remove Breaks"
+                    <dxb:BarButtonItem x:Name="RemoveBreaksButton"
+                                       Content="Remove Breaks"
                                        Command="{Binding MainMenu.RemoveLineBreaksCommand}"
                                        ToolTip="Remove line breaks"
                                        Glyph="{helpers:CustomFontIconSource Glyph={x:Static local:Icons.RemoveLineBreaks}, Size=24}" />
@@ -458,7 +469,8 @@
                                     GetItemData="CopyToCollectionDropdown_GetItemData" />
 
                     <!-- Select Collection: opens the menu or goes to the next collection, as set in the General options -->
-                    <dxb:BarSplitButtonItem Content="Select Collection"
+                    <dxb:BarSplitButtonItem x:Name="SelectCollectionButton"
+                                            Content="Select Collection"
                                             Command="{Binding MainMenu.SelectCollectionCommand}"
                                             ActAsDropDown="{Binding MainMenu.SelectCollectionShowsMenu, Mode=OneWay}"
                                             ToolTip="Select a collection to show"
@@ -472,25 +484,29 @@
                     </dxb:BarSplitButtonItem>
 
                     <!-- Search Button -->
-                    <dxb:BarButtonItem Content="Search"
+                    <dxb:BarButtonItem x:Name="SearchButton"
+                                       Content="Search"
                                        Command="{Binding MainMenu.SearchCommand}"
                                        ToolTip="Search clips (Ctrl+F)"
                                        Glyph="{helpers:EmojiIconSource Emoji='🔍'}" />
 
                     <!-- Switch View Button -->
-                    <dxb:BarButtonItem Content="Switch View"
+                    <dxb:BarButtonItem x:Name="SwitchViewButton"
+                                       Content="Switch View"
                                        Command="{Binding MainMenu.SwitchViewCommand}"
                                        ToolTip="Switch between Classic and Explorer"
                                        Glyph="{helpers:EmojiIconSource Emoji='🔀'}" />
 
                     <!-- View Clip Button -->
-                    <dxb:BarButtonItem Content="View Clip"
+                    <dxb:BarButtonItem x:Name="ViewClipButton"
+                                       Content="View Clip"
                                        Command="{Binding MainMenu.ViewClipCommand}"
                                        ToolTip="View selected clip in floating window (F2)"
                                        Glyph="{helpers:EmojiIconSource Emoji='👁️'}" />
 
                     <!-- Outbound Filtering Toggle -->
-                    <dxb:BarCheckItem Content="Outbound Filtering"
+                    <dxb:BarCheckItem x:Name="OutboundFilteringToggle"
+                                      Content="Outbound Filtering"
                                       IsChecked="{Binding MainMenu.IsOutboundFilterEnabled}"
                                       ToolTip="Enable/disable outbound clip filtering"
                                       Glyph="{helpers:EmojiIconSource Emoji='📊'}" />
@@ -499,39 +515,47 @@
                                     ToolTip="Select a template for clip merging"
                                     Glyph="{helpers:EmojiIconSource Emoji='📄'}"
                                     GetItemData="TemplateDropdown_GetItemData" />
-                    <dxb:BarButtonItem Content="Text Clean-up"
+                    <dxb:BarButtonItem x:Name="TextCleanUpButton"
+                                       Content="Text Clean-up"
                                        Command="{Binding MainMenu.CleanUpTextCommand}"
                                        ToolTip="Clean up text formatting"
                                        Glyph="{helpers:EmojiIconSource Emoji='🧹'}" />
-                    <dxb:BarCheckItem Content="Loop PowerPaste"
+                    <dxb:BarCheckItem x:Name="LoopPowerPasteToggle"
+                                      Content="Loop PowerPaste"
                                       IsChecked="{Binding MainMenu.IsLoopMode}"
                                       ToolTip="Enable PowerPaste looping mode"
                                       Glyph="{helpers:EmojiIconSource Emoji='🔁'}" />
-                    <dxb:BarCheckItem Content="Explode PowerPaste"
+                    <dxb:BarCheckItem x:Name="ExplodePowerPasteToggle"
+                                      Content="Explode PowerPaste"
                                       IsChecked="{Binding MainMenu.IsExplodeMode}"
                                       ToolTip="Enable PowerPaste explode mode"
                                       Glyph="{helpers:EmojiIconSource Emoji='💥'}" />
                     <!-- Screen Capture Buttons -->
-                    <dxb:BarButtonItem Content="Screen Capture Area"
+                    <dxb:BarButtonItem x:Name="ScreenCaptureAreaButton"
+                                       Content="Screen Capture Area"
                                        Command="{Binding MainMenu.ScreenCaptureAreaCommand}"
                                        ToolTip="Capture an area of the screen"
                                        Glyph="{helpers:EmojiIconSource Emoji='✂️'}" />
-                    <dxb:BarButtonItem Content="Screen Capture Current Screen"
+                    <dxb:BarButtonItem x:Name="ScreenCaptureCurrentScreenButton"
+                                       Content="Screen Capture Current Screen"
                                        Command="{Binding MainMenu.ScreenCaptureCurrentScreenCommand}"
                                        ToolTip="Capture the screen ClipMate is on"
                                        Glyph="{helpers:EmojiIconSource Emoji='📸'}" />
-                    <dxb:BarButtonItem Content="Screen Capture Monitor 1"
+                    <dxb:BarButtonItem x:Name="ScreenCaptureMonitor1Button"
+                                       Content="Screen Capture Monitor 1"
                                        Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
                                        CommandParameter="1"
                                        ToolTip="Capture monitor 1"
                                        Glyph="{helpers:EmojiIconSource Emoji='1️⃣'}" />
-                    <dxb:BarButtonItem Content="Screen Capture Monitor 2"
+                    <dxb:BarButtonItem x:Name="ScreenCaptureMonitor2Button"
+                                       Content="Screen Capture Monitor 2"
                                        Command="{Binding MainMenu.ScreenCaptureMonitorCommand}"
                                        CommandParameter="2"
                                        ToolTip="Capture monitor 2"
                                        Glyph="{helpers:EmojiIconSource Emoji='2️⃣'}" />
 
-                    <dxb:BarButtonItem Content="Event Log"
+                    <dxb:BarButtonItem x:Name="EventLogButton"
+                                       Content="Event Log"
                                        Command="{Binding MainMenu.ShowEventLogCommand}"
                                        ToolTip="Show event log window"
                                        Glyph="{helpers:EmojiIconSource Emoji='📜'}" />

@@ -93,6 +93,16 @@ public class PreferencesConfiguration
     public WindowStateConfiguration ExplorerWindow { get; set; } = new();
 
     /// <summary>
+    /// Gets or sets what the user changed on Explorer's toolbars, as DevExpress's XML. Empty when nothing was changed.
+    /// </summary>
+    public string ExplorerToolbar { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets what the user changed on Classic's toolbars, as DevExpress's XML. Empty when nothing was changed.
+    /// </summary>
+    public string ClassicToolbar { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets whether to capture existing clipboard on startup.
     /// </summary>
     public bool CaptureExistingClipboard { get; set; } = true;

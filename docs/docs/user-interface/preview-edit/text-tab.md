@@ -78,10 +78,6 @@ The text editor supports rectangular (column) selections, useful for working wit
 Right-click within the editor to toggle the toolbar on or off. This is especially useful when the editor is docked in ClipMate Classic where space is limited.
 :::
 
-:::tip Customize toolbar
-Right-click on the toolbar and select "Customize" to choose between large and small button sets.
-:::
-
 ## See Also
 
 - [Preview/Edit Window](index.md)

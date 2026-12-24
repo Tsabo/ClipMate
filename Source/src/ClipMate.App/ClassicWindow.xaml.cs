@@ -32,6 +32,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     private readonly SearchViewModel _searchViewModel;
     private readonly IServiceProvider _serviceProvider;
     private readonly ITemplateService _templateService;
+    private readonly ToolbarLayout _toolbarLayout;
     private readonly ClassicViewModel _viewModel;
 
     public ClassicWindow(ClassicViewModel viewModel, SearchViewModel searchViewModel, IConfigurationService configurationService, ISearchService searchService, ICollectionService collectionService,
@@ -52,6 +53,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         _isHotkeyTriggered = isHotkeyTriggered;
         _logger = logger;
         DataContext = _viewModel;
+        _toolbarLayout = new ToolbarLayout(BarManager, SaveToolbar, _logger);
 
         // Register for events
         _messenger.Register(this);
@@ -80,6 +82,8 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
     private void ClassicWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        _toolbarLayout.Start(_configurationService.Configuration.Preferences.ClassicToolbar);
+
         // Notify ViewModels to refresh their service-derived state now that window is loaded
         _messenger.Send(new StateRefreshRequestedEvent());
     }
@@ -226,6 +230,16 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         {
             _logger?.LogError(ex, "Error populating SQL Window dropdown");
         }
+    }
+
+    private void CustomizeToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Customize();
+
+    private void ResetToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Reset();
+
+    private void SaveToolbar(string layout)
+    {
+        _configurationService.Configuration.Preferences.ClassicToolbar = layout;
+        _ = _configurationService.SaveAsync();
     }
 
     /// <summary>

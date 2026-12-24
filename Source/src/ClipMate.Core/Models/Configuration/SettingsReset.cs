@@ -53,6 +53,8 @@ public static class SettingsReset
         preferences.ClassicIsDroppedDown = defaults.ClassicIsDroppedDown;
         preferences.ClassicIsTacked = defaults.ClassicIsTacked;
         preferences.ExplorerWindow = defaults.ExplorerWindow;
+        preferences.ExplorerToolbar = defaults.ExplorerToolbar;
+        preferences.ClassicToolbar = defaults.ClassicToolbar;
         preferences.ClipBarLastPosition = defaults.ClipBarLastPosition;
 
         var editorDefaults = new MonacoEditorConfiguration();
