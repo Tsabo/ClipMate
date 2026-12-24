@@ -184,21 +184,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         {
             try
             {
-                var selectedDatabaseKey = GetDatabaseKeyForNode(SelectedNode);
-                var selectedId = SelectedNode switch
-                {
-                    CollectionTreeNode collectionNode => collectionNode.Collection.Id,
-                    VirtualCollectionTreeNode virtualNode => virtualNode.VirtualCollection.Id,
-                    var _ => (Guid?)null,
-                };
-
-                if (!await LoadAsync())
-                    return; // A newer refresh superseded this one
-
-                // Collection GUIDs can repeat across databases, so look only within the previously selected database
-                var databaseNode = RootNodes.OfType<DatabaseTreeNode>().FirstOrDefault(p => p.DatabasePath == selectedDatabaseKey);
-                if (databaseNode is not null && selectedId is { } id && FindNodeByIdRecursive(databaseNode, id) is { } node)
-                    SelectedNode = node;
+                await ReloadKeepingSelectionAsync();
             }
             catch (Exception ex)
             {
@@ -333,6 +319,38 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
     public bool IsReadOnlyDatabase(TreeNodeBase? node) =>
         GetDatabaseKeyForNode(node) is { } databaseKey && _configurationService.Configuration.IsDatabaseReadOnly(databaseKey);
 
+    private async Task ReloadKeepingSelectionAsync()
+    {
+        var selectedDatabaseKey = GetDatabaseKeyForNode(SelectedNode);
+        var selectedId = GetCollectionId(SelectedNode);
+        if (!await LoadAsync())
+            return; // A newer refresh superseded this one
+
+        // Collection GUIDs can repeat across databases, so look only within the previously selected database
+        var databaseNode = RootNodes.OfType<DatabaseTreeNode>().FirstOrDefault(p => p.DatabasePath == selectedDatabaseKey);
+        if (databaseNode is not null && selectedId is { } id && FindNodeByIdRecursive(databaseNode, id) is { } node)
+            SelectedNode = node;
+    }
+
+    private static Guid? GetCollectionId(TreeNodeBase? node) => node switch
+    {
+        CollectionTreeNode collection => collection.Collection.Id,
+        VirtualCollectionTreeNode collection => collection.VirtualCollection.Id,
+        FolderTreeNode folder => folder.Folder.Id,
+        var _ => null,
+    };
+
+    /// <summary>
+    /// Every node of the local Databases with what identifies it when the tree is loaded again.
+    /// </summary>
+    private static IEnumerable<((string DatabaseKey, Guid? CollectionId, Type NodeType) Key, TreeNodeBase Node)> GetLocalNodes(IEnumerable<TreeNodeBase> rootNodes)
+    {
+        return rootNodes.OfType<DatabaseTreeNode>().SelectMany(p => GetNodes(p, p.DatabasePath));
+
+        static IEnumerable<((string, Guid?, Type), TreeNodeBase)> GetNodes(TreeNodeBase node, string databaseKey) =>
+            node.Children.SelectMany(p => GetNodes(p, databaseKey)).Prepend(((databaseKey, GetCollectionId(node), node.GetType()), node));
+    }
+
     /// <summary>
     /// Loads the complete tree hierarchy: Database -> Collections/Virtual Collections -> Folders.
     /// Creates a database node for each configured database.
@@ -342,11 +360,15 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
     {
         // Build before clearing, and discard stale results, so overlapping loads can't leave duplicate or outdated nodes
         var version = Interlocked.Increment(ref _loadVersion);
-        var treeNodes = await _collectionTreeBuilder.BuildTreeAsync(
-            TreeNodeType.None, cancellationToken);
+        var treeNodes = (await _collectionTreeBuilder.BuildTreeAsync(TreeNodeType.None, cancellationToken)).ToList();
 
         if (version != Volatile.Read(ref _loadVersion))
             return false;
+
+        // What was expanded or collapsed stays so
+        var wasExpanded = GetLocalNodes(RootNodes).GroupBy(p => p.Key).ToDictionary(p => p.Key, p => p.First().Node.IsExpanded);
+        foreach (var (key, node) in GetLocalNodes(treeNodes))
+            node.IsExpanded = wasExpanded.GetValueOrDefault(key, node.IsExpanded);
 
         RootNodes.Clear();
         foreach (var item in treeNodes)
@@ -774,7 +796,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         if (moved)
         {
             _logger.LogInformation("Moved collection {CollectionName} up", collectionNode.Collection.Name);
-            await LoadAsync(); // Reload tree to reflect new sort order
+            await ReloadKeepingSelectionAsync(); // Reload tree to reflect new sort order
         }
     }
 
@@ -825,7 +847,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         if (moved)
         {
             _logger.LogInformation("Moved collection {CollectionName} down", collectionNode.Collection.Name);
-            await LoadAsync(); // Reload tree to reflect new sort order
+            await ReloadKeepingSelectionAsync(); // Reload tree to reflect new sort order
         }
     }
 
@@ -889,7 +911,40 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         await _collectionService.ReorderCollectionsAsync(droppedCollectionIds, targetCollectionId, insertAfter, databaseKey);
 
         _logger.LogInformation("Reordered {Count} collections", droppedCollectionIds.Count);
-        await LoadAsync(); // Reload tree to reflect new order
+        await ReloadKeepingSelectionAsync(); // Reload tree to reflect new order
+    }
+
+    /// <summary>
+    /// Puts collections inside another collection or a folder, or, for a Database, out of whatever they are in.
+    /// </summary>
+    /// <param name="collectionIds">The collections to move.</param>
+    /// <param name="target">The collection, folder or Database they go in.</param>
+    public async Task NestCollectionsAsync(List<Guid> collectionIds, TreeNodeBase target)
+    {
+        if (GetDatabaseKeyForNode(target) is not { Length: > 0 } databaseKey)
+            return;
+
+        if (IsReadOnlyDatabase(target))
+        {
+            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
+            return;
+        }
+
+        Guid? parentId = target switch
+        {
+            CollectionTreeNode collection => collection.Collection.Id,
+            FolderTreeNode folder => folder.Folder.Id,
+            var _ => null,
+        };
+
+        var count = await _collectionService.NestCollectionsAsync(collectionIds, parentId, databaseKey);
+        if (count == 0)
+            return;
+
+        _logger.LogInformation("Moved {Count} collections into {ParentId}", count, parentId);
+        target.IsExpanded = true;
+        await ReloadKeepingSelectionAsync();
+        _messenger.Send(new StatusUpdateEvent($"Moved {count} collection(s) into {target.Name}"));
     }
 
     /// <summary>
@@ -902,7 +957,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
     /// </summary>
     private TreeNodeBase? FindNodeByIdRecursive(TreeNodeBase node, Guid collectionId)
     {
-        if (node is CollectionTreeNode collectionNode && collectionNode.Collection.Id == collectionId || node is VirtualCollectionTreeNode virtualNode && virtualNode.VirtualCollection.Id == collectionId)
+        if (GetCollectionId(node) == collectionId)
             return node;
 
         return node.Children.Select(p => FindNodeByIdRecursive(p, collectionId)).OfType<TreeNodeBase>().FirstOrDefault();

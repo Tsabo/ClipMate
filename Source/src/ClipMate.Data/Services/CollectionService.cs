@@ -304,12 +304,11 @@ public class CollectionService : ICollectionService
         // The dropped collections go where the target is, which can be inside another collection or folder, but never
         // inside themselves
         var collections = dbContext.Collections.Local.ToDictionary(p => p.Id);
-        var ancestors = new HashSet<Guid>();
-        for (var ancestorId = parentId; ancestorId is { } ancestor && ancestors.Add(ancestor);)
-            ancestorId = collections[ancestor].ParentId is { } next && collections.ContainsKey(next) ? next : null;
-
+        var ancestors = GetWithAncestors(parentId, collections);
+        var isReadOnly = parentId is { } id && collections[id].ReadOnly;
         var droppedCollections = collections.Values
             .Where(p => droppedCollectionIds.Contains(p.Id) && p.Id != targetCollectionId && !p.IsVirtual && !ancestors.Contains(p.Id))
+            .Where(p => !isReadOnly || p.ParentId == parentId)
             .OrderBy(p => p.SortKey)
             .ThenBy(p => p.Title, StringComparer.Ordinal)
             .ToList();
@@ -317,8 +316,7 @@ public class CollectionService : ICollectionService
         foreach (var item in droppedCollections)
         {
             siblings.Remove(item);
-            item.ParentId = parentId;
-            item.ParentGuid = parentId ?? Guid.Empty;
+            SetParent(item, parentId);
         }
 
         // Find target collection index
@@ -335,6 +333,67 @@ public class CollectionService : ICollectionService
         Renumber(siblings);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<int> NestCollectionsAsync(IReadOnlyCollection<Guid> collectionIds, Guid? parentId, string databaseKey, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(collectionIds);
+        _contextFactory.ThrowIfReadOnly(databaseKey);
+
+        await using var dbContext = _databaseManager.CreateDatabaseContext(databaseKey)
+                                    ?? throw new InvalidOperationException($"Database context for '{databaseKey}' not found");
+
+        var collections = await dbContext.Collections.ToDictionaryAsync(p => p.Id, cancellationToken);
+        if (parentId is { } id && (!collections.TryGetValue(id, out var parent) || parent.IsVirtual || parent.ReadOnly))
+            return 0;
+
+        var ancestors = GetWithAncestors(parentId, collections);
+        var moved = collections.Values
+            .Where(p => collectionIds.Contains(p.Id) && p.ParentId != parentId && !p.IsVirtual && !ancestors.Contains(p.Id))
+            .OrderBy(p => p.SortKey)
+            .ThenBy(p => p.Title, StringComparer.Ordinal)
+            .ToList();
+
+        var sortKey = collections.Values
+            .Where(p => p.ParentId == parentId && !p.IsVirtual)
+            .Select(p => p.SortKey)
+            .DefaultIfEmpty()
+            .Max();
+
+        foreach (var item in moved)
+        {
+            SetParent(item, parentId);
+            item.SortKey = sortKey += 100;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return moved.Count;
+    }
+
+    /// <summary>
+    /// A collection and everything it is in, none of which can go inside it.
+    /// </summary>
+    private static HashSet<Guid> GetWithAncestors(Guid? collectionId, Dictionary<Guid, Collection> collections)
+    {
+        var ancestors = new HashSet<Guid>();
+        for (var ancestorId = collectionId; ancestorId is { } ancestor && ancestors.Add(ancestor);)
+            ancestorId = collections[ancestor].ParentId is { } next && collections.ContainsKey(next) ? next : null;
+
+        return ancestors;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="collection" /> in <paramref name="parentId" />. One of the Folder type directly under its
+    /// Database, such as Safe, is shown as a collection and holds clips as one; inside another, that type would make it a
+    /// folder, which doesn't show those clips. So it becomes a normal collection.
+    /// </summary>
+    private static void SetParent(Collection collection, Guid? parentId)
+    {
+        if (collection is { ParentId: null, LmType: CollectionLmType.Folder } && parentId != null)
+            collection.LmType = CollectionLmType.Normal;
+
+        collection.ParentId = parentId;
+        collection.ParentGuid = parentId ?? Guid.Empty;
     }
 
     /// <summary>

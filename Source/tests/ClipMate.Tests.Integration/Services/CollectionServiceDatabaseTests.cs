@@ -226,6 +226,70 @@ public class CollectionServiceDatabaseTests
     }
 
     [Test]
+    public async Task NestCollectionsAsync_InAnotherCollection_GoesAfterTheOnesThere()
+    {
+        // Arrange: Safe is of the Folder type in every new database
+        var inbox = await AddAsync("InBox", 100);
+        var letters = await AddAsync("Letters", 500, inbox.Id);
+        var safe = await AddAsync("Safe", 200, lmType: CollectionLmType.Folder);
+
+        // Act
+        var moved = await CreateCollectionService().NestCollectionsAsync([safe.Id], inbox.Id, _databaseKey);
+
+        // Assert
+        await Assert.That(moved).IsEqualTo(1);
+        await using var context = CreateContext();
+        var nested = (await context.Collections.FindAsync(safe.Id))!;
+        await Assert.That(nested.ParentId).IsEqualTo(inbox.Id);
+        await Assert.That(nested.ParentGuid).IsEqualTo(inbox.Id);
+        await Assert.That(nested.SortKey).IsGreaterThan(letters.SortKey);
+
+        // As a folder, it would no longer show its clips
+        await Assert.That(CollectionEntry.From(nested).Kind).IsEqualTo(CollectionEntryKind.Collection);
+    }
+
+    [Test]
+    public async Task NestCollectionsAsync_OnTheDatabase_TakesTheCollectionOut()
+    {
+        // Arrange
+        var inbox = await AddAsync("InBox", 100);
+        var letters = await AddAsync("Letters", 100, inbox.Id);
+
+        // Act
+        await CreateCollectionService().NestCollectionsAsync([letters.Id], null, _databaseKey);
+
+        // Assert
+        await Assert.That(await TopLevelOrderAsync()).IsEqualTo("InBox, Letters");
+    }
+
+    [Test]
+    public async Task NestCollectionsAsync_InItselfOrAVirtualOrReadOnlyCollection_ChangesNothing()
+    {
+        // Arrange
+        var inbox = await AddAsync("InBox", 100);
+        var letters = await AddAsync("Letters", 100, inbox.Id);
+        var deep = await AddAsync("Deep", 100, letters.Id);
+        var today = await AddAsync("Today", 900, lmType: CollectionLmType.Virtual);
+        var kept = await AddAsync("Kept", 300);
+        await using (var context = CreateContext())
+            await context.Collections.Where(p => p.Id == kept.Id).ExecuteUpdateAsync(p => p.SetProperty(q => q.ReadOnly, true));
+
+        var service = CreateCollectionService();
+
+        // Act
+        var moved = await service.NestCollectionsAsync([inbox.Id], inbox.Id, _databaseKey) +
+                    await service.NestCollectionsAsync([inbox.Id], deep.Id, _databaseKey) +
+                    await service.NestCollectionsAsync([inbox.Id], today.Id, _databaseKey) +
+                    await service.NestCollectionsAsync([inbox.Id], kept.Id, _databaseKey) +
+                    await service.NestCollectionsAsync([inbox.Id], Guid.NewGuid(), _databaseKey);
+
+        // Assert
+        await Assert.That(moved).IsEqualTo(0);
+        await using var after = CreateContext();
+        await Assert.That((await after.Collections.FindAsync(inbox.Id))!.ParentId).IsNull();
+    }
+
+    [Test]
     public async Task DeleteAsync_CollectionWithNestedOnes_DeletesThemAndSendsTheirClipsToTheTrashcan()
     {
         // Arrange

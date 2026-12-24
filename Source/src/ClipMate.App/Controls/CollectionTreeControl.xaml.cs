@@ -2,6 +2,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using ClipMate.App.Helpers;
 using ClipMate.App.Models;
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.ViewModels;
@@ -75,7 +76,7 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
 
     /// <summary>
     /// Handles drag-over events to control where collections and clips can be dropped.
-    /// Prevents dropping collections into virtual collections container or folders.
+    /// Allows dropping collections beside and inside each other.
     /// Allows dropping clips onto any collection (except read-only ones).
     /// </summary>
     private void TreeView_DragRecordOver(object sender, DragRecordOverEventArgs e)
@@ -135,37 +136,15 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
             }
         }
 
-        // Prevent dropping into VirtualCollectionsContainerNode or FolderTreeNode
-        if (targetTreeNode is VirtualCollectionsContainerNode or FolderTreeNode)
-        {
-            e.Effects = DragDropEffects.None;
-            e.Handled = true;
-            return;
-        }
+        e.Effects = CollectionDrop.IsAllowed(sourceNodes, targetTreeNode, e.DropPosition)
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
 
-        // Prevent dropping virtual collections
-        if (sourceNodes.Any(p => p.Collection.IsVirtual))
-        {
-            e.Effects = DragDropEffects.None;
-            e.Handled = true;
-            return;
-        }
-
-        // Only allow drop positions before/after, not inside (we're reordering, not nesting)
-        if (e.DropPosition == DropPosition.Inside && targetTreeNode is not DatabaseTreeNode)
-        {
-            e.Effects = DragDropEffects.None;
-            e.Handled = true;
-            return;
-        }
-
-        // Allow the drop
-        e.Effects = DragDropEffects.Move;
         e.Handled = true;
     }
 
     /// <summary>
-    /// Handles drop events to either reorder collections or move clips to a collection.
+    /// Handles drop events: puts collections in another order or inside each other, or moves clips to a collection.
     /// </summary>
     private async void TreeView_DropRecord(object sender, DropRecordEventArgs e)
     {
@@ -195,27 +174,23 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
         }
 
         // Get target node for collection reordering
-        var targetNode = TreeView.GetNodeByRowHandle(e.TargetRowHandle);
-        if (targetNode?.Content is not CollectionTreeNode targetCollectionNode)
-        {
-            e.Handled = true;
+        var target = TreeView.GetNodeByRowHandle(e.TargetRowHandle)?.Content as TreeNodeBase;
+        e.Handled = true;
+        if (!CollectionDrop.IsAllowed(droppedNodes, target, e.DropPosition))
             return;
-        }
 
         try
         {
-            // Call ViewModel method to handle the reordering
-            await viewModel.ReorderCollectionsAsync(
-                droppedNodes.Select(p => p.Collection.Id).ToList(),
-                targetCollectionNode.Collection.Id,
-                e.DropPosition == DropPosition.After);
+            var collectionIds = droppedNodes.Select(p => p.Collection.Id).ToList();
+            if (target is CollectionTreeNode collection && e.DropPosition != DropPosition.Inside)
+                await viewModel.ReorderCollectionsAsync(collectionIds, collection.Collection.Id, e.DropPosition == DropPosition.After);
+            else
+                await viewModel.NestCollectionsAsync(collectionIds, target!);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Drop failed");
         }
-
-        e.Handled = true;
     }
 
     /// <summary>

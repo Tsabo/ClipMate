@@ -147,6 +147,17 @@ public interface ICollectionService
     Task<bool> MoveCollectionDownAsync(Guid collectionId, string databaseKey, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Puts collections inside another collection or folder, after those already there. A collection is never put inside
+    /// itself, and nothing is put inside a virtual collection or one with Read Only set.
+    /// </summary>
+    /// <param name="collectionIds">The collections to move.</param>
+    /// <param name="parentId">The collection or folder they go in, or null for the Database itself.</param>
+    /// <param name="databaseKey">The Database they are all in.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>How many were moved.</returns>
+    Task<int> NestCollectionsAsync(IReadOnlyCollection<Guid> collectionIds, Guid? parentId, string databaseKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Reorders collections by inserting dropped collections at a target position.
     /// </summary>
     /// <param name="droppedCollectionIds">IDs of collections to move.</param>

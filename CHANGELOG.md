@@ -13,10 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Arrange Clips by Dragging** - In a collection sorted by **SortKey**, drag one or more clips up or down the list to put them in the order you want, as in ClipMate 7.
 - **Drag Clips Into Other Programs** - Drag clips from the clip list into an email, a document or any other program that accepts them. A clip that's encrypted and locked gives nothing until you unlock it.
 - **Copy Here and Move Here** - Drag clips onto a collection with the right mouse button to choose between copying and moving them. The clips of a read-only database can be copied this way.
+- **Collections Inside Collections** - Hold **Alt** and drag a collection onto another to put it inside, or onto the database to take it out again, as in ClipMate 7.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed
 - **Dragging Clips to Another Database** - Dragging clips onto a collection of another database now moves them there. It used to do nothing.
+- **Collection Tree Keeps Its Place** - Moving a collection up, down or by dragging no longer collapses the collection tree or loses the selected collection, so you can move the same one again right away.
+- **Clips of Moved Collections** - Dragging **Safe** or another built-in collection into a collection no longer turns it into a folder that hides its clips.
 - **Order of New Clips** - A new clip could appear below older ones, or in no particular order, after older clips had been deleted for good or clips had been imported from ClipMate 7. New clips now always go above the ones captured before them.
 - **Sorting by Size** - Sorting the clip list by **Size** now goes by the real size. It used to sort the text shown, so 12K came before 2K.
 - **Read-Only Databases** - The **Read Only?** setting of a database now works. It was saved but ignored, so ClipMate kept writing to the database. Now nothing in it can be added, changed, moved or deleted, by you, by an import, a restore or the SQL window, or by automatic cleanup, and ClipMate says why when it refuses. You can still browse, search, paste, copy out, back up and share it. New clips copied while it is selected go to the first database that isn't read-only, with a note in the Event Log, and at least one database has to stay writable.

@@ -16,6 +16,14 @@ ClipMate Explorer consists of three main panes:
 ### Collection Tree (Left)
 The Collection Tree displays your databases and collections in a hierarchical view. Click on a collection to load its clips into the ClipList.
 
+To arrange your collections, hold **Alt** and drag one:
+
+- **Between two collections** to change the order.
+- **Onto another collection** to put it inside that one, after those already there.
+- **Onto the database** to take it out again.
+
+A collection can't go inside itself, into a virtual collection, into another database, or into a collection with **Read Only** turned on. If you'd rather not hold **Alt**, turn off [ALT Key Required for Collection Tree DragDrop](../options/advanced-options.md#alt-key-required-for-collection-tree-dragdrop).
+
 ### ClipList (Upper Right)
 The ClipList shows all clips in the currently selected collection. You can view clips in Detail View or Thumbnail View, sort by various columns, and perform operations on selected clips.
 
