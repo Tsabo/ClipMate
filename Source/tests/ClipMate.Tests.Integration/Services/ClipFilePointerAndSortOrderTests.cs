@@ -62,6 +62,29 @@ public class ClipFilePointerAndSortOrderTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task MoveClipCrossDatabaseAsync_ClipWithASource_KeepsItsTitleAndSource()
+    {
+        // Arrange
+        var service = CreateClipService();
+        var clip = await CreateTextClipAsync(service, "Moved");
+        var collection = new Collection { Id = Guid.NewGuid(), Title = "Safe" };
+        DbContext.Collections.Add(collection);
+        await DbContext.SaveChangesAsync();
+        clip.CustomTitle = true;
+        clip.SourceUrl = "https://example.com/";
+        await service.UpdateAsync(_testDatabaseKey, clip);
+
+        // Act
+        var moved = await service.MoveClipCrossDatabaseAsync(_testDatabaseKey, clip.Id, _testDatabaseKey, collection.Id);
+
+        // Assert
+        var stored = (await service.GetByIdAsync(_testDatabaseKey, moved.Id))!;
+        await Assert.That(stored.Title).IsEqualTo(clip.Title);
+        await Assert.That(stored.CustomTitle).IsTrue();
+        await Assert.That(stored.SourceUrl).IsEqualTo("https://example.com/");
+    }
+
+    [Test]
     public async Task PlaceClipsInSortOrderAsync_ClipDroppedBetweenTwoOthers_IsSavedBetweenTheirSortKeys()
     {
         // Arrange: 100, 200 and 300

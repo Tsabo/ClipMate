@@ -673,47 +673,6 @@ public partial class ClipListControl
     }
 
     /// <summary>
-    /// Handles the start of a record drag operation to enable dragging clips to collection tree.
-    /// Adds Clip objects to the drag data so they can be dropped on collections.
-    /// </summary>
-    private void TableView_StartRecordDrag(object sender, StartRecordDragEventArgs e)
-    {
-        // Clips of a Remote Database are never moved: dropping them on a local collection is Copy to local, so they
-        // are offered only as RemoteClipDragData (never as Clip[], which collections treat as a move)
-        var viewModel = GetClipListViewModel();
-        if (viewModel?.IsRemoteDatabase == true)
-        {
-            var remoteClipIds = e.Records.OfType<Clip>().Select(p => p.Id).ToList();
-            if (remoteClipIds.Count == 0 || viewModel.CurrentDatabaseKey == null)
-            {
-                e.Handled = true;
-                e.AllowDrag = false;
-                return;
-            }
-
-            e.Data.SetData(typeof(RemoteClipDragData), new RemoteClipDragData(viewModel.CurrentDatabaseKey, remoteClipIds));
-            return;
-        }
-
-        // A read-only Database's clips can be copied, never moved, and dropping them on a collection is a move
-        if (viewModel?.IsReadOnly == true)
-        {
-            _logger.LogDebug("Drag refused: the clips are in a read-only database");
-            e.Handled = true;
-            e.AllowDrag = false;
-            return;
-        }
-
-        // Get the dragged clips
-        var draggedClips = e.Records.OfType<Clip>().ToList();
-        if (draggedClips.Count != 0)
-        {
-            // Add clips to drag data using a custom format
-            e.Data.SetData(typeof(Clip[]), draggedClips.ToArray());
-        }
-    }
-
-    /// <summary>
     /// Handles keyboard input for shortcut mode activation and filtering.
     /// </summary>
     private async void ClipDataGrid_PreviewKeyDown(object sender, KeyEventArgs e)

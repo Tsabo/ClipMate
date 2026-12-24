@@ -22,6 +22,7 @@ public class CurrentClipWriterTests
 {
     private const string _databaseKey = "db";
 
+    private readonly IDecryptedBlobCacheService _unlockedClips = A.Fake<IDecryptedBlobCacheService>();
     private IClipboardService _clipboard = null!;
     private PreferencesConfiguration _preferences = null!;
     private ISoundService _soundService = null!;
@@ -54,7 +55,7 @@ public class CurrentClipWriterTests
         A.CallTo(() => configurationService.Configuration).Returns(configuration);
         _soundService = A.Fake<ISoundService>();
 
-        _writer = new CurrentClipWriter(_clipboard, databases, A.Fake<IDecryptedBlobCacheService>(), _templateService, configurationService, _soundService, _messenger,
+        _writer = new CurrentClipWriter(_clipboard, databases, _unlockedClips, _templateService, configurationService, _soundService, _messenger,
             A.Fake<ILogger<CurrentClipWriter>>());
     }
 
@@ -458,6 +459,89 @@ public class CurrentClipWriterTests
         ], [], [], []));
 
         return new Clip { Id = clip.Id, Type = ClipType.Html, Title = text, SourceApplicationName = sourceApplication };
+    }
+
+    [Test]
+    public async Task LoadForDragAsync_OneClip_LoadsItWithoutMakingItTheCurrentClip()
+    {
+        // Arrange
+        var clip = StoreHtmlClip("Hello", "<b>Hello</b>");
+
+        // Act
+        var loaded = await _writer.LoadForDragAsync(_databaseKey, [clip.Id]);
+        _writer.GetFormatsToDrag(loaded!);
+
+        // Assert
+        await Assert.That(loaded!.HtmlContent).IsEqualTo("<b>Hello</b>");
+        await Assert.That(_writes).IsEmpty();
+        await Assert.That(_currentClipChanges).IsEmpty();
+        A.CallTo(() => _clipboard.GetClipboardFormats(loaded, false)).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public async Task LoadForDragAsync_SeveralClips_JoinsTheirTextAndLeavesOutLockedOnes()
+    {
+        // Arrange
+        var first = StoreTextClip("First");
+        var locked = StoreEncryptedClip("cipher");
+        var unlocked = StoreEncryptedClip("cipher");
+        Unlock(unlocked, "Secret");
+
+        // Act
+        var loaded = await _writer.LoadForDragAsync(_databaseKey, [first.Id, locked.Id, unlocked.Id]);
+
+        // Assert
+        await Assert.That(loaded!.TextContent).IsEqualTo($"First{Environment.NewLine}Secret");
+    }
+
+    [Test]
+    public async Task LoadForDragAsync_LockedClip_OffersNothing()
+    {
+        // Arrange
+        var clip = StoreEncryptedClip("cipher");
+        var said = new List<StatusUpdateEvent>();
+        _messenger.Register<StatusUpdateEvent>(this, (_, message) => said.Add(message));
+
+        // Act
+        var loaded = await _writer.LoadForDragAsync(_databaseKey, [clip.Id]);
+        var formats = _writer.GetFormatsToDrag(clip);
+
+        // Assert: the UI thread waits for this, so nothing may need it
+        await Assert.That(loaded).IsNull();
+        await Assert.That(formats).IsEmpty();
+        await Assert.That(said).IsEmpty();
+        A.CallTo(() => _clipboard.GetClipboardFormats(A<Clip>._, A<bool>._)).MustNotHaveHappened();
+    }
+
+    [Test]
+    public async Task GetFormatsToDrag_FilterOn_OffersTheFilteredFormats()
+    {
+        // Arrange
+        _preferences.OutboundFilter = true;
+        var loaded = await _writer.LoadForDragAsync(_databaseKey, [StoreHtmlClip("Hello", "<b>Hello</b>").Id]);
+
+        // Act
+        _writer.GetFormatsToDrag(loaded!);
+
+        // Assert
+        A.CallTo(() => _clipboard.GetClipboardFormats(loaded!, true)).MustHaveHappenedOnceExactly();
+    }
+
+    private Clip StoreEncryptedClip(string cipherText)
+    {
+        var clip = StoreTextClip(cipherText);
+        var content = _database.GetClipContentAsync(clip.Id).Result!;
+        content.Clip.Encrypted = true;
+        clip.Encrypted = true;
+        A.CallTo(() => _unlockedClips.GetDecryptedBlobs(clip.Id)).Returns(null);
+        return clip;
+    }
+
+    private void Unlock(Clip clip, string text)
+    {
+        var dataId = _database.GetClipContentAsync(clip.Id).Result!.Formats[0].Id;
+        A.CallTo(() => _unlockedClips.GetDecryptedBlobs(clip.Id))
+            .Returns(new DecryptedBlobData([new BlobTxt { ClipId = clip.Id, ClipDataId = dataId, Data = text }], [], [], []));
     }
 
     private Clip StoreTextClip(string text)

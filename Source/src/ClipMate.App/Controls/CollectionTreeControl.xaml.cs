@@ -1,4 +1,7 @@
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using ClipMate.App.Models;
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.ViewModels;
@@ -11,7 +14,9 @@ using DevExpress.Xpf.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Application = System.Windows.Application;
+using ContextMenu = System.Windows.Controls.ContextMenu;
 using DragDropEffects = System.Windows.DragDropEffects;
+using MenuItem = System.Windows.Controls.MenuItem;
 using ModifierKeys = System.Windows.Input.ModifierKeys;
 
 namespace ClipMate.App.Controls;
@@ -92,32 +97,10 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
             return;
         }
 
-        // Clips dragged out of a Remote Database: Copy to local onto a local collection, never a move
-        if (e.Data.GetDataPresent(typeof(RemoteClipDragData)))
+        // Clips dragged out of the clip list
+        if (e.Data.GetData(typeof(ClipDragData)) is ClipDragData clips)
         {
-            e.Effects = GetCopyToLocalTarget(targetTreeNode) != null
-                ? DragDropEffects.Copy
-                : DragDropEffects.None;
-
-            e.Handled = true;
-            return;
-        }
-
-        // Check if we're dragging clips (from ClipListView)
-        if (e.Data.GetDataPresent(typeof(Clip[])))
-        {
-            // Allow dropping clips only onto CollectionTreeNode (not virtual containers, not folders)
-            if (targetTreeNode is CollectionTreeNode collectionNode)
-            {
-                // Don't allow dropping into read-only or virtual collections
-                if (collectionNode.Collection.ReadOnly || collectionNode.Collection.IsVirtual)
-                    e.Effects = DragDropEffects.None;
-                else
-                    e.Effects = DragDropEffects.Move;
-            }
-            else
-                e.Effects = DragDropEffects.None;
-
+            e.Effects = GetClipDropEffect(clips, targetTreeNode, e.AllowedEffects);
             e.Handled = true;
             return;
         }
@@ -186,56 +169,16 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
     /// </summary>
     private async void TreeView_DropRecord(object sender, DropRecordEventArgs e)
     {
-        // Dropping Remote Database clips on a local collection is Copy to local
-        if (e.Data.GetData(typeof(RemoteClipDragData)) is RemoteClipDragData remoteClips)
+        // Clips dropped from the clip list
+        if (e.Data.GetData(typeof(ClipDragData)) is ClipDragData clips)
         {
-            var target = GetCopyToLocalTarget(TreeView.GetNodeByRowHandle(e.TargetRowHandle)?.Content as TreeNodeBase);
-            if (target is var (databaseKey, collectionId) && remoteClips.ClipIds.Count > 0)
-            {
-                _messenger.Send(new CopyToLocalRequestedEvent(remoteClips.ClipIds, remoteClips.SourceDatabaseKey,
-                    databaseKey, collectionId));
-            }
-
+            DropClips(clips, TreeView.GetNodeByRowHandle(e.TargetRowHandle)?.Content as TreeNodeBase);
             e.Handled = true;
             return;
         }
 
         if (DataContext is not CollectionTreeViewModel viewModel)
             return;
-
-        // Check if we're dropping clips (from ClipListView)
-        if (e.Data.GetDataPresent(typeof(Clip[])))
-        {
-            if (e.Data.GetData(typeof(Clip[])) is not Clip[] clips || clips.Length == 0)
-            {
-                e.Handled = true;
-                return;
-            }
-
-            // Get target collection node
-            var clipTargetNode = TreeView.GetNodeByRowHandle(e.TargetRowHandle);
-            if (clipTargetNode?.Content is not CollectionTreeNode clipTargetCollection)
-            {
-                e.Handled = true;
-                return;
-            }
-
-            try
-            {
-                // Call ViewModel method to move clips to the target collection
-                await viewModel.MoveClipsToCollectionAsync(
-                    clips.Select(p => p.Id).ToList(),
-                    clipTargetCollection.Collection.Id,
-                    null); // DatabaseId will be determined by the ViewModel
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Move clips failed");
-            }
-
-            e.Handled = true;
-            return;
-        }
 
         // Original collection reordering logic
         if (e.Data.GetData(typeof(RecordDragDropData)) is not RecordDragDropData dragData)
@@ -276,11 +219,60 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
     }
 
     /// <summary>
-    /// The local Database and collection that Copy to local copies into when remote clips are dropped on
-    /// <paramref name="node" />: a local, writable, non-virtual collection. <c>null</c> for anything else, including
+    /// What dropping <paramref name="clips" /> on <paramref name="node" /> does: moves them, or copies them when they
+    /// can't be moved from a Remote Database or were dragged with the right button, which asks.
+    /// </summary>
+    internal static DragDropEffects GetClipDropEffect(ClipDragData clips, TreeNodeBase? node, DragDropEffects allowedEffects)
+    {
+        if (GetClipDropTarget(node) == null || !(clips.CanMove || clips.AsksForAction || IsRemote(clips)))
+            return DragDropEffects.None;
+
+        return clips.CanMove && allowedEffects.HasFlag(DragDropEffects.Move)
+            ? DragDropEffects.Move
+            : DragDropEffects.Copy;
+    }
+
+    private static bool IsRemote(ClipDragData clips) => RemoteDatabaseKey.IsRemote(clips.DatabaseKey);
+
+    private void DropClips(ClipDragData clips, TreeNodeBase? node)
+    {
+        if (GetClipDropTarget(node) is not var (databaseKey, collectionId) || clips.ClipIds.Count == 0)
+            return;
+
+        if (!clips.AsksForAction)
+        {
+            DropClips(clips, databaseKey, collectionId, !clips.CanMove);
+            return;
+        }
+
+        var copy = new MenuItem { Header = "_Copy Here" };
+        copy.Click += (_, _) => DropClips(clips, databaseKey, collectionId, true);
+        var move = new MenuItem { Header = "_Move Here", IsEnabled = clips.CanMove };
+        move.Click += (_, _) => DropClips(clips, databaseKey, collectionId, false);
+        var menu = new ContextMenu { PlacementTarget = TreeView, Placement = PlacementMode.MousePoint };
+        menu.Items.Add(copy);
+        menu.Items.Add(move);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Header = "Cancel" });
+
+        // Once the drag is over: until then, it has the mouse
+        _ = Dispatcher.BeginInvoke(() => menu.IsOpen = true, DispatcherPriority.Input);
+    }
+
+    private void DropClips(ClipDragData clips, string databaseKey, Guid collectionId, bool isCopy)
+    {
+        // Copying a Remote Database's clips is Copy to local
+        if (IsRemote(clips))
+            _messenger.Send(new CopyToLocalRequestedEvent(clips.ClipIds, clips.DatabaseKey, databaseKey, collectionId));
+        else
+            _messenger.Send(new DropClipsOnCollectionRequestedEvent(clips.DatabaseKey, clips.ClipIds, databaseKey, collectionId, isCopy));
+    }
+
+    /// <summary>
+    /// The local Database and collection that clips dropped on <paramref name="node" /> go to: a local, writable, non-virtual collection. <c>null</c> for anything else, including
     /// every node of a Remote Database.
     /// </summary>
-    private static (string DatabaseKey, Guid CollectionId)? GetCopyToLocalTarget(TreeNodeBase? node)
+    private static (string DatabaseKey, Guid CollectionId)? GetClipDropTarget(TreeNodeBase? node)
     {
         if (node is not CollectionTreeNode { Collection: { ReadOnly: false, IsVirtual: false } collection })
             return null;

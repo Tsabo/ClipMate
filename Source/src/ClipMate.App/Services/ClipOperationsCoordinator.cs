@@ -56,7 +56,8 @@ public class ClipOperationsCoordinator :
     IRecipient<ShowEncryptionCancelledEvent>,
     IRecipient<ConvertFilePointerRequestedEvent>,
     IRecipient<MoveClipSortOrderRequestedEvent>,
-    IRecipient<MoveClipsInListRequestedEvent>
+    IRecipient<MoveClipsInListRequestedEvent>,
+    IRecipient<DropClipsOnCollectionRequestedEvent>
 {
     // The clip list's icon for a macro clip
     private const string _macroIcon = "⌨";
@@ -147,6 +148,7 @@ public class ClipOperationsCoordinator :
         _messenger.Register<ConvertFilePointerRequestedEvent>(this);
         _messenger.Register<MoveClipSortOrderRequestedEvent>(this);
         _messenger.Register<MoveClipsInListRequestedEvent>(this);
+        _messenger.Register<DropClipsOnCollectionRequestedEvent>(this);
 
         // The clip list shows the clip waiting to be pasted, and views the Fragment waiting in it
         _powerPaste.PositionChanged += OnPowerPastePositionChanged;
@@ -609,50 +611,80 @@ public class ClipOperationsCoordinator :
             return;
         }
 
+        await CopyClipsAsync(sourceDatabaseKey, selectedClips.Select(p => p.Id).ToList(), dialog.SelectedDatabaseKey, dialog.SelectedCollectionId.Value);
+    }
+
+    /// <summary>
+    /// Handles DropClipsOnCollectionRequestedEvent: moves or copies clips to the collection they were dropped on.
+    /// </summary>
+    public async void Receive(DropClipsOnCollectionRequestedEvent message)
+    {
+        if (message.IsCopy)
+            await CopyClipsAsync(message.SourceDatabaseKey, message.ClipIds, message.TargetDatabaseKey, message.TargetCollectionId);
+        else
+            await MoveClipsAsync(message.SourceDatabaseKey, message.ClipIds, message.TargetDatabaseKey, message.TargetCollectionId);
+    }
+
+    private async Task CopyClipsAsync(string sourceDatabaseKey, IReadOnlyList<Guid> clipIds, string targetDatabaseKey, Guid collectionId)
+    {
         try
         {
-            var targetDatabaseKey = dialog.SelectedDatabaseKey;
+            await SaveClipEditsAsync();
             var isCrossDatabase = !sourceDatabaseKey.Equals(targetDatabaseKey, StringComparison.OrdinalIgnoreCase);
-
-            var copiedCount = 0;
-
-            foreach (var item in selectedClips)
+            foreach (var item in clipIds)
             {
                 if (isCrossDatabase)
-                {
-                    await _clipService.CopyClipCrossDatabaseAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        targetDatabaseKey,
-                        dialog.SelectedCollectionId.Value);
-                }
+                    await _clipService.CopyClipCrossDatabaseAsync(sourceDatabaseKey, item, targetDatabaseKey, collectionId);
                 else
-                {
-                    await _clipService.CopyClipAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        dialog.SelectedCollectionId.Value);
-                }
-
-                copiedCount++;
+                    await _clipService.CopyClipAsync(sourceDatabaseKey, item, collectionId);
             }
 
             var databaseMessage = isCrossDatabase
                 ? " (cross-database)"
                 : string.Empty;
 
-            SendStatus($"Copied {copiedCount} clip(s){databaseMessage}");
-
-            // Request clip list reload
-            _messenger.Send(new ReloadClipsRequestedEvent());
-
-            _logger.LogInformation("Copied {Count} clip(s) to collection {CollectionId}", copiedCount, dialog.SelectedCollectionId.Value);
+            SendStatus($"Copied {clipIds.Count} clip(s){databaseMessage}");
+            _logger.LogInformation("Copied {Count} clip(s) to collection {CollectionId}", clipIds.Count, collectionId);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to copy clips to collection");
             SendStatus("Error copying clips", true);
         }
+
+        // Also after an error: the clips before it were copied
+        _messenger.Send(new ReloadClipsRequestedEvent());
+    }
+
+    private async Task MoveClipsAsync(string sourceDatabaseKey, IReadOnlyList<Guid> clipIds, string targetDatabaseKey, Guid collectionId)
+    {
+        try
+        {
+            await SaveClipEditsAsync();
+            var isCrossDatabase = !sourceDatabaseKey.Equals(targetDatabaseKey, StringComparison.OrdinalIgnoreCase);
+            if (isCrossDatabase)
+            {
+                foreach (var item in clipIds)
+                    await _clipService.MoveClipCrossDatabaseAsync(sourceDatabaseKey, item, targetDatabaseKey, collectionId);
+            }
+            else
+                await _clipService.MoveClipsToCollectionAsync(sourceDatabaseKey, clipIds.ToList(), collectionId);
+
+            var databaseMessage = isCrossDatabase
+                ? " (cross-database)"
+                : string.Empty;
+
+            SendStatus($"Moved {clipIds.Count} clip(s){databaseMessage}");
+            _logger.LogInformation("Moved {Count} clip(s) to collection {CollectionId}", clipIds.Count, collectionId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to move clips to collection");
+            SendStatus("Error moving clips", true);
+        }
+
+        // Also after an error: the clips before it were moved
+        _messenger.Send(new ReloadClipsRequestedEvent());
     }
 
     /// <summary>
@@ -1338,50 +1370,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        try
-        {
-            var targetDatabaseKey = dialog.SelectedDatabaseKey;
-            var isCrossDatabase = !sourceDatabaseKey.Equals(targetDatabaseKey, StringComparison.OrdinalIgnoreCase);
-
-            var movedCount = 0;
-
-            foreach (var item in selectedClips)
-            {
-                if (isCrossDatabase)
-                {
-                    await _clipService.MoveClipCrossDatabaseAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        targetDatabaseKey,
-                        dialog.SelectedCollectionId.Value);
-                }
-                else
-                {
-                    await _clipService.MoveClipAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        dialog.SelectedCollectionId.Value);
-                }
-
-                movedCount++;
-            }
-
-            var databaseMessage = isCrossDatabase
-                ? " (cross-database)"
-                : string.Empty;
-
-            SendStatus($"Moved {movedCount} clip(s){databaseMessage}");
-
-            // Request clip list reload
-            _messenger.Send(new ReloadClipsRequestedEvent());
-
-            _logger.LogInformation("Moved {Count} clip(s) to collection {CollectionId}", movedCount, dialog.SelectedCollectionId.Value);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to move clips to collection");
-            SendStatus("Error moving clips", true);
-        }
+        await MoveClipsAsync(sourceDatabaseKey, selectedClips.Select(p => p.Id).ToList(), dialog.SelectedDatabaseKey, dialog.SelectedCollectionId.Value);
     }
 
     /// <summary>

@@ -454,6 +454,41 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
     }
 
     [Test]
+    public async Task DropClipsOnCollection_SameDatabase_MovesOrCopiesThem()
+    {
+        // Arrange
+        var clipId = Guid.NewGuid();
+        var collectionId = Guid.NewGuid();
+
+        // Act
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "db", collectionId, false));
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "db", collectionId, true));
+
+        // Assert
+        A.CallTo(() => _mockClipService.MoveClipsToCollectionAsync("db", A<List<Guid>>.That.IsSameSequenceAs(clipId), collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _mockClipService.CopyClipAsync("db", clipId, collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(_mockMessenger).Where(p => p.Arguments.OfType<ReloadClipsRequestedEvent>().Any()).MustHaveHappenedTwiceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task DropClipsOnCollection_OtherDatabase_MovesOrCopiesThemThere()
+    {
+        // Arrange
+        var clipId = Guid.NewGuid();
+        var collectionId = Guid.NewGuid();
+
+        // Act
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "other", collectionId, false));
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "other", collectionId, true));
+
+        // Assert
+        A.CallTo(() => _mockClipService.MoveClipCrossDatabaseAsync("db", clipId, "other", collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _mockClipService.CopyClipCrossDatabaseAsync("db", clipId, "other", collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
     [Arguments("b", false, "d,b,c,a")]
     [Arguments("a,d", true, "c,d,a,b")]
     public async Task MoveClipsInList_DroppedOnClipC_PlacesThemNextToItInTheirOrder(string dragged, bool below, string expected)

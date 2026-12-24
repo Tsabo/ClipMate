@@ -909,40 +909,6 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
     }
 
     /// <summary>
-    /// Moves clips from one collection to another.
-    /// Updates both CollectionId and DatabaseId if moving across databases.
-    /// </summary>
-    public async Task MoveClipsToCollectionAsync(List<Guid> clipIds, Guid targetCollectionId, Guid? targetDatabaseId)
-    {
-        // Find the target collection node to get the database key
-        var targetNode = FindNodeById(targetCollectionId);
-        if (targetNode == null)
-        {
-            _logger.LogError("Target collection not found: {CollectionId}", targetCollectionId);
-            return;
-        }
-
-        // Find the database node by walking up the tree
-        var databaseNode = GetDatabaseNode(targetNode);
-        if (databaseNode == null)
-        {
-            _logger.LogError("Could not find database node for collection {CollectionId}", targetCollectionId);
-            return;
-        }
-
-        if (IsReadOnlyDatabase(databaseNode))
-        {
-            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
-            return;
-        }
-
-        // Use service to move clips to the collection
-        await _clipService.MoveClipsToCollectionAsync(databaseNode.DatabasePath, clipIds, targetCollectionId);
-
-        _logger.LogInformation("Moved {Count} clips to collection {CollectionId}", clipIds.Count, targetCollectionId);
-    }
-
-    /// <summary>
     /// Soft-deletes clips by setting Del=true (moves to Trashcan).
     /// </summary>
     public async Task SoftDeleteClipsAsync(List<Guid> clipIds, string databaseKey)

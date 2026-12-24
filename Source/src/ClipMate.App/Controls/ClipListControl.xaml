@@ -289,6 +289,9 @@
                                  helpers:GridControlSelectionSync.SelectedItems="{Binding SelectedItems, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                  CurrentItemChanged="ClipDataGrid_CurrentItemChanged"
                                  EndSorting="ClipDataGrid_EndSorting"
+                                 PreviewMouseLeftButtonDown="ClipDataGrid_PreviewMouseLeftButtonDown"
+                                 PreviewMouseRightButtonDown="ClipDataGrid_PreviewMouseRightButtonDown"
+                                 PreviewMouseMove="ClipDataGrid_PreviewMouseMove"
                                  Loaded="ClipDataGrid_Loaded">
 
                     <!-- Context Menu -->

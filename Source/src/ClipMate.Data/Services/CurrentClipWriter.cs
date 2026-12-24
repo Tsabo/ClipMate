@@ -186,6 +186,39 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
         return null;
     }
 
+    /// <inheritdoc />
+    public async Task<Clip?> LoadForDragAsync(string databaseKey, IReadOnlyList<Guid> clipIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(clipIds);
+
+        var database = _databases.Get(databaseKey);
+        var clips = new List<Clip>();
+        foreach (var item in clipIds)
+        {
+            var content = await database.GetClipContentAsync(item, cancellationToken);
+            if (content is { Formats.Count: > 0 } && content.PopulateReadableContent(content.Clip, _unlockedClips.GetDecryptedBlobs(item)))
+                clips.Add(content.Clip);
+        }
+
+        if (clipIds.Count == 1)
+            return clips.FirstOrDefault();
+
+        var texts = clips.Select(p => p.TextContent).Where(p => !string.IsNullOrEmpty(p)).ToList();
+        return texts.Count == 0
+            ? null
+            : new Clip { Id = Guid.NewGuid(), Type = ClipType.Text, TextContent = string.Join(Environment.NewLine, texts) };
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<ClipboardFormatData> GetFormatsToDrag(Clip clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+
+        return IsLocked(clip)
+            ? []
+            : _clipboardService.GetClipboardFormats(clip, ShouldFilter(clip, default));
+    }
+
     private bool IsLocked(Clip clip) => clip.Encrypted && _unlockedClips.GetDecryptedBlobs(clip.Id) == null;
 
     private async Task ReportLockedAsync(Guid clipId)

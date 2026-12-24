@@ -27,7 +27,7 @@ Click the icon (not the arrow) to repeat the last copy operation using the same 
 
 | Method | Action |
 |--------|--------|
-| Drag and Drop | Drag clips with the **right mouse button** to a collection, then select **Copy** |
+| Drag and Drop | Drag clips with the **right mouse button** to a collection, then select **Copy Here** |
 | Menu | **Edit → Copy to Collection** |
 
 ## Performance Note

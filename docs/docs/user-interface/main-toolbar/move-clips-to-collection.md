@@ -27,7 +27,7 @@ Click the icon (not the arrow) to repeat the last move operation using the same 
 
 | Method | Action |
 |--------|--------|
-| Drag and Drop | Drag clips with the **right mouse button** to a collection, then select **Move** |
+| Drag and Drop | Drag clips with the **right mouse button** to a collection, then select **Move Here** |
 | Menu | **Edit → Move to Collection** |
 | Keyboard | After selecting clips, use the menu |
 

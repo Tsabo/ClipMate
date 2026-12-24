@@ -296,7 +296,30 @@ public class ClipService : IClipService
         Guid sourceClipId,
         string targetDatabaseKey,
         Guid targetCollectionId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        await CopyAcrossDatabasesAsync(sourceDatabaseKey, sourceClipId, targetDatabaseKey, targetCollectionId, p => new Clip
+        {
+            Title = TitleOfCopy(p),
+            CustomTitle = p is { Encrypted: true, CustomTitle: true },
+            Encrypted = p.Encrypted,
+            EncryptionSalt = p.EncryptionSalt,
+            EncryptionIv = p.EncryptionIv,
+            EncryptionMethod = p.EncryptionMethod,
+            // NOTE: Don't copy non-persisted properties (TextContent, RtfContent, HtmlContent, ImageData, FilePathsJson)
+            // These are loaded from BLOB tables when needed and aren't stored in the Clips table
+            ContentHash = p.ContentHash,
+            Type = p.Type,
+            SortKey = p.SortKey,
+            CollectionId = targetCollectionId,
+            CapturedAt = p.CapturedAt, // Preserve original capture timestamp
+        }, cancellationToken);
+
+    private async Task<Clip> CopyAcrossDatabasesAsync(string sourceDatabaseKey,
+        Guid sourceClipId,
+        string targetDatabaseKey,
+        Guid targetCollectionId,
+        Func<Clip, Clip> createCopy,
+        CancellationToken cancellationToken)
     {
         _databaseContextFactory.ThrowIfReadOnly(targetDatabaseKey);
 
@@ -310,23 +333,7 @@ public class ClipService : IClipService
             throw new ArgumentException($"Source clip {sourceClipId} not found in database {sourceDatabaseKey}", nameof(sourceClipId));
 
         // Create new clip in target database
-        var copiedClip = new Clip
-        {
-            Title = TitleOfCopy(sourceClip),
-            CustomTitle = sourceClip is { Encrypted: true, CustomTitle: true },
-            Encrypted = sourceClip.Encrypted,
-            EncryptionSalt = sourceClip.EncryptionSalt,
-            EncryptionIv = sourceClip.EncryptionIv,
-            EncryptionMethod = sourceClip.EncryptionMethod,
-            // NOTE: Don't copy non-persisted properties (TextContent, RtfContent, HtmlContent, ImageData, FilePathsJson)
-            // These are loaded from BLOB tables when needed and aren't stored in the Clips table
-            ContentHash = sourceClip.ContentHash,
-            Type = sourceClip.Type,
-            SortKey = sourceClip.SortKey,
-            CollectionId = targetCollectionId,
-            CapturedAt = sourceClip.CapturedAt, // Preserve original capture timestamp
-        };
-
+        var copiedClip = createCopy(sourceClip);
         var createdClip = ((ClipAdded)await _clipStore.AddAsync(targetDatabaseKey, copiedClip, targetCollectionId, null, false, cancellationToken)).Clip;
 
         // Copy all ClipData formats and associated BLOB data from source database to target database
@@ -450,7 +457,7 @@ public class ClipService : IClipService
         : $"{source.Title} (Copy)";
 
     /// <summary>
-    /// Builds the new local clip for Copy to local: every stored field of the original, including the encryption
+    /// Builds the new local clip for Copy to local, or for moving a clip to another database: every stored field of the original, including the encryption
     /// fields (salt, IV, method) that keep an encrypted clip decryptable, but with a new ID, the target collection
     /// and no folder. The title is copied as stored, since an encrypted title is ciphertext. The user is left unset, as for
     /// a captured clip: a user ID only means something in the database it came from.
@@ -515,12 +522,13 @@ public class ClipService : IClipService
         _logger.LogInformation("Moving clip {ClipId} from database {SourceDb} to database {TargetDb}, collection {CollectionId}",
             sourceClipId, sourceDatabaseKey, targetDatabaseKey, targetCollectionId);
 
-        // Copy to target database
-        var copiedClip = await CopyClipCrossDatabaseAsync(
+        // The same clip in the target database, so it keeps its title and where it came from
+        var copiedClip = await CopyAcrossDatabasesAsync(
             sourceDatabaseKey,
             sourceClipId,
             targetDatabaseKey,
             targetCollectionId,
+            p => CreateLocalCopy(p, targetCollectionId),
             cancellationToken);
 
         // Delete from source database
