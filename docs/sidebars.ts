@@ -153,6 +153,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Troubleshooting',
       items: [
+        'troubleshooting/startup-recovery',
         'troubleshooting/network',
       ],
     },

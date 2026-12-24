@@ -106,15 +106,15 @@ public partial class AdvancedOptionsViewModel : ObservableObject
     public event EventHandler? StartWithWindowsTurnedOff;
 
     /// <summary>
-    /// Resets the position and size of ClipMate Classic and the editor font the next time ClipMate starts.
+    /// Resets ClipMate's windows and toolbars and the editor font the next time ClipMate starts.
     /// </summary>
     [RelayCommand]
     private Task ResetLayoutFontAsync() =>
         RunResetAsync(
-            "This will reset the position and size of ClipMate Classic and the editor font to their defaults the next time ClipMate starts.\n\nDo you want to continue?",
+            "This will reset the position and size of ClipMate's windows, their toolbars and the editor font to their defaults the next time ClipMate starts.\n\nDo you want to continue?",
             "Reset Layout/Font Settings",
             () => RequestResetAsync(PendingSettingsReset.LayoutAndFonts),
-            "The position and size of ClipMate Classic and the editor font will be reset the next time ClipMate starts.\n\nPlease restart ClipMate now.");
+            "The position and size of ClipMate's windows, their toolbars and the editor font will be reset the next time ClipMate starts.\n\nPlease restart ClipMate now.");
 
     /// <summary>
     /// Clears the Application Profiles. ClipMate reads them from their file for each capture, so this applies at once.

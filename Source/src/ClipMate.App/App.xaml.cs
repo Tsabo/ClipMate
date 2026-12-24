@@ -54,6 +54,9 @@ public partial class App
     {
         base.OnStartup(e);
 
+        // First of all, while the user is still holding Shift
+        var showRecovery = StartupRecovery.IsRequested(e.Args);
+
         // --data-dir moves settings, databases and logs to another folder; it must apply before anything reads them
         ClipMatePaths.ApplyCommandLine(e.Args);
         StartupCaptureSwitch.ApplyCommandLine(e.Args);
@@ -78,9 +81,9 @@ public partial class App
         try
         {
             // Check if database exists, if not show setup wizard
-            if (!await CheckDatabaseAndRunSetupIfNeededAsync())
+            if (!await CheckDatabaseAndRunSetupIfNeededAsync(showRecovery))
             {
-                // User cancelled setup
+                // User cancelled setup or exited from startup recovery
                 Shutdown(0);
 
                 return;
@@ -152,8 +155,9 @@ public partial class App
     /// <summary>
     /// Checks if database exists and is valid. If not, runs the setup wizard.
     /// </summary>
-    /// <returns>True if database is ready, false if user cancelled setup.</returns>
-    private async Task<bool> CheckDatabaseAndRunSetupIfNeededAsync()
+    /// <param name="showRecovery">Whether to show the startup recovery window before touching a database.</param>
+    /// <returns>True if database is ready, false if user cancelled setup or exited from the recovery window.</returns>
+    private async Task<bool> CheckDatabaseAndRunSetupIfNeededAsync(bool showRecovery)
     {
         // Configure Serilog before any database checks so we can log setup issues
         Log.Logger = SerilogConfigurationFactory.CreateEarlyLogger(_eventLogSink);
@@ -281,6 +285,19 @@ public partial class App
             _databasePath = setupWizard.DatabasePath;
             earlyLogger.Information("Setup wizard completed successfully. Database path: {DatabasePath}", _databasePath);
             return true;
+        }
+
+        if (showRecovery)
+        {
+            earlyLogger.Information("Startup recovery requested");
+            ApplyApplicationTheme(config.Appearance.AppTheme);
+            AppFonts.ApplyDefaults(config.Appearance);
+
+            if (!StartupRecovery.Show(configService, configLoggerFactory))
+            {
+                earlyLogger.Information("User exited from startup recovery");
+                return false;
+            }
         }
 
         // Find the default database (validation already done in ConfigurationService)

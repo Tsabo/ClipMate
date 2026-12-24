@@ -119,11 +119,11 @@ public class MultipleDatabaseBackupViewModel : ObservableObject
     {
         return DatabaseItems
             .Where(p => p.IsSelected)
-            .Select(p => WithBackupDirectory(p.OriginalConfig.Clone(), SharedBackupDirectory))
+            .Select(p => WithBackupDirectory(p.OriginalConfig, SharedBackupDirectory))
             .ToList();
     }
 
-    // Every setting of the original, with only the backup folder updated
+    // The settings themselves rather than a copy, so the folder and the backup's date are saved with them
     private static DatabaseConfiguration WithBackupDirectory(DatabaseConfiguration configuration, string backupDirectory)
     {
         configuration.BackupDirectory = backupDirectory;

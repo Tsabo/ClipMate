@@ -54,7 +54,9 @@ The tab has three buttons: **Layout/Font**, **Application Profile** and **Everyt
 
 ### Layout/Font
 
-Puts the ClipMate Classic window back to its default position and size, unpins it if it was tacked, and sets the editor font and font size back to their defaults. This happens the next time ClipMate starts, so restart ClipMate after using it. Other settings don't change, including the Explorer layout on the [General](general.md) tab.
+Puts ClipMate's windows back to their default position and size and their toolbars back to their default buttons, unpins ClipMate Classic if it was tacked, and sets the editor font and font size back to their defaults. This happens the next time ClipMate starts, so restart ClipMate after using it. Other settings don't change, including the Explorer layout on the [General](general.md) tab.
+
+If you can't get to Options, use [startup recovery](../troubleshooting/startup-recovery.md) instead.
 
 ### Application Profile
 
