@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Input;
+using System.Windows.Threading;
+using ClipMate.App.Controls;
 using ClipMate.App.Helpers;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
@@ -11,6 +13,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Application = System.Windows.Application;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace ClipMate.App;
@@ -28,15 +31,19 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     private readonly bool _isHotkeyTriggered;
     private readonly ILogger<ClassicWindow>? _logger;
     private readonly IMessenger _messenger;
+    private readonly IQuickPasteService _quickPasteService;
     private readonly ISearchService _searchService;
     private readonly SearchViewModel _searchViewModel;
     private readonly IServiceProvider _serviceProvider;
     private readonly ITemplateService _templateService;
+    private readonly ToolbarLayout _toolbarLayout;
     private readonly ClassicViewModel _viewModel;
+    private ClassicDropDown? _dropDown;
+    private ClipViewerControl? _preview;
 
     public ClassicWindow(ClassicViewModel viewModel, SearchViewModel searchViewModel, IConfigurationService configurationService, ISearchService searchService, ICollectionService collectionService,
         IServiceProvider serviceProvider, IMessenger messenger, IActiveWindowService activeWindowService, IDatabaseManager databaseManager, ITemplateService templateService,
-        WindowVisibilityControllerFactory visibilityFactory, bool isHotkeyTriggered = false, ILogger<ClassicWindow>? logger = null)
+        WindowVisibilityControllerFactory visibilityFactory, IQuickPasteService quickPasteService, bool isHotkeyTriggered = false, ILogger<ClassicWindow>? logger = null)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
@@ -49,9 +56,11 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         _activeWindowService = activeWindowService ?? throw new ArgumentNullException(nameof(activeWindowService));
         _databaseManager = databaseManager ?? throw new ArgumentNullException(nameof(databaseManager));
         _templateService = templateService ?? throw new ArgumentNullException(nameof(templateService));
+        _quickPasteService = quickPasteService ?? throw new ArgumentNullException(nameof(quickPasteService));
         _isHotkeyTriggered = isHotkeyTriggered;
         _logger = logger;
         DataContext = _viewModel;
+        _toolbarLayout = new ToolbarLayout(BarManager, SaveToolbar, _logger);
 
         // Register for events
         _messenger.Register(this);
@@ -80,6 +89,8 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
     private void ClassicWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        _toolbarLayout.Start(_configurationService.Configuration.Preferences.ClassicToolbar);
+
         // Notify ViewModels to refresh their service-derived state now that window is loaded
         _messenger.Send(new StateRefreshRequestedEvent());
     }
@@ -104,8 +115,121 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ClassicViewModel.ShouldCloseWindow) && _viewModel.ShouldCloseWindow)
-            Close();
+        switch (e.PropertyName)
+        {
+            case nameof(ClassicViewModel.ShouldCloseWindow) when _viewModel.ShouldCloseWindow:
+                Close();
+                break;
+
+            case nameof(ClassicViewModel.IsDroppedDown):
+                ApplyDropDown();
+                break;
+
+            case nameof(ClassicViewModel.ShowsEditorToolbar) when _preview != null:
+                _preview.ShowsEditorToolbar = _viewModel.ShowsEditorToolbar;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Drops Classic down, as its hotkey does.
+    /// </summary>
+    public void DropDown() => _viewModel.IsDroppedDown = true;
+
+    private void ApplyDropDown()
+    {
+        if (_dropDown == null || _dropDown.IsDroppedDown == _viewModel.IsDroppedDown)
+            return;
+
+        if (!_viewModel.IsDroppedDown)
+        {
+            if (!_dropDown.RollUp())
+                _viewModel.IsDroppedDown = true;
+
+            return;
+        }
+
+        _dropDown.DropDown();
+        ShowPreview();
+        if (IsActive)
+            _ = Dispatcher.InvokeAsync(ClipList.FocusList, DispatcherPriority.Input);
+    }
+
+    /// <summary>
+    /// Creates the preview the first time Classic drops down. From then on it follows the selected clip by itself.
+    /// </summary>
+    private void ShowPreview()
+    {
+        if (_preview != null)
+            return;
+
+        _preview = new ClipViewerControl { ShowsEditorToolbar = _viewModel.ShowsEditorToolbar };
+        _preview.Loaded += Preview_Loaded;
+        PreviewHost.Content = _preview;
+    }
+
+    private void Preview_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_preview == null)
+            return;
+
+        _preview.Loaded -= Preview_Loaded;
+        var clips = _viewModel.ClipListViewModel;
+        if (clips.SelectedClip is { } clip)
+            _preview.Receive(new ClipSelectedEvent(clip, clips.CurrentDatabaseKey));
+    }
+
+    /// <summary>
+    /// The Spacebar drops Classic down and rolls it up, except where it types a space or presses a button.
+    /// </summary>
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None || ClipList.IsTakingText)
+            return;
+
+        if (!ReferenceEquals(e.OriginalSource, this) && !IsInClipList(e.OriginalSource as DependencyObject))
+            return;
+
+        _viewModel.ToggleDropDownCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private bool IsInClipList(DependencyObject? source)
+    {
+        if (ClipDeleteKey.IsFromTextEditor(source))
+            return false;
+
+        for (var element = source; element != null; element = ClipDeleteKey.GetParent(element))
+        {
+            if (ReferenceEquals(element, ClipList))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void Application_Deactivated(object? sender, EventArgs e) => RollUpUnlessNeeded();
+
+    private void ClipList_DragEnded(object? sender, EventArgs e)
+    {
+        // Dropping clips in another program can give it focus before the drag is over
+        if (ClassicDropDown.IsClipMateInactive())
+            RollUpUnlessNeeded();
+    }
+
+    private void RollUpUnlessNeeded()
+    {
+        if (_dropDown is not { IsDroppedDown: true } || !IsVisible)
+            return;
+
+        if (_dropDown.StayDownReason(_viewModel.IsTacked, _quickPasteService.GetGoBackState(), ClipList.IsDragging) is { } reason)
+        {
+            _logger?.LogDebug("Classic stays dropped down when ClipMate loses focus: {Reason}", reason);
+            return;
+        }
+
+        _logger?.LogDebug("Classic rolled up: ClipMate lost focus");
+        _viewModel.IsDroppedDown = false;
     }
 
     private void ClassicWindow_Activated(object? sender, EventArgs e)
@@ -150,14 +274,39 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         if (windowState.Height.HasValue)
             Height = windowState.Height.Value;
 
-        // Load tack state
+        PreviewRow.Height = new GridLength(Math.Max(config.ClassicPreviewHeight, PreviewRow.MinHeight));
+
         _viewModel.IsTacked = config.ClassicIsTacked;
+        _viewModel.ShowsEditorToolbar = config.ClassicShowsEditorToolbar;
+
+        // Its hotkey opens it dropped down. Otherwise it opens rolled up, unless it was tacked down (ClipMate 7).
+        _viewModel.IsDroppedDown = _isHotkeyTriggered || config is { ClassicIsTacked: true, ClassicIsDroppedDown: true };
+        UpdateLayout();
+        _dropDown = new ClassicDropDown(this, SlimBar, DropDownPanel);
+        if (_viewModel.IsDroppedDown)
+        {
+            _dropDown.DropDown();
+            ShowPreview();
+        }
+        else
+            ApplyDropDown();
+
+        ClipList.DragEnded += ClipList_DragEnded;
+        if (Application.Current is { } application)
+            application.Deactivated += Application_Deactivated;
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
         Activated -= ClassicWindow_Activated;
+        ClipList.DragEnded -= ClipList_DragEnded;
+        if (Application.Current is { } application)
+            application.Deactivated -= Application_Deactivated;
+
+        // A window that never loaded has nothing to save
+        if (_dropDown == null)
+            return;
 
         var config = _configurationService.Configuration.Preferences;
 
@@ -166,14 +315,17 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
             ? config.ClassicWindowHotkey
             : config.ClassicWindowTaskbar;
 
-        // Save current window position and size
+        // Save current window position and size, as they are when it is dropped down
         windowState.Left = Left;
-        windowState.Top = Top;
+        _dropDown.KeepSize();
+        windowState.Top = _dropDown.Top;
         windowState.Width = ActualWidth;
-        windowState.Height = ActualHeight;
+        windowState.Height = _dropDown.DroppedHeight;
 
-        // Save tack state
         config.ClassicIsTacked = _viewModel.IsTacked;
+        config.ClassicIsDroppedDown = _viewModel.IsDroppedDown;
+        config.ClassicShowsEditorToolbar = _viewModel.ShowsEditorToolbar;
+        config.ClassicPreviewHeight = PreviewRow.Height.Value;
 
         _ = _configurationService.SaveAsync();
     }
@@ -226,6 +378,16 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         {
             _logger?.LogError(ex, "Error populating SQL Window dropdown");
         }
+    }
+
+    private void CustomizeToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Customize();
+
+    private void ResetToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Reset();
+
+    private void SaveToolbar(string layout)
+    {
+        _configurationService.Configuration.Preferences.ClassicToolbar = layout;
+        _ = _configurationService.SaveAsync();
     }
 
     /// <summary>

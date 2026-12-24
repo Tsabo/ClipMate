@@ -5,17 +5,28 @@ title: Main Toolbar
 
 # Main Toolbar Buttons
 
-The ClipMate toolbar provides quick access to frequently-used operations. The same toolbar buttons are available across ClipMate Explorer and ClipMate Classic. You can customize which buttons appear on any toolbar.
+The ClipMate toolbar provides quick access to frequently-used operations. The same toolbar buttons are available across ClipMate Explorer and ClipMate Classic. You can choose which buttons each window shows.
 
 ![Main Toolbar Overview](img/toolbar-overview.png)
 
 ## Customizing Toolbars
 
-To customize a toolbar:
-1. Right-click on a button or blank space in the toolbar
-2. Select **Customize** from the menu
-3. In the customization dialog, add or remove buttons as needed
-4. Choose between large and small button sets
+ClipMate Explorer and ClipMate Classic each keep their own toolbar layout. To change the one in the window you're using:
+
+1. Choose **View** > **Toolbar** > **Customize...**. The **Customization** window opens.
+2. Change the toolbar while that window is open:
+   - To move a button, drag it along the toolbar.
+   - To remove a button, drag it off the toolbar.
+   - To add a button, drag it from the **Commands** tab to the toolbar. **Not on Toolbar** lists the buttons and menu commands you can still add, and changes as you add and remove buttons. The other categories list the commands of each menu, whether or not they are on a toolbar.
+   - To make the icons larger or smaller, use **Large icons in Toolbars** on the **Options** tab.
+   - To make a toolbar of your own, select **New** on the **Toolbars** tab.
+3. Select **Close**.
+
+ClipMate remembers your changes. When a new version of ClipMate adds a button, it appears on your toolbar too.
+
+To undo all your changes, choose **View** > **Toolbar** > **Reset to Default**.
+
+The menus always keep all their commands, even when you drag one to a toolbar.
 
 ## Available Buttons
 
@@ -32,7 +43,7 @@ To customize a toolbar:
 | 🔍 [Search](search.md) | Find Clips | Open the search dialog |
 | 🔀 [Switch Classic/Explorer](switch-classic-explorer.md) | Toggle View | Switch between interface modes |
 | 👁️ [View Clip](view-clip.md) | Floating Editor | Open clip in separate window |
-| 🖼️ [View Mode](view-mode.md) | Change Display | Toggle Detail/Thumbnail view |
+| 🖼️ [View Mode](view-mode.md) | Change Display | Switch between Detail View and Thumbnail View |
 | 📊 [Outbound Filtering](outbound-clip-filtering.md) | Format Control | Filter clipboard output to plain text |
 | 📄 [Templates](templates.md) | Formatted Paste | Paste clips with metadata |
 | 🧹 [Text Clean-up](../preview-edit/clean-up-text.md) | Format Text | Clean up text formatting issues |

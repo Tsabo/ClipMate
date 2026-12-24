@@ -50,6 +50,53 @@ public class DatabaseMaintenanceServiceTests
         _service = new DatabaseMaintenanceService(logger);
     }
 
+    /// <summary>
+    /// Leaves the database as a crash does: <paramref name="sql" /> is in its write-ahead log and not in its file.
+    /// </summary>
+    private static void CrashAfterWriting(string file, string sql)
+    {
+        SqliteConnection.ClearAllPools();
+        using (var connection = new SqliteConnection($"Data Source={file};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; {sql}";
+            command.ExecuteNonQuery();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+                CopyShared(file + suffix, file + suffix + ".crash");
+        }
+
+        foreach (var suffix in new[] { "", "-wal", "-shm" })
+            File.Move(file + suffix + ".crash", file + suffix, true);
+    }
+
+    private static void Execute(string file, string sql)
+    {
+        SqliteConnection.ClearAllPools();
+        using var connection = new SqliteConnection($"Data Source={file};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    private static void CopyShared(string source, string destination)
+    {
+        using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var output = File.Create(destination);
+        input.CopyTo(output);
+    }
+
+    private static long ReadScalar(string file, string sql)
+    {
+        using var connection = new SqliteConnection($"Data Source={file};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        return (long)command.ExecuteScalar()!;
+    }
+
     [After(Test)]
     public async Task CleanupAsync()
     {
@@ -153,6 +200,74 @@ public class DatabaseMaintenanceServiceTests
         await using var context = await _contextFactory.CreateDbContextAsync();
         var canConnect = await context.Database.CanConnectAsync();
         await Assert.That(canConnect).IsTrue();
+    }
+
+    [Test]
+    public async Task RestoreDatabaseAsync_NewestClipsStillInTheLog_KeepsThemInTheSafetyCopy()
+    {
+        // Arrange: as after a crash, when the newest clips are only in the write-ahead log
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+        var backupPath = await _service.BackupDatabaseAsync(config, _backupDirectory);
+        CrashAfterWriting(config.FilePath, "CREATE TABLE NewestClips (Id INTEGER); INSERT INTO NewestClips VALUES (7);");
+
+        // Act
+        await _service.RestoreDatabaseAsync(backupPath, config);
+
+        // Assert
+        var safetyCopy = Directory.GetFiles(Path.Combine(_testDirectory, "Restore_Backup"), "*.db").Single();
+        await Assert.That(ReadScalar(safetyCopy, "SELECT Id FROM NewestClips")).IsEqualTo(7);
+        await Assert.That(ReadScalar(config.FilePath, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'NewestClips'")).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ComprehensiveRepairDatabaseAsync_KeepsTheDataAndABackup()
+    {
+        // Arrange
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+        CrashAfterWriting(config.FilePath, "CREATE TABLE Kept (Id INTEGER); INSERT INTO Kept VALUES (7);");
+
+        // Act
+        await _service.ComprehensiveRepairDatabaseAsync(config);
+
+        // Assert
+        await Assert.That(ReadScalar(config.FilePath, "SELECT Id FROM Kept")).IsEqualTo(7);
+        await Assert.That(await _service.CheckDatabaseIntegrityAsync(config)).IsEqualTo(DatabaseIntegrity.Healthy);
+        await Assert.That(Directory.GetFiles(Path.Combine(_testDirectory, "Repair_Backup"), "*.zip")).HasSingleItem();
+    }
+
+    [Test]
+    public async Task ComprehensiveRepairDatabaseAsync_DamagedIndex_RepairsIt()
+    {
+        // Arrange: an index that has lost an entry
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+        Execute(config.FilePath,
+            "CREATE TABLE Kept (Id INTEGER); CREATE INDEX KeptIndex ON Kept (Id) WHERE Id > 7; INSERT INTO Kept VALUES (7), (8);"
+            + "PRAGMA writable_schema=ON; UPDATE sqlite_master SET sql = 'CREATE INDEX KeptIndex ON Kept (Id)' WHERE name = 'KeptIndex';");
+        await Assert.That(await _service.CheckDatabaseIntegrityAsync(config)).IsEqualTo(DatabaseIntegrity.Corrupt);
+
+        // Act
+        await _service.ComprehensiveRepairDatabaseAsync(config);
+
+        // Assert
+        await Assert.That(await _service.CheckDatabaseIntegrityAsync(config)).IsEqualTo(DatabaseIntegrity.Healthy);
+        await Assert.That(ReadScalar(config.FilePath, "SELECT COUNT(*) FROM Kept")).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ComprehensiveRepairDatabaseAsync_CannotBeRead_LeavesTheDatabaseAsItWas()
+    {
+        // Arrange: everything after the first page overwritten
+        var config = new DatabaseConfiguration { Name = "test", FilePath = Path.Combine(_testDirectory, "test.db") };
+        SqliteConnection.ClearAllPools();
+        var content = await File.ReadAllBytesAsync(config.FilePath);
+        Array.Fill(content, (byte)0xAB, 4096, content.Length - 4096);
+        await File.WriteAllBytesAsync(config.FilePath, content);
+
+        // Act & Assert
+        await Assert.That(async () => await _service.ComprehensiveRepairDatabaseAsync(config)).ThrowsException();
+        SqliteConnection.ClearAllPools();
+        await Assert.That((await File.ReadAllBytesAsync(config.FilePath)).SequenceEqual(content)).IsTrue();
+        await Assert.That(Directory.GetFiles(_testDirectory, "*.rebuilt")).IsEmpty();
     }
 
     [Test]

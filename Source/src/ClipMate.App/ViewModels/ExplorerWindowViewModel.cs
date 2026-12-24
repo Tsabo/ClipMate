@@ -29,6 +29,7 @@ public partial class ExplorerWindowViewModel : ObservableObject,
     IDisposable
 {
     private readonly ICollectionService _collectionService;
+    private readonly IConfigurationService _configurationService;
     private readonly IFolderService _folderService;
     private readonly ILogger<ExplorerWindowViewModel>? _logger;
     private readonly IMessenger _messenger;
@@ -45,6 +46,7 @@ public partial class ExplorerWindowViewModel : ObservableObject,
         IFolderService folderService,
         ITemplateService templateService,
         IMessenger messenger,
+        IConfigurationService configurationService,
         ILogger<ExplorerWindowViewModel>? logger = null)
     {
         CollectionTree = collectionTreeViewModel ?? throw new ArgumentNullException(nameof(collectionTreeViewModel));
@@ -57,6 +59,7 @@ public partial class ExplorerWindowViewModel : ObservableObject,
         _folderService = folderService ?? throw new ArgumentNullException(nameof(folderService));
         _templateService = templateService ?? throw new ArgumentNullException(nameof(templateService));
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
+        _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _logger = logger;
 
         // Subscribe to clip collection changes to update status bar statistics
@@ -72,6 +75,36 @@ public partial class ExplorerWindowViewModel : ObservableObject,
         _messenger.Register<ShortcutModeStatusMessage>(this);
         _messenger.Register<StatusUpdateEvent>(this);
         _messenger.Register<ReloadClipsRequestedEvent>(this);
+    }
+
+    /// <summary>
+    /// Whether the clip list shows thumbnails instead of rows. Remembered between sessions.
+    /// </summary>
+    public bool ShowsThumbnails
+    {
+        get => _configurationService.Configuration.Preferences.ExplorerShowsThumbnails;
+        set
+        {
+            var preferences = _configurationService.Configuration.Preferences;
+            if (preferences.ExplorerShowsThumbnails == value)
+                return;
+
+            preferences.ExplorerShowsThumbnails = value;
+            OnPropertyChanged();
+            _ = SaveSettingsAsync();
+        }
+    }
+
+    private async Task SaveSettingsAsync()
+    {
+        try
+        {
+            await _configurationService.SaveAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Could not save how the clip list is shown");
+        }
     }
 
     /// <summary>

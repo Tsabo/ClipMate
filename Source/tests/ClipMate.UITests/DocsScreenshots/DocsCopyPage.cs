@@ -46,6 +46,13 @@ internal sealed class DocsCopyPage(Process app)
             .Any(p => p.Current.Name.Contains(text, StringComparison.Ordinal)), $"a clip row containing \"{text}\"");
 
     /// <summary>
+    /// Waits until the window shows <paramref name="text" /> anywhere, for Classic rolled up, which has no clip rows.
+    /// </summary>
+    public Task WaitForTextAsync(string title, string text) => Poll.UntilAsync(() =>
+        FindWindow(title) is var window and not 0 && AutomationElement.FromHandle(window)
+            .FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, text)) != null, $"the text \"{text}\"");
+
+    /// <summary>
     /// Opens Tools &gt; Options... in the Explorer window with the real mouse. UI Automation's ExpandCollapse doesn't reveal
     /// the menu's items.
     /// </summary>

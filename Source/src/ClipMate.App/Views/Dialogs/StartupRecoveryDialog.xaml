@@ -1,0 +1,105 @@
+<dx:ThemedWindow x:Class="ClipMate.App.Views.Dialogs.StartupRecoveryDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:dx="http://schemas.devexpress.com/winfx/2008/xaml/core"
+                 xmlns:dxe="http://schemas.devexpress.com/winfx/2008/xaml/editors"
+                 Title="ClipMate Startup Recovery"
+                 Width="460"
+                 WindowStartupLocation="CenterScreen"
+                 ResizeMode="NoResize"
+                 ShowInTaskbar="True"
+                 SizeToContent="Height">
+    <dx:ThemedWindow.Resources>
+        <Style x:Key="Explanation"
+               TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="12,0,0,0" />
+        </Style>
+    </dx:ThemedWindow.Resources>
+    <StackPanel Margin="16,12,16,16">
+        <TextBlock Text="You held Shift while ClipMate was starting. Your databases aren't open yet, so this is a good time to fix a problem. Nothing changes until you choose it here."
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,12" />
+        <Grid IsEnabled="{Binding IsReady}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <dx:SimpleButton Grid.Row="0"
+                             Content="Reset _Windows..."
+                             Command="{Binding ResetWindowsCommand}"
+                             Margin="0,4"
+                             Padding="8,5" />
+            <TextBlock Grid.Row="0"
+                       Grid.Column="1"
+                       Text="Put windows and toolbars back to their default size, position and buttons."
+                       Style="{StaticResource Explanation}" />
+            <dx:SimpleButton Grid.Row="1"
+                             Content="_Back Up..."
+                             Command="{Binding BackUpCommand}"
+                             Margin="0,4"
+                             Padding="8,5" />
+            <TextBlock Grid.Row="1"
+                       Grid.Column="1"
+                       Text="Save a copy of your databases."
+                       Style="{StaticResource Explanation}" />
+            <TextBlock Grid.Row="2"
+                       Text="Database to repair or restore:"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"
+                       Margin="0,12,0,4" />
+            <dxe:ComboBoxEdit x:Name="DatabaseBox"
+                              Grid.Row="2"
+                              Grid.Column="1"
+                              ItemsSource="{Binding Databases}"
+                              DisplayMember="Value.Name"
+                              EditValue="{Binding SelectedDatabase}"
+                              IsTextEditable="False"
+                              VerticalAlignment="Center"
+                              Margin="12,12,0,4" />
+            <dx:SimpleButton Grid.Row="3"
+                             Content="_Repair..."
+                             Command="{Binding RepairCommand}"
+                             Margin="0,4"
+                             Padding="8,5" />
+            <TextBlock Grid.Row="3"
+                       Grid.Column="1"
+                       Text="Back up and rebuild the database, empty its Trashcan, and compact it."
+                       Style="{StaticResource Explanation}" />
+            <dx:SimpleButton Grid.Row="4"
+                             Content="Res_tore..."
+                             Command="{Binding RestoreCommand}"
+                             Margin="0,4"
+                             Padding="8,5" />
+            <TextBlock Grid.Row="4"
+                       Grid.Column="1"
+                       Text="Replace the database with an earlier backup. A copy of it is kept."
+                       Style="{StaticResource Explanation}" />
+        </Grid>
+        <TextBlock Text="{Binding Status}"
+                   TextWrapping="Wrap"
+                   MinHeight="34"
+                   Margin="0,12,0,8" />
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    IsEnabled="{Binding IsReady}">
+            <dx:SimpleButton x:Name="StartButton"
+                             Content="_Start ClipMate"
+                             IsDefault="True"
+                             Click="StartButton_Click"
+                             Padding="14,5" />
+            <dx:SimpleButton Content="E_xit"
+                             IsCancel="True"
+                             Padding="14,5"
+                             Margin="8,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</dx:ThemedWindow>

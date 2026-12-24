@@ -83,14 +83,29 @@ public class PreferencesConfiguration
     public WindowStateConfiguration ClassicWindowTaskbar { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets the saved expanded height for Classic window when dropdown is shown.
+    /// Gets or sets the height of the preview in the Classic window when it is dropped down.
     /// </summary>
-    public double ClassicExpandedHeight { get; set; } = 250;
+    public double ClassicPreviewHeight { get; set; } = 130;
+
+    /// <summary>
+    /// Gets or sets whether the preview in the Classic window shows the text editor's toolbar.
+    /// </summary>
+    public bool ClassicShowsEditorToolbar { get; set; }
 
     /// <summary>
     /// Gets or sets the saved window state for Explorer window.
     /// </summary>
     public WindowStateConfiguration ExplorerWindow { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets what the user changed on Explorer's toolbars, as DevExpress's XML. Empty when nothing was changed.
+    /// </summary>
+    public string ExplorerToolbar { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets what the user changed on Classic's toolbars, as DevExpress's XML. Empty when nothing was changed.
+    /// </summary>
+    public string ClassicToolbar { get; set; } = string.Empty;
 
     /// <summary>
     /// Gets or sets whether to capture existing clipboard on startup.
@@ -361,6 +376,11 @@ public class PreferencesConfiguration
     /// Gets or sets the layout mode for the Explorer view.
     /// </summary>
     public ExplorerLayoutMode ExplorerLayout { get; set; } = ExplorerLayoutMode.FullWidthEditor;
+
+    /// <summary>
+    /// Gets or sets whether Explorer's clip list shows thumbnails instead of rows.
+    /// </summary>
+    public bool ExplorerShowsThumbnails { get; set; }
 
     // ==================== Capturing Tab Settings ====================
 

@@ -1,6 +1,6 @@
 using System.IO;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
+using ClipMate.App.Helpers;
 using ClipMate.App.ViewModels;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
@@ -150,22 +150,7 @@ public sealed class HotkeyNavigationPopup : IRecipient<ClipReachedByHotkeyEvent>
 
         try
         {
-            // Decode straight to thumbnail size, keeping the aspect ratio
-            using var header = new MemoryStream(imageData);
-            var size = BitmapFrame.Create(header, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
-            using var content = new MemoryStream(imageData);
-            var thumbnail = new BitmapImage();
-            thumbnail.BeginInit();
-            thumbnail.StreamSource = content;
-            thumbnail.CacheOption = BitmapCacheOption.OnLoad;
-            if (size.PixelWidth >= size.PixelHeight)
-                thumbnail.DecodePixelWidth = Math.Min(size.PixelWidth, HotkeyNavigationPopupViewModel.ThumbnailSize);
-            else
-                thumbnail.DecodePixelHeight = Math.Min(size.PixelHeight, HotkeyNavigationPopupViewModel.ThumbnailSize);
-
-            thumbnail.EndInit();
-            thumbnail.Freeze();
-            return thumbnail;
+            return ThumbnailImage.Decode(imageData, HotkeyNavigationPopupViewModel.ThumbnailSize);
         }
         catch (Exception ex) when (ex is NotSupportedException or FileFormatException or ArgumentException)
         {

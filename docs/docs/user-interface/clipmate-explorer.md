@@ -49,7 +49,7 @@ You can choose between two Explorer layouts in the Options dialog (General tab):
 
 - **Multiple Selection**: Select multiple clips using Shift+Click or Ctrl+Click for batch operations like move, copy, delete, or PowerPaste.
 
-- **View Modes**: Switch between Detail View (column-based list) and Thumbnail View using the Views button on the toolbar.
+- **View Modes**: Switch between Detail View (column-based list) and Thumbnail View using the **View Mode** button on the toolbar.
 
 - **QuickPaste Toolbar**: Located at the bottom, showing the current QuickPaste target application.
 
@@ -68,7 +68,7 @@ Explorer opens where you left it, at the same size, and maximized if it was. If 
 
 ## Toolbar
 
-The Explorer toolbar provides quick access to common operations. You can customize which buttons appear by right-clicking on the toolbar and selecting **Customize**.
+The Explorer toolbar provides quick access to common operations. To choose which buttons it shows, use **View** > **Toolbar** > **Customize...**.
 
 [Learn more about toolbar buttons →](main-toolbar/index.md)
 

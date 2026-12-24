@@ -29,6 +29,12 @@ public partial class ClassicViewModel : ObservableObject
     private bool _shouldCloseWindow;
 
     /// <summary>
+    /// Whether the preview shows the text editor's toolbar.
+    /// </summary>
+    [ObservableProperty]
+    private bool _showsEditorToolbar;
+
+    /// <summary>
     /// The window's View > Visibility, set by the window once it exists.
     /// </summary>
     [ObservableProperty]

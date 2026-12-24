@@ -330,7 +330,7 @@ public partial class ClipListControl
         e.Handled = true;
 
         // The rows as shown, which a column's sorting can put in another order than the clips
-        var row = ClipListWheel.NextRow(ClipDataGrid.GetRowVisibleIndexByHandle(ClipTableView.FocusedRowHandle), e.Delta, ClipDataGrid.VisibleRowCount);
+        var row = ClipListWheel.NextRow(ClipDataGrid.GetRowVisibleIndexByHandle(ClipDataGrid.View.FocusedRowHandle), e.Delta, ClipDataGrid.VisibleRowCount);
         if (ClipDataGrid.GetRow(ClipDataGrid.GetRowHandleByVisibleIndex(row)) is not Clip clip || clip == SelectedItem)
         {
             _logger.LogDebug("Mouse wheel ignored: no clip further that way");
@@ -352,7 +352,7 @@ public partial class ClipListControl
 
     private void SyncGridFocusedRow(Clip? clip)
     {
-        if (ClipDataGrid == null || ClipTableView == null)
+        if (ClipDataGrid?.View is not { } view)
             return;
 
         if (clip == null)
@@ -365,8 +365,8 @@ public partial class ClipListControl
         if (rowHandle == DataControlBase.InvalidRowHandle)
             return;
 
-        ClipTableView.FocusedRowHandle = rowHandle;
-        ClipTableView.ScrollIntoView(rowHandle);
+        view.FocusedRowHandle = rowHandle;
+        view.ScrollIntoView(rowHandle);
     }
 
     private static void OnSelectedItemsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -434,7 +434,7 @@ public partial class ClipListControl
     /// </summary>
     private async void ClipDataGrid_CurrentItemChanged(object sender, CurrentItemChangedEventArgs e)
     {
-        if (_isSyncingQuickPickSelection)
+        if (_isSyncingQuickPickSelection || _isSwitchingView)
             return;
 
         // Determine which grid triggered the event
@@ -588,7 +588,7 @@ public partial class ClipListControl
     private void ShowColumnHeaders_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem menuItem)
-            ClipTableView.ShowColumnHeaders = menuItem.IsChecked;
+            SetColumnHeaders(menuItem.IsChecked);
     }
 
     private void ExportClips_Click(object sender, RoutedEventArgs e)
@@ -899,7 +899,7 @@ public partial class ClipListControl
 
         // Show shortcuts grid and hide ClipDataGrid column headers
         ShortcutsPanel.Visibility = Visibility.Visible;
-        ClipTableView.ShowColumnHeaders = false;
+        SetColumnHeaders(false);
 
         // Load all shortcuts from all databases
         var shortcuts = await _shortcutService.GetAllFromAllDatabasesAsync();
@@ -989,7 +989,7 @@ public partial class ClipListControl
 
         // Hide shortcuts grid and show ClipDataGrid column headers
         ShortcutsPanel.Visibility = Visibility.Collapsed;
-        ClipTableView.ShowColumnHeaders = true;
+        SetColumnHeaders(true);
 
         // Clear ShortcutClips collection
         ShortcutClips.Clear();
@@ -1032,6 +1032,16 @@ public partial class ClipListControl
     /// Sets the current database key for shortcut operations.
     /// </summary>
     public void SetDatabaseKey(string? databaseKey) => _currentDatabaseKey = databaseKey;
+
+    /// <summary>
+    /// Gets whether what is typed goes to QuickPick or to a shortcut.
+    /// </summary>
+    public bool IsTakingText => _quickPick.IsActive || _isInShortcutMode;
+
+    /// <summary>
+    /// Puts the keyboard in the list.
+    /// </summary>
+    public void FocusList() => ClipDataGrid.Focus();
 
     /// <summary>
     /// Called when ClipDataGrid is loaded. Sets keyboard focus on the grid to enable keyboard shortcuts.

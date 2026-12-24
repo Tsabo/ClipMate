@@ -56,18 +56,18 @@ public class DatabaseConfigurationCopyTests
     }
 
     [Test]
-    public async Task MultipleDatabaseBackup_SelectedDatabases_KeepEverySettingButTheBackupFolder()
+    public async Task MultipleDatabaseBackup_SelectedDatabases_AreTheSettingsThatGetSaved()
     {
         // Arrange
         var original = CreateWithEverySettingChanged();
         var viewModel = new MultipleDatabaseBackupViewModel([original], 7, 0) { SharedBackupDirectory = @"D:\Backups" };
 
         // Act
-        var copy = viewModel.GetSelectedDatabasesWithUpdatedSettings().Single();
+        var selected = viewModel.GetSelectedDatabasesWithUpdatedSettings().Single();
 
-        // Assert
-        await Assert.That(copy.BackupDirectory).IsEqualTo(@"D:\Backups");
-        await Assert.That(DifferingSettings(original, copy, nameof(DatabaseConfiguration.BackupDirectory))).IsEmpty();
+        // Assert: a copy would lose the backup's date and folder, and ClipMate would ask to back up again
+        await Assert.That(selected).IsSameReferenceAs(original);
+        await Assert.That(original.BackupDirectory).IsEqualTo(@"D:\Backups");
     }
 
     private static IEnumerable<PropertyInfo> Settings =>

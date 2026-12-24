@@ -123,6 +123,9 @@ public class ClassicWindowCoordinator : IHostedService, IRecipient<ShowClipBarRe
                     {
                         _logger.LogDebug("Classic window already visible, activating");
                         _classicWindow.Activate();
+                        if (isHotkeyTriggered)
+                            _classicWindow.DropDown();
+
                         return;
                     }
 

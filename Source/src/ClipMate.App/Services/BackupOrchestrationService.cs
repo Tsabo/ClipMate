@@ -39,7 +39,7 @@ public class BackupOrchestrationService
 
             if (forcePrompt)
             {
-                _logger.LogInformation("Backup prompt forced via command-line switch");
+                _logger.LogInformation("Backup prompt asked for by the user");
                 databasesToPrompt = [.. config.Databases.Values];
             }
             else

@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using ClipMate.App.Helpers;
 using ClipMate.App.Services.Initialization;
 using ClipMate.App.ViewModels;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Data.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MessageBox = System.Windows.MessageBox;
@@ -116,7 +118,8 @@ public class StartupOrchestrationService
 
                 // Show progress dialog and run comprehensive repair (backup + empty trash + cleanup + rebuild + vacuum)
                 var progress = new Progress<string>(p => _logger.LogInformation("Repair: {Message}", p));
-                await _maintenanceService.ComprehensiveRepairDatabaseAsync(item, progress);
+                await _serviceProvider.GetRequiredService<IDatabaseManager>().WhileClosedAsync(config, item,
+                    () => _maintenanceService.ComprehensiveRepairDatabaseAsync(item, progress));
                 await _configService.SaveAsync(); // The repair compacted the database: remember when
 
                 MessageBox.Show(

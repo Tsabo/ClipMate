@@ -7,6 +7,7 @@
              xmlns:dxdo="http://schemas.devexpress.com/winfx/2008/xaml/docking"
              xmlns:dxg="http://schemas.devexpress.com/winfx/2008/xaml/grid"
              xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
+             xmlns:local="clr-namespace:ClipMate.App.Controls"
              xmlns:converters="clr-namespace:ClipMate.App.Converters"
              xmlns:helpers="clr-namespace:ClipMate.App.Helpers"
              mc:Ignorable="d"
@@ -15,6 +16,46 @@
     <UserControl.Resources>
         <!-- Converters -->
         <converters:BoolToIconConverter x:Key="BoolToIconConverter" />
+
+        <!-- Replaces the main grid's view while the list shows thumbnails -->
+        <dxg:CardView x:Key="ThumbnailView"
+                      AllowEditing="False"
+                      NavigationStyle="Row"
+                      ShowGroupPanel="False"
+                      ShowCardExpandButton="False"
+                      AllowCardResizing="False"
+                      SeparatorThickness="0"
+                      CardLayout="Rows"
+                      CardHeaderBinding="{Binding DisplayTitle}"
+                      FixedSize="140"
+                      CardMargin="3"
+                      AllowDragDrop="True"
+                      AllowSortedDataDragDrop="True"
+                      StartRecordDrag="TableView_StartRecordDrag"
+                      DragRecordOver="TableView_DragRecordOver"
+                      DropRecord="TableView_DropRecord"
+                      CompleteRecordDragDrop="TableView_CompleteRecordDragDrop"
+                      MouseDoubleClick="ThumbnailView_MouseDoubleClick">
+            <dxg:CardView.CardHeaderTemplate>
+                <DataTemplate>
+                    <emoji:TextBlock Text="{Binding Value}" MaxWidth="118" TextTrimming="CharacterEllipsis">
+                        <emoji:TextBlock.ToolTip>
+                            <ToolTip Opened="ClipHint_Opened" Closed="ClipHint_Closed">
+                                <TextBlock MaxWidth="600" TextWrapping="Wrap" />
+                            </ToolTip>
+                        </emoji:TextBlock.ToolTip>
+                    </emoji:TextBlock>
+                </DataTemplate>
+            </dxg:CardView.CardHeaderTemplate>
+            <dxg:CardView.CardTemplate>
+                <DataTemplate>
+                    <local:ClipThumbnailControl Width="128"
+                                                Height="96"
+                                                ShownClip="{Binding Row}"
+                                                DatabaseKey="{Binding Tag.ThumbnailDatabaseKey, RelativeSource={RelativeSource AncestorType=dxg:GridControl}}" />
+                </DataTemplate>
+            </dxg:CardView.CardTemplate>
+        </dxg:CardView>
     </UserControl.Resources>
     <dxdo:DockLayoutManager AllowCustomization="False">
         <dxdo:LayoutGroup Orientation="Vertical">

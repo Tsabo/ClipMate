@@ -144,6 +144,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IClipPopupNotifications, ClipPopupNotifications>();
         services.AddSingleton<HotkeyNavigationPopup>();
         services.AddSingleton<ClipHintReader>();
+        services.AddSingleton<ClipThumbnailReader>();
         services.AddSingleton<DatabaseMaintenanceCoordinator>();
         services.AddSingleton<ClipOperationsCoordinator>();
         services.AddSingleton<CollectionOperationsCoordinator>();

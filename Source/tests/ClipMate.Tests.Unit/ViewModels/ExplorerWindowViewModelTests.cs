@@ -21,7 +21,7 @@ namespace ClipMate.Tests.Unit.ViewModels;
 /// </summary>
 public class ExplorerWindowViewModelTests
 {
-    private ExplorerWindowViewModel CreateViewModel(ICollectionTreeBuilder? collectionTreeBuilder = null)
+    private ExplorerWindowViewModel CreateViewModel(ICollectionTreeBuilder? collectionTreeBuilder = null, IConfigurationService? configurationService = null)
     {
         var mockMessenger = A.Fake<IMessenger>();
         var mockClipService = A.Fake<IClipService>();
@@ -127,6 +127,7 @@ public class ExplorerWindowViewModelTests
             mockFolderService,
             A.Fake<ITemplateService>(),
             mockMessenger, // Use the existing mockMessenger from earlier
+            configurationService ?? CreateConfigServiceMock(),
             mockMainLogger);
     }
 
@@ -328,6 +329,25 @@ public class ExplorerWindowViewModelTests
         // Assert
         await Assert.That(propertyChangedRaised).IsTrue();
         await Assert.That(viewModel.RightPaneWidth).IsEqualTo(350);
+    }
+
+    [Test]
+    public async Task ShowsThumbnails_Changed_IsSavedOnce()
+    {
+        // Arrange
+        var configurationService = CreateConfigServiceMock();
+        var viewModel = CreateViewModel(configurationService: configurationService);
+        var changed = new List<string>();
+        viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName ?? string.Empty);
+
+        // Act
+        viewModel.ShowsThumbnails = true;
+        viewModel.ShowsThumbnails = true;
+
+        // Assert
+        await Assert.That(configurationService.Configuration.Preferences.ExplorerShowsThumbnails).IsTrue();
+        await Assert.That(changed).IsEquivalentTo([nameof(ExplorerWindowViewModel.ShowsThumbnails)]);
+        A.CallTo(() => configurationService.SaveAsync(A<CancellationToken>._)).MustHaveHappenedOnceExactly();
     }
 
     [Test]

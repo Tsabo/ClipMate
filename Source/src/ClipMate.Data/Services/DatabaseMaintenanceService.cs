@@ -191,8 +191,6 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         GC.Collect();
         GC.WaitForPendingFinalizers();
 
-        // Database files
-        var dbShmFile = $"{dbFile}-shm";
         var dbWalFile = $"{dbFile}-wal";
 
         Directory.CreateDirectory(dbDirectory);
@@ -204,38 +202,40 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
             var safetyBackupDir = Path.Join(dbDirectory, "Restore_Backup");
             Directory.CreateDirectory(safetyBackupDir);
             var safetyTimestamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss");
-            File.Copy(dbFile, Path.Join(safetyBackupDir, $"{SanitizeFileName(databaseConfig.Name)}_{safetyTimestamp}.db"), true);
+            var safetyCopy = Path.Join(safetyBackupDir, $"{SanitizeFileName(databaseConfig.Name)}_{safetyTimestamp}.db");
+            File.Copy(dbFile, safetyCopy, true);
+
+            // After a crash, the newest clips are only in the write-ahead log
+            if (File.Exists(dbWalFile))
+                File.Copy(dbWalFile, $"{safetyCopy}-wal", true);
         }
 
-        // Delete existing database files
-        progress?.Report("Removing current database files...");
-        if (File.Exists(dbFile))
-            File.Delete(dbFile);
-
-        if (File.Exists(dbShmFile))
-            File.Delete(dbShmFile);
-
-        if (File.Exists(dbWalFile))
-            File.Delete(dbWalFile);
-
-        // Write the backup's files under this database's file name, whatever the backed-up database was called
+        // Unpack the backup completely before replacing anything. Its files get this database's file name, whatever the
+        // backed-up database was called.
         progress?.Report("Restoring database files...");
-        await using (var archive = await ZipFile.OpenReadAsync(backupZipPath, cancellationToken))
+        var restoredFile = $"{dbFile}.restored";
+        var restoredWalFile = $"{restoredFile}-wal";
+        try
         {
-            await ExtractAsync(archive, backup.DatabaseEntry, dbFile, cancellationToken);
-            progress?.Report($"Restored: {Path.GetFileName(dbFile)}");
+            await using (var archive = await ZipFile.OpenReadAsync(backupZipPath, cancellationToken))
+            {
+                await ExtractAsync(archive, backup.DatabaseEntry, restoredFile, cancellationToken);
+                if (backup.WalEntry != null)
+                    await ExtractAsync(archive, backup.WalEntry, restoredWalFile, cancellationToken);
+            }
 
+            ReplaceDatabaseFile(restoredFile, dbFile);
+
+            // SQLite makes the -shm file again from this one, so the backup's isn't needed
             if (backup.WalEntry != null)
-            {
-                await ExtractAsync(archive, backup.WalEntry, dbWalFile, cancellationToken);
-                progress?.Report($"Restored: {Path.GetFileName(dbWalFile)}");
-            }
+                File.Move(restoredWalFile, dbWalFile, true);
 
-            if (backup.ShmEntry != null)
-            {
-                await ExtractAsync(archive, backup.ShmEntry, dbShmFile, cancellationToken);
-                progress?.Report($"Restored: {Path.GetFileName(dbShmFile)}");
-            }
+            progress?.Report($"Restored: {Path.GetFileName(dbFile)}");
+        }
+        finally
+        {
+            File.Delete(restoredFile);
+            File.Delete(restoredWalFile);
         }
 
         progress?.Report("Database restore completed successfully.");
@@ -424,17 +424,17 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
 
         await BackupDatabaseAsync(databaseConfig, repairBackupDir, progress, cancellationToken);
 
-        // Step 2: Empty trash
-        progress?.Report("Step 2/5: Emptying trash...");
+        // Step 2: Rebuild. First, because a damaged database shouldn't be changed before that has worked.
+        progress?.Report("Step 2/5: Rebuilding database...");
+        await RebuildDatabaseAsync(databaseConfig, progress, cancellationToken);
+
+        // Step 3: Empty trash
+        progress?.Report("Step 3/5: Emptying trash...");
         await EmptyTrashAsync(databaseConfig, progress, cancellationToken);
 
-        // Step 3: Run cleanup
-        progress?.Report("Step 3/5: Running cleanup to purge old clips...");
+        // Step 4: Run cleanup
+        progress?.Report("Step 4/5: Running cleanup to purge old clips...");
         await RunCleanupAsync(databaseConfig, progress, cancellationToken);
-
-        // Step 4: Export and rebuild database
-        progress?.Report("Step 4/5: Exporting and rebuilding database...");
-        await ExportAndRebuildDatabaseAsync(databaseConfig, progress, cancellationToken);
 
         // Step 5: Vacuum
         progress?.Report("Step 5/5: Compacting database...");
@@ -897,58 +897,88 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         }
     }
 
-    private async Task ExportAndRebuildDatabaseAsync(DatabaseConfiguration databaseConfig,
+    /// <summary>
+    /// Writes everything that can be read from the database to a new file, with new indexes, and puts that in its place
+    /// once it is known to be sound. When it can't be read, the database stays as it is and this throws.
+    /// </summary>
+    private async Task RebuildDatabaseAsync(DatabaseConfiguration databaseConfig,
         IProgress<string>? progress,
         CancellationToken cancellationToken)
     {
-        progress?.Report("Creating new database structure...");
+        var dbFile = Environment.ExpandEnvironmentVariables(databaseConfig.FilePath);
+        var rebuiltFile = $"{dbFile}.rebuilt";
+        File.Delete(rebuiltFile);
 
-        var oldDbFile = Environment.ExpandEnvironmentVariables(databaseConfig.FilePath);
-        var dbDirectory = Path.GetDirectoryName(oldDbFile) ?? throw new InvalidOperationException("Cannot determine database directory");
-        var newDbFile = Path.Join(dbDirectory, "clipmate_new.db");
-
-        // Close connections
-        var optionsBuilder = new DbContextOptionsBuilder<ClipMateDbContext>();
-        optionsBuilder.UseSqlite($"Data Source={oldDbFile}");
-
-        await using (var context = new ClipMateDbContext(optionsBuilder.Options))
+        try
         {
-            try
+            progress?.Report("Copying data to new database...");
+            await using (var connection = CreateMaintenanceConnection(dbFile))
             {
-                await context.Database.CloseConnectionAsync();
+                await connection.OpenAsync(cancellationToken);
+                await using var command = connection.CreateCommand();
+                command.CommandText = "VACUUM INTO $file;";
+                command.Parameters.AddWithValue("$file", rebuiltFile);
+                command.CommandTimeout = 0;
+                await command.ExecuteNonQueryAsync(cancellationToken);
             }
-            catch (Exception ex)
+
+            // The copy takes the indexes over as they are, damage included, so make them again from the data
+            progress?.Report("Rebuilding indexes...");
+            await using (var connection = CreateMaintenanceConnection(rebuiltFile))
             {
-                _logger.LogWarning(ex, "Failed to close database connections for: {DbFile}", oldDbFile);
+                await connection.OpenAsync(cancellationToken);
+                await using var command = connection.CreateCommand();
+                command.CommandText = "REINDEX;";
+                command.CommandTimeout = 0;
+                await command.ExecuteNonQueryAsync(cancellationToken);
             }
+
+            var rebuilt = new DatabaseConfiguration { Name = databaseConfig.Name, FilePath = rebuiltFile };
+            if (await CheckDatabaseIntegrityAsync(rebuilt, progress, cancellationToken) != DatabaseIntegrity.Healthy)
+                throw new InvalidDataException($"The database '{databaseConfig.Name}' is too damaged to rebuild. It has not been changed.");
+
+            progress?.Report("Replacing old database with rebuilt version...");
+            ReplaceDatabaseFile(rebuiltFile, dbFile);
+        }
+        catch
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(rebuiltFile);
+            throw;
         }
 
-        await Task.Delay(100, cancellationToken);
-
-        // Create new database with schema
-        var newConnectionString = $"Data Source={newDbFile}";
-        await using var newConnection = new SqliteConnection(newConnectionString);
-        await newConnection.OpenAsync(cancellationToken);
-
-        // Copy schema and data using SQLite's backup API or SQL commands
-        progress?.Report("Copying data to new database...");
-
-        var oldConnectionString = $"Data Source={oldDbFile}";
-        await using var oldConnection = new SqliteConnection(oldConnectionString);
-        await oldConnection.OpenAsync(cancellationToken);
-
-        // Use SQLite backup API
-        oldConnection.BackupDatabase(newConnection);
-
-        await oldConnection.CloseAsync();
-        await newConnection.CloseAsync();
-
-        // Replace old database with new one
-        progress?.Report("Replacing old database with rebuilt version...");
-        File.Delete(oldDbFile);
-        File.Move(newDbFile, oldDbFile);
-
         progress?.Report("Database rebuilt successfully.");
+    }
+
+    /// <summary>
+    /// Puts <paramref name="newFile" /> in the place of the database file. The old database's write-ahead log must not be
+    /// applied to the new one, but may hold its newest clips, so it is only deleted once the file has been replaced.
+    /// </summary>
+    private static void ReplaceDatabaseFile(string newFile, string dbFile)
+    {
+        // Pooled connections keep the file in use
+        SqliteConnection.ClearAllPools();
+
+        var walFile = $"{dbFile}-wal";
+        var oldWalFile = $"{dbFile}-wal.old";
+        var hasWal = File.Exists(walFile);
+        if (hasWal)
+            File.Move(walFile, oldWalFile, true);
+
+        try
+        {
+            File.Move(newFile, dbFile, true);
+        }
+        catch
+        {
+            if (hasWal)
+                File.Move(oldWalFile, walFile);
+
+            throw;
+        }
+
+        File.Delete(oldWalFile);
+        File.Delete($"{dbFile}-shm");
     }
 
     private static string SanitizeFileName(string fileName)

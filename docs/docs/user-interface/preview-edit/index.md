@@ -42,16 +42,9 @@ To open a floating editor:
 
 ## Editor Toolbar
 
-The text editor has a powerful toolbar with many editing functions. Due to space constraints, the toolbar may be hidden when docked into ClipMate Classic.
+The text editor has a powerful toolbar with many editing functions. To save space, the preview in ClipMate Classic hides it.
 
-To toggle the toolbar:
-1. Right-click within the editor pane
-2. Select the option to show/hide the toolbar
-
-To customize the toolbar:
-1. Right-click on a button or blank space
-2. Select **Customize** from the menu
-3. Choose large or small button sets
+To show or hide it in Classic, choose **View** > **Classic Options** > **Editor Toolbar**.
 
 ## See Also
 

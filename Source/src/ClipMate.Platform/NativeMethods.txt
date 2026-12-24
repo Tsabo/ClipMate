@@ -80,3 +80,4 @@ AppendMenu
 CheckMenuItem
 SetLayeredWindowAttributes
 SetWindowLong
+GetAsyncKeyState

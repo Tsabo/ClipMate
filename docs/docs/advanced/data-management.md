@@ -94,7 +94,7 @@ Deleting clips leaves free space inside the database file, which the file keeps 
 
 Idle maintenance also refreshes each database's search statistics and copies its write-ahead log (the `-wal` file beside the database) back into the database file, so that file stays small.
 
-When ClipMate starts, it runs a quick check of every database for corruption and offers to repair one that fails.
+When ClipMate starts, it runs a quick check of every database for corruption and offers to repair one that fails. If ClipMate can't start, hold **Shift** while it starts to [repair or restore a database](../troubleshooting/startup-recovery.md) before it is opened.
 
 ## Where ClipMate Keeps Its Data
 

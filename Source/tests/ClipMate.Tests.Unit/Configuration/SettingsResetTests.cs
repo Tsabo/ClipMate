@@ -25,7 +25,10 @@ public class SettingsResetTests
                 ClassicWindowHotkey = new WindowStateConfiguration { Left = 10, Top = 20, Width = 300, Height = 400 },
                 ClassicWindowTaskbar = new WindowStateConfiguration { Left = 30, Top = 40 },
                 ExplorerWindow = new WindowStateConfiguration { Width = 900 },
-                ClassicExpandedHeight = 777,
+                ExplorerToolbar = "<explorer />",
+                ClassicToolbar = "<classic />",
+                ClassicPreviewHeight = 777,
+                ClassicShowsEditorToolbar = true,
                 ClassicIsDroppedDown = true,
                 ClassicIsTacked = true,
                 ClipBarLastPosition = "5,6",
@@ -99,7 +102,7 @@ public class SettingsResetTests
         await Assert.That(result.Preferences.ClassicWindowHotkey.Width).IsNull();
         await Assert.That(result.Preferences.ClassicWindowTaskbar.Left).IsNull();
         await Assert.That(result.Preferences.ExplorerWindow.Width).IsNull();
-        await Assert.That(result.Preferences.ClassicExpandedHeight).IsEqualTo(defaults.Preferences.ClassicExpandedHeight);
+        await Assert.That(result.Preferences.ClassicPreviewHeight).IsEqualTo(defaults.Preferences.ClassicPreviewHeight);
         await Assert.That(result.Preferences.ClassicIsDroppedDown).IsFalse();
         await Assert.That(result.Preferences.ClassicIsTacked).IsFalse();
         await Assert.That(result.Preferences.ClipBarLastPosition).IsNull();

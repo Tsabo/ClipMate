@@ -1,3 +1,4 @@
+using ClipMate.App.Helpers;
 using ClipMate.App.Views.Dialogs;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models.Configuration;
@@ -172,6 +173,14 @@ public class DatabaseMaintenanceCoordinator :
     }
 
     /// <summary>
+    /// What to ask before a comprehensive repair, including the clips it deletes.
+    /// </summary>
+    internal static string ComprehensiveRepairQuestion(string databaseName) =>
+        $"This will back up and rebuild the database '{databaseName}', empty its Trashcan, and compact it. "
+        + "The backup goes into the Repair_Backup folder beside the database.\n\n"
+        + "This may take several minutes.\n\nContinue?";
+
+    /// <summary>
     /// Handles ComprehensiveRepairRequestedEvent from menu.
     /// </summary>
     public void Receive(ComprehensiveRepairRequestedEvent message)
@@ -184,7 +193,7 @@ public class DatabaseMaintenanceCoordinator :
                     return;
 
                 var result = ThemedMessageBox.Show(
-                    $"This will back up, export, and rebuild the database '{currentDb.Name}'.\n\nThis process may take several minutes.\n\nContinue?",
+                    ComprehensiveRepairQuestion(currentDb.Name),
                     "Comprehensive Repair",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning);
@@ -193,7 +202,8 @@ public class DatabaseMaintenanceCoordinator :
                     return;
 
                 var progress = new Progress<string>(p => _logger.LogInformation("Comprehensive Repair: {Message}", p));
-                await _maintenanceService.ComprehensiveRepairDatabaseAsync(currentDb, progress);
+                await _databaseManager.WhileClosedAsync(_configurationService.Configuration, currentDb,
+                    () => _maintenanceService.ComprehensiveRepairDatabaseAsync(currentDb, progress));
                 await _configurationService.SaveAsync(); // The repair compacted the database: remember when
 
                 ThemedMessageBox.Show("Comprehensive database repair completed successfully.", "Repair Complete", MessageBoxButton.OK, MessageBoxImage.Information);

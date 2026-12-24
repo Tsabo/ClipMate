@@ -5,28 +5,16 @@ title: View Mode
 
 # 🖼️ View Mode
 
-This Explorer-only button toggles the ClipList between Detail View and Thumbnail View.
+This button switches the ClipList between Detail View and Thumbnail View. Only ClipMate Explorer has it.
 
-## Views
-
-### Detail View (Default)
-Shows clips in a multi-column list with sortable columns:
-- Title
-- Date/Time
-- Creator (source application)
-- Source URL
-- Available formats
-- And more
-
-### Thumbnail View
-Displays bitmap and text clips as graphic thumbnails, providing a visual preview of clip contents. This is especially useful when working with:
-- Clip art collections
-- Screenshots
-- Image libraries
+- **Detail View** lists the clips in rows, with columns such as the title, date and size. This is the default.
+- **Thumbnail View** shows each clip as a small preview: its picture, or the start of its text. This is useful for screenshots and other images.
 
 ## Usage
 
-Click the **View Mode** button (at the far right of the Explorer toolbar) to toggle between views.
+Click the **View Mode** button at the far right of the Explorer toolbar to switch to the other view. The button is highlighted while the ClipList shows thumbnails. You can also select **View** > **Thumbnails**.
+
+ClipMate remembers the view for the next time it starts.
 
 ## See Also
 
