@@ -2,6 +2,7 @@ using System.Windows.Threading;
 using ClipMate.App.Models;
 using ClipMate.App.Services;
 using ClipMate.Core.Events;
+using ClipMate.Core.Helpers;
 using ClipMate.Core.Models.Networking;
 using ClipMate.Core.Models.Search;
 using ClipMate.Core.Services;
@@ -87,7 +88,7 @@ internal sealed class DatabaseSearchRunner(
         }, cancellationToken);
 
         if (collectionService.GetActiveDatabaseKey() is { Length: > 0 } databaseKey)
-            ShowResults(databaseKey, query, matches, true);
+            ShowResults(databaseKey, query, filters, matches, true);
 
         return matches;
     }
@@ -107,7 +108,7 @@ internal sealed class DatabaseSearchRunner(
             return database.SearchAsync(database.Remote == null ? filters : WithoutLocalOnlyFilters(filters), cancellationToken: cancellationToken);
         }, cancellationToken);
 
-        ShowResults(databaseKey, query, matches, selectsNode);
+        ShowResults(databaseKey, query, filters, matches, selectsNode);
         return matches;
     }
 
@@ -148,13 +149,14 @@ internal sealed class DatabaseSearchRunner(
     /// kept with their clips, as they can't be read again by ID; the one place search reads Remote (spec Q22 exception,
     /// see database-seam ticket 09).
     /// </summary>
-    private void ShowResults(string databaseKey, string query, SearchMatches matches, bool selectsNode)
+    private void ShowResults(string databaseKey, string query, SearchFilters filters, SearchMatches matches, bool selectsNode)
     {
         var clipIds = matches.Clips.Select(p => p.Id).ToList();
+        var words = SearchWords.From(filters);
         if (RemoteDatabaseKey.TryParse(databaseKey, out var address))
-            remoteSearchResultsCache.SetResults(address, new RemoteSearchResult(query, matches.Clips, matches.TotalMatches));
+            remoteSearchResultsCache.SetResults(address, new RemoteSearchResult(query, matches.Clips, matches.TotalMatches) { Words = words });
         else
-            searchResultsCache.SetResults(databaseKey, new SearchResult(query, clipIds));
+            searchResultsCache.SetResults(databaseKey, new SearchResult(query, clipIds) { Words = words });
 
         messenger.Send(new SearchExecutedEvent(databaseKey, query, clipIds) { SelectsNode = selectsNode });
     }

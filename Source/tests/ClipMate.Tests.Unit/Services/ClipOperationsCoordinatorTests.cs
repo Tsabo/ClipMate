@@ -606,6 +606,47 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         await Assert.That(_undoService.LastChange).IsNotNull();
     }
 
+    [Test]
+    [Arguments("  Dear\r\n  Ann,  ", "Dear Ann,")]
+    [Arguments("0123456789012345678901234567890123456789012345678901234567890123456789", "012345678901234567890123456789012345678901234567890123456789")]
+    public async Task SetClipTitle_SelectedText_BecomesTheTitleOnOneLine(string selected, string expected)
+    {
+        // Arrange
+        var clip = AddSelectedClip("Title");
+        _mockClipListViewModel.CurrentDatabaseKey = "local";
+        var stored = new Clip { Id = clip.Id, Title = "Title" };
+        A.CallTo(() => _mockClipService.GetByIdAsync("local", clip.Id, A<CancellationToken>._)).Returns(stored);
+
+        // Act
+        _coordinator.Receive(new SetClipTitleRequestedEvent("local", clip.Id, selected));
+
+        // Assert
+        A.CallTo(() => _mockClipService.UpdateAsync("local", A<Clip>.That.Matches(p => p.Title == expected && p.CustomTitle), A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
+        await Assert.That(clip.Title).IsEqualTo(expected);
+        await Assert.That(clip.CustomTitle).IsTrue();
+    }
+
+    [Test]
+    [Arguments(" \r\n", false, false)]
+    [Arguments("Secret", true, false)]
+    [Arguments("Text", false, true)]
+    public async Task SetClipTitle_NothingSelectedOrEncryptedOrReadOnly_ChangesNothing(string selected, bool isEncrypted, bool isReadOnly)
+    {
+        // Arrange
+        var clip = AddSelectedClip("Title");
+        A.CallTo(() => _mockClipService.GetByIdAsync("local", clip.Id, A<CancellationToken>._))
+            .Returns(new Clip { Id = clip.Id, Title = "Title", Encrypted = isEncrypted });
+        A.CallTo(() => _mockCollectionService.AnyReadOnlyAsync(A<string>._, A<IEnumerable<Guid?>>._, A<CancellationToken>._)).Returns(isReadOnly);
+
+        // Act
+        _coordinator.Receive(new SetClipTitleRequestedEvent("local", clip.Id, selected));
+
+        // Assert
+        A.CallTo(() => _mockClipService.UpdateAsync(A<string>._, A<Clip>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(clip.Title).IsEqualTo("Title");
+    }
+
     private Clip AddSelectedClip(string title)
     {
         var clip = new Clip { Id = Guid.NewGuid(), Title = title };

@@ -161,6 +161,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
                 if (SelectedNode == existingNode)
                 {
                     _logger.LogInformation("Search results node already selected, manually triggering refresh");
+                    ShowSearchWords(existingNode);
                     _messenger.Send(new SearchResultsSelectedEvent(message.DatabaseKey, searchResult.Query, searchResult.ClipIds));
                 }
                 else if (message.SelectsNode)
@@ -196,6 +197,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
     protected void OnSelectedNodeChanged(TreeNodeBase? value)
     {
         _logger.LogInformation("Selection changed: NodeType={NodeType}", value?.GetType().Name ?? "null");
+        ShowSearchWords(value);
 
         // A Remote Database is read-only: selecting it must never make it the active collection (the capture target)
         if (value is RemoteSearchResultsTreeNode remoteSearchNode)
@@ -284,6 +286,25 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
 
             // Database and VirtualCollectionsContainer nodes don't trigger selection changes
         }
+    }
+
+    /// <summary>
+    /// Highlights what was searched for in the clips of <paramref name="node" /> if it holds search results, else nothing.
+    /// </summary>
+    private void ShowSearchWords(TreeNodeBase? node)
+    {
+        // These leave the clip list as it is
+        if (node is null or DatabaseTreeNode or VirtualCollectionsContainerNode)
+            return;
+
+        _searchResultsCache.ShownWords = node switch
+        {
+            SearchResultsVirtualCollectionNode local => local.SearchResult?.Words ?? [],
+            RemoteSearchResultsTreeNode remote => remote.Result?.Words ?? [],
+            var _ => [],
+        };
+
+        _messenger.Send(new SearchWordsChangedEvent(_searchResultsCache.ShownWords));
     }
 
     /// <summary>
@@ -483,7 +504,10 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
         databaseNode.IsExpanded = true;
 
         if (SelectedNode == searchNode)
+        {
+            ShowSearchWords(searchNode);
             _messenger.Send(new RemoteSearchResultsSelectedEvent(address, result));
+        }
         else if (selectsNode)
             SelectedNode = searchNode;
     }

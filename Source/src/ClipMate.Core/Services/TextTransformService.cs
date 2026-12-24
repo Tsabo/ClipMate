@@ -274,6 +274,64 @@ public class TextTransformService
     }
 
     /// <summary>
+    /// Encodes or decodes text as Base64 or for web addresses.
+    /// </summary>
+    /// <returns>The changed text, or null if <paramref name="text" /> isn't the Base64 of a text.</returns>
+    public string? ConvertEncoding(string text, TextEncodingOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return operation switch
+        {
+            TextEncodingOperation.Base64Encode => Convert.ToBase64String(Encoding.UTF8.GetBytes(text)),
+            TextEncodingOperation.Base64Decode => DecodeBase64(text),
+            TextEncodingOperation.UrlEncode => Uri.EscapeDataString(text),
+            TextEncodingOperation.UrlDecode => Uri.UnescapeDataString(text),
+            var _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, null),
+        };
+    }
+
+    /// <summary>
+    /// Decodes Base64 with or without line breaks and padding, and the form used in web addresses (- and _ for + and /).
+    /// </summary>
+    private static string? DecodeBase64(string text)
+    {
+        var base64 = new StringBuilder(text.Length + 2);
+        foreach (var item in text.Where(p => !char.IsWhiteSpace(p)))
+        {
+            base64.Append(item switch
+            {
+                '-' => '+',
+                '_' => '/',
+                var _ => item,
+            });
+        }
+
+        while (base64.Length % 4 != 0 && base64[^1] != '=')
+            base64.Append('=');
+
+        var bytes = new byte[base64.Length / 4 * 3 + 3];
+        if (!Convert.TryFromBase64String(base64.ToString(), bytes, out var count) || count == 0)
+            return null;
+
+        string decoded;
+        try
+        {
+            decoded = new UTF8Encoding(false, true).GetString(bytes, 0, count);
+        }
+        catch (DecoderFallbackException)
+        {
+            // Older programs, ClipMate 7 among them, encoded one byte per character
+            decoded = Encoding.Latin1.GetString(bytes, 0, count);
+        }
+
+        // A picture or program, say, rather than a text
+        return decoded.Any(p => char.IsControl(p) && p is not ('\t' or '\r' or '\n'))
+            ? null
+            : decoded;
+    }
+
+    /// <summary>
     /// Shifts each line one column left, as ClipMate 7's Shift Left does: removes one leading space (or tab) from each
     /// line that starts with one. With <paramref name="anyCharacter" />, removes the first character of every line
     /// whatever it is, which strips a column of "&gt;" from quoted email.

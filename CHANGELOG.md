@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drag Clips Into Other Programs** - Drag clips from the clip list into an email, a document or any other program that accepts them. A clip that's encrypted and locked gives nothing until you unlock it.
 - **Copy Here and Move Here** - Drag clips onto a collection with the right mouse button to choose between copying and moving them. The clips of a read-only database can be copied this way.
 - **Collections Inside Collections** - Hold **Alt** and drag a collection onto another to put it inside, or onto the database to take it out again, as in ClipMate 7.
+- **Search Words Highlighted** - A clip opened from the results of ClipMate's Search shows what you searched for already highlighted, like Visual Studio Code's search across files. The highlight looks different from that of **Find and Replace** on the editor toolbar and goes away when you select another collection.
+- **Base64 and URL Encoding** - **Transform** > **Encoding** on the editor toolbar encodes or decodes the selected text, or all of it, as Base64 or for web addresses.
+- **Set As Title** - A button on the editor toolbar makes the selected text the clip's title.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed

@@ -11,6 +11,12 @@ public sealed class SearchResultsCache
     private readonly Dictionary<string, SearchResult> _cache = new();
 
     /// <summary>
+    /// The words of the search whose results the clip list shows, or none when it shows no search results. A viewer opened
+    /// later starts from these; <see cref="Events.SearchWordsChangedEvent" /> tells the open ones.
+    /// </summary>
+    public IReadOnlyList<string> ShownWords { get; set; } = [];
+
+    /// <summary>
     /// Stores search results for a specific database.
     /// Overwrites any previous results for that database.
     /// </summary>

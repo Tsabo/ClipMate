@@ -36,7 +36,14 @@ The editor toolbar provides quick access to many text manipulation features:
 | **Highlight URLs** | Makes URLs clickable |
 | **Highlight HTML** | Syntax highlights HTML tags |
 | **Encrypt/Decrypt** | Secures sensitive data |
-| **Base64** | Encode/decode Base64 |
+| **Encoding** | Under **Transform**. **Base64 Encode**, **Base64 Decode**, **URL Encode** and **URL Decode** change the selection, or all the text if nothing is selected. If text isn't valid Base64, or holds something other than text, ClipMate says so and leaves it as it is |
+| **Set As Title** | Makes the selected text the clip's title, up to 60 characters. The title then stays the same when you edit the clip. Not available for encrypted clips, because the title you choose isn't encrypted |
+
+## Search Words
+
+When you select a clip in the results of a [search](../main-toolbar/search.md), ClipMate highlights every place where the words you searched for in the title or text appear, and scrolls to the first one. The highlight is a blue box, so you can tell it from the orange matches of **Find and Replace** on the editor toolbar, and you can use both at once.
+
+The highlight stays while you go through the results and goes away when you select another collection.
 
 ## Change the Case of Whole Clips
 

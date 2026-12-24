@@ -28,6 +28,7 @@ namespace ClipMate.App.Services;
 public class ClipOperationsCoordinator :
     IRecipient<DeleteClipsRequestedEvent>,
     IRecipient<RenameClipRequestedEvent>,
+    IRecipient<SetClipTitleRequestedEvent>,
     IRecipient<CopyToCollectionRequestedEvent>,
     IRecipient<CopyToLocalRequestedEvent>,
     IRecipient<MoveToCollectionRequestedEvent>,
@@ -120,6 +121,7 @@ public class ClipOperationsCoordinator :
         // Register for all clip operation events
         _messenger.Register<DeleteClipsRequestedEvent>(this);
         _messenger.Register<RenameClipRequestedEvent>(this);
+        _messenger.Register<SetClipTitleRequestedEvent>(this);
         _messenger.Register<CopyToCollectionRequestedEvent>(this);
         _messenger.Register<CopyToLocalRequestedEvent>(this);
         _messenger.Register<MoveToCollectionRequestedEvent>(this);
@@ -1660,6 +1662,71 @@ public class ClipOperationsCoordinator :
         {
             _logger.LogError(ex, "Failed to show rename dialog");
             SendStatus("Error showing rename dialog", true);
+        }
+    }
+
+    /// <summary>
+    /// The longest title taken from a clip's text, as in ClipMate 7.
+    /// </summary>
+    private const int _maxTitleLength = 60;
+
+    /// <summary>
+    /// Handles SetClipTitleRequestedEvent: the start of the text selected in the editor becomes the clip's title. Like a
+    /// title typed with Change Title, it no longer follows the text.
+    /// </summary>
+    public async void Receive(SetClipTitleRequestedEvent message)
+    {
+        var title = string.Join(' ', message.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (title.Length > _maxTitleLength)
+            title = title[..(char.IsHighSurrogate(title[_maxTitleLength - 1]) ? _maxTitleLength - 1 : _maxTitleLength)].TrimEnd();
+
+        if (title.Length == 0)
+        {
+            SendStatus("Select the text to use as the title first");
+            return;
+        }
+
+        try
+        {
+            // An edit saved later could otherwise bring the old title back
+            await SaveClipEditsAsync();
+
+            var clip = await _clipService.GetByIdAsync(message.DatabaseKey, message.ClipId);
+            if (clip == null)
+            {
+                SendStatus("The title wasn't changed: the clip was deleted", true);
+                return;
+            }
+
+            if (clip.Encrypted)
+            {
+                SendStatus(EncryptionMessages.TitleNotEncrypted, true);
+                return;
+            }
+
+            if (await _collectionService.AnyReadOnlyAsync(message.DatabaseKey, [clip.CollectionId]))
+            {
+                SendStatus(CollectionMessages.ReadOnly, true);
+                return;
+            }
+
+            clip.Title = title;
+            clip.CustomTitle = true;
+            await _clipService.UpdateAsync(message.DatabaseKey, clip);
+
+            if (_clipListViewModel.CurrentDatabaseKey == message.DatabaseKey && _clipListViewModel.Clips.FirstOrDefault(p => p.Id == clip.Id) is { } shown)
+            {
+                shown.Title = title;
+                shown.CustomTitle = true;
+            }
+
+            _messenger.Send(new ClipUpdatedMessage(clip.Id, title));
+            SendStatus("Changed the clip's title");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to set the title of clip {ClipId} from its text", message.ClipId);
+            SendStatus("Error changing the title", true);
         }
     }
 

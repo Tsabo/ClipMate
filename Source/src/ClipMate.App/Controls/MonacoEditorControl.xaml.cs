@@ -850,6 +850,29 @@ public partial class MonacoEditorControl
     }
 
     /// <summary>
+    /// Highlights every occurrence of <paramref name="words" /> in the text, in any case, until other text is loaded or this
+    /// is called again. The highlight is separate from that of Find and stays while the text is edited.
+    /// </summary>
+    /// <param name="words">The words, or none to remove the highlight.</param>
+    /// <param name="reveal">Whether to scroll to the first occurrence.</param>
+    public async Task<bool> HighlightWordsAsync(IReadOnlyList<string> words, bool reveal)
+    {
+        if (!IsInitialized)
+            return false;
+
+        try
+        {
+            var result = await EditorWebView.ExecuteScriptAsync($"highlightWords({JsonSerializer.Serialize(words)}, {(reveal ? "true" : "false")})");
+            return result == "true";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to highlight words");
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Gets the currently selected text in the editor.
     /// </summary>
     public async Task<string> GetSelectedTextAsync()

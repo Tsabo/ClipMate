@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using ClipMate.Core.Events;
+using ClipMate.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
+using ModifierKeys = System.Windows.Input.ModifierKeys;
 
 namespace ClipMate.App.ViewModels;
 
@@ -71,6 +73,10 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     public Action<string>? OnRemoveLineBreaksRequested { get; set; }
 
     public Action<string>? OnConvertCaseRequested { get; set; }
+
+    public Action<TextEncodingOperation>? OnConvertEncodingRequested { get; set; }
+
+    public Action? OnSetAsTitleRequested { get; set; }
 
     public Action? OnTrimRequested { get; set; }
 
@@ -162,6 +168,20 @@ public partial class ClipViewerToolbarViewModel : ObservableObject
     {
         _logger.LogDebug("Convert case requested: {CaseType}", caseType);
         OnConvertCaseRequested?.Invoke(caseType);
+    }
+
+    [RelayCommand]
+    private void ConvertEncoding(TextEncodingOperation operation)
+    {
+        _logger.LogDebug("Convert encoding requested: {Operation}", operation);
+        OnConvertEncodingRequested?.Invoke(operation);
+    }
+
+    [RelayCommand]
+    private void SetAsTitle()
+    {
+        _logger.LogDebug("Set as title requested");
+        OnSetAsTitleRequested?.Invoke();
     }
 
     // Ctrl removes the first character of each line whatever it is, as in ClipMate 7
