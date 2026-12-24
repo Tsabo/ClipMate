@@ -17,7 +17,7 @@ ClipMate Explorer and ClipMate Classic each keep their own toolbar layout. To ch
 2. Change the toolbar while that window is open:
    - To move a button, drag it along the toolbar.
    - To remove a button, drag it off the toolbar.
-   - To add a button, drag it from the **Commands** tab to the toolbar. The tab lists the menu commands too.
+   - To add a button, drag it from the **Commands** tab to the toolbar. **Not on Toolbar** lists the buttons and menu commands you can still add, and changes as you add and remove buttons. The other categories list the commands of each menu, whether or not they are on a toolbar.
    - To make the icons larger or smaller, use **Large icons in Toolbars** on the **Options** tab.
    - To make a toolbar of your own, select **New** on the **Toolbars** tab.
 3. Select **Close**.

@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Windows.Threading;
 using DevExpress.Xpf.Bars;
+using DevExpress.Xpf.Bars.Customization;
 using Microsoft.Extensions.Logging;
 
 namespace ClipMate.App.Services;
@@ -14,10 +15,13 @@ namespace ClipMate.App.Services;
 /// </summary>
 public sealed class ToolbarLayout
 {
+    private readonly ToolbarCommands _commands;
     private readonly ILogger? _logger;
     private readonly BarManager _manager;
     private readonly HashSet<string> _menuNames = new(StringComparer.Ordinal);
     private readonly Action<string> _save;
+    private ToolbarCommandList? _commandList;
+    private CommandsCustomizationControl? _customizedControl;
     private bool _isBusy;
     private bool _isSavePending;
     private string _saved = string.Empty;
@@ -36,6 +40,8 @@ public sealed class ToolbarLayout
 
         foreach (var bar in _manager.Bars)
             NameLinks(bar.ItemLinks, BarItemNames.ForBar(bar), bar.IsMainMenu);
+
+        _commands = new ToolbarCommands(_manager);
     }
 
     /// <summary>
@@ -54,6 +60,7 @@ public sealed class ToolbarLayout
         var customizations = _manager.RuntimeCustomizations;
 
         Restore(layout);
+        _commands.AddCategories();
         customizations.CollectionChanged += OnCustomizationsChanged;
         helper.IsCustomizationModeChanged += (_, _) => QueueSave();
     }
@@ -85,7 +92,20 @@ public sealed class ToolbarLayout
     /// <summary>
     /// Opens DevExpress's Customize window.
     /// </summary>
-    public void Customize() => _manager.CustomizationHelper.ShowCustomizationWindow();
+    public void Customize()
+    {
+        _manager.CustomizationHelper.ShowCustomizationWindow();
+        ShowCategories();
+    }
+
+    private void ShowCategories()
+    {
+        if (_manager.CustomizationHelper.CustomizationControl?.CommandsCustomizationControl is not { } control || control == _customizedControl)
+            return;
+
+        _customizedControl = control;
+        _commandList = new ToolbarCommandList(control, _commands);
+    }
 
     /// <summary>
     /// Puts every button back where it comes.
@@ -166,6 +186,10 @@ public sealed class ToolbarLayout
             }
 
             Save();
+
+            // A toolbar's right-click menu opens the window too
+            ShowCategories();
+            _commandList?.Refresh();
         }, DispatcherPriority.Background);
     }
 

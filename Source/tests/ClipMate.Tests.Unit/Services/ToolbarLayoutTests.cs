@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Threading;
 using ClipMate.App.Services;
+using CommunityToolkit.Mvvm.Input;
 using DevExpress.Xpf.Bars;
 using TUnit.Core.Executors;
 
@@ -46,7 +47,7 @@ public class ToolbarLayoutTests
 
         // Assert
         await Assert.That(second.Shown).IsEqualTo("Delete,Print,Exit");
-        await Assert.That(second.ShownInMenu).IsEqualTo("Rename,Exit");
+        await Assert.That(second.ShownInMenu).IsEqualTo("Rename,Exit,_Sort");
     }
 
     [Test]
@@ -120,7 +121,7 @@ public class ToolbarLayoutTests
 
         // Assert
         await Assert.That(bars.Shown).IsEqualTo("Delete,Print");
-        await Assert.That(bars.ShownInMenu).IsEqualTo("Rename,Exit");
+        await Assert.That(bars.ShownInMenu).IsEqualTo("Rename,Exit,_Sort");
     }
 
     [Test]
@@ -150,8 +151,69 @@ public class ToolbarLayoutTests
         bars.Finish();
 
         // Assert
-        await Assert.That(bars.ShownInMenu).IsEqualTo("Rename,Exit");
+        await Assert.That(bars.ShownInMenu).IsEqualTo("Rename,Exit,_Sort");
         await Assert.That(bars.Saved).IsEmpty();
+    }
+
+    [Test]
+    [TestExecutor<STAThreadExecutor>]
+    public async Task NotOnToolbar_FollowsEveryChange()
+    {
+        // Arrange
+        using var bars = new Bars(string.Empty, "Delete", "Print", "Search");
+
+        // Act
+        var before = bars.Listed(ToolbarCommands.NotOnToolbar);
+        bars.Remove("Delete");
+        bars.Hide("Search");
+        var removed = bars.Listed(ToolbarCommands.NotOnToolbar);
+        bars.AddMenuCommand();
+        bars.Finish();
+        var added = bars.Listed(ToolbarCommands.NotOnToolbar);
+        using var restarted = new Bars(bars.Saved, "Delete", "Print", "Search");
+        var restored = restarted.Listed(ToolbarCommands.NotOnToolbar);
+        restarted.Layout.Reset();
+        restarted.Finish();
+
+        // Assert
+        await Assert.That(before).IsEqualTo("Exit,Rename,Sort: Up");
+        await Assert.That(removed).IsEqualTo("Delete,Exit,Rename,Search,Sort: Up");
+        await Assert.That(added).IsEqualTo("Delete,Rename,Search,Sort: Up");
+        await Assert.That(restored).IsEqualTo(added);
+        await Assert.That(restarted.Listed(ToolbarCommands.NotOnToolbar)).IsEqualTo(before);
+    }
+
+    [Test]
+    [TestExecutor<STAThreadExecutor>]
+    public async Task Categories_ListCommandsByMenu()
+    {
+        // Arrange
+        using var bars = new Bars(string.Empty, "Delete", "Print");
+
+        // Act and assert
+        await Assert.That(bars.CategoryNames).IsEqualTo("Not on Toolbar,All Commands,File,Toolbar Only");
+        await Assert.That(bars.Listed("File")).IsEqualTo("Exit,Rename,Sort: Up");
+        await Assert.That(bars.Listed(ToolbarCommands.ToolbarOnly)).IsEqualTo("Delete,Print");
+        await Assert.That(bars.Listed(ToolbarCommands.All)).IsEqualTo("Delete,Exit,Print,Rename,Sort: Up");
+    }
+
+    [Test]
+    [TestExecutor<STAThreadExecutor>]
+    public async Task Categories_ButtonAndMenuEntryOfOneCommand_AreListedOnceUnderTheMenu()
+    {
+        // Arrange
+        using var bars = new Bars(string.Empty, "Leave", "Print");
+        bars.GiveSameCommand("Leave", "Exit");
+
+        // Act
+        var before = bars.Listed(ToolbarCommands.NotOnToolbar);
+        bars.Remove("Leave");
+
+        // Assert
+        await Assert.That(before).IsEqualTo("Rename,Sort: Up");
+        await Assert.That(bars.Listed("File")).IsEqualTo("Leave,Rename,Sort: Up");
+        await Assert.That(bars.Listed(ToolbarCommands.ToolbarOnly)).IsEqualTo("Print");
+        await Assert.That(bars.Listed(ToolbarCommands.NotOnToolbar)).IsEqualTo("Leave,Rename,Sort: Up");
     }
 
     /// <summary>
@@ -173,6 +235,10 @@ public class ToolbarLayoutTests
 
             _menu.Items.Add(new BarButtonItem { Content = "Rename" });
             _menu.Items.Add(new BarButtonItem { Content = "Exit" });
+            _menu.Items.Add(new BarItemSeparator());
+            var subMenu = new BarSubItem { Content = "_Sort" };
+            subMenu.Items.Add(new BarButtonItem { Content = "Up" });
+            _menu.Items.Add(subMenu);
             var mainMenu = new Bar { Caption = "Main Menu", IsMainMenu = true };
             mainMenu.Items.Add(_menu);
             _manager.Bars.Add(_toolbar);
@@ -201,7 +267,24 @@ public class ToolbarLayoutTests
 
         public string ShownInMenu => ShownIn(_menu.ItemLinks);
 
+        public string CategoryNames => string.Join(",", OwnCategories.Select(NameOf));
+
+        // DevExpress has two of its own
+        private IEnumerable<BarManagerCategory> OwnCategories => _manager.Categories.OfType<ToolbarCommandCategory>().OrderBy(p => p.Caption, StringComparer.Ordinal);
+
         public void Dispose() => _window.Close();
+
+        public string Listed(string category) => string.Join(",", OwnCategories.Single(p => NameOf(p) == category).GetBarItems().Select(p => p.CustomizationContent ?? p.Content));
+
+        public void GiveSameCommand(string button, string menuEntry)
+        {
+            var command = new RelayCommand(() => { });
+            Link(_toolbar.ItemLinks, button).Item.Command = command;
+            Link(_menu.ItemLinks, menuEntry).Item.Command = command;
+        }
+
+        // Without the number that puts them in order
+        private static string NameOf(BarManagerCategory category) => category.Caption[3..];
 
         public void Remove(string name) => Change("OnRemoveLink", Link(_toolbar.ItemLinks, name), true);
 
@@ -221,7 +304,7 @@ public class ToolbarLayoutTests
         public void Finish() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
         private static string ShownIn(BarItemLinkCollection links) =>
-            string.Join(",", links.OfType<BarItemLink>().Where(p => p is { IsVisible: true, IsRemoved: false }).Select(p => p.Item.Content));
+            string.Join(",", links.OfType<BarItemLink>().Where(p => p is { IsVisible: true, IsRemoved: false, Item.Content: not null }).Select(p => p.Item.Content));
 
         private static BarItemLink Link(BarItemLinkCollection links, string name) =>
             links.OfType<BarItemLink>().First(p => Equals(p.Item.Content, name) && !p.IsRemoved);
