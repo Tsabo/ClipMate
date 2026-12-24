@@ -18,7 +18,7 @@ Click the **Search** button to open the Search dialog.
 | Method | Action |
 |--------|--------|
 | Menu | **View → Find** |
-| Keyboard | **Ctrl+F** |
+| Keyboard | **Ctrl+F**, unless you're in the text editor, where it searches [the clip you're viewing](../preview-edit/text-tab.md) |
 
 ## Search Capabilities
 

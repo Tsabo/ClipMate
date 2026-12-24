@@ -29,6 +29,20 @@ public interface ICurrentClipWriter
     Task<Clip?> LoadAsync(string databaseKey, Guid clipId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Loads stored clips with their content for a drag into another program: one clip as it is, or the text of several
+    /// as one clip, a line break apart. Locked clips are left out. Nothing is said in the status bar, so it can run while
+    /// the UI thread waits.
+    /// </summary>
+    /// <returns>The clip, or null when there is nothing to offer.</returns>
+    Task<Clip?> LoadForDragAsync(string databaseKey, IReadOnlyList<Guid> clipIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The Formats a drag offers other programs for a clip from <see cref="LoadForDragAsync" />: those a copy would put on
+    /// the clipboard, with the Outbound Filter applied. The Current Clip stays as it is. None for a locked clip.
+    /// </summary>
+    IReadOnlyList<ClipboardFormatData> GetFormatsToDrag(Clip clip);
+
+    /// <summary>
     /// Puts content that isn't a stored clip (or one already prepared, such as Power Paste's waiting clip) on the
     /// clipboard as it is, without loading it or applying the template, and makes it the Current Clip. Does nothing for a
     /// clip that was locked meanwhile.

@@ -28,6 +28,7 @@ namespace ClipMate.App.Services;
 public class ClipOperationsCoordinator :
     IRecipient<DeleteClipsRequestedEvent>,
     IRecipient<RenameClipRequestedEvent>,
+    IRecipient<SetClipTitleRequestedEvent>,
     IRecipient<CopyToCollectionRequestedEvent>,
     IRecipient<CopyToLocalRequestedEvent>,
     IRecipient<MoveToCollectionRequestedEvent>,
@@ -55,7 +56,9 @@ public class ClipOperationsCoordinator :
     IRecipient<EncryptionKeyExpiredEvent>,
     IRecipient<ShowEncryptionCancelledEvent>,
     IRecipient<ConvertFilePointerRequestedEvent>,
-    IRecipient<MoveClipSortOrderRequestedEvent>
+    IRecipient<MoveClipSortOrderRequestedEvent>,
+    IRecipient<MoveClipsInListRequestedEvent>,
+    IRecipient<DropClipsOnCollectionRequestedEvent>
 {
     // The clip list's icon for a macro clip
     private const string _macroIcon = "⌨";
@@ -118,6 +121,7 @@ public class ClipOperationsCoordinator :
         // Register for all clip operation events
         _messenger.Register<DeleteClipsRequestedEvent>(this);
         _messenger.Register<RenameClipRequestedEvent>(this);
+        _messenger.Register<SetClipTitleRequestedEvent>(this);
         _messenger.Register<CopyToCollectionRequestedEvent>(this);
         _messenger.Register<CopyToLocalRequestedEvent>(this);
         _messenger.Register<MoveToCollectionRequestedEvent>(this);
@@ -145,6 +149,8 @@ public class ClipOperationsCoordinator :
         _messenger.Register<ShowEncryptionCancelledEvent>(this);
         _messenger.Register<ConvertFilePointerRequestedEvent>(this);
         _messenger.Register<MoveClipSortOrderRequestedEvent>(this);
+        _messenger.Register<MoveClipsInListRequestedEvent>(this);
+        _messenger.Register<DropClipsOnCollectionRequestedEvent>(this);
 
         // The clip list shows the clip waiting to be pasted, and views the Fragment waiting in it
         _powerPaste.PositionChanged += OnPowerPastePositionChanged;
@@ -607,50 +613,80 @@ public class ClipOperationsCoordinator :
             return;
         }
 
+        await CopyClipsAsync(sourceDatabaseKey, selectedClips.Select(p => p.Id).ToList(), dialog.SelectedDatabaseKey, dialog.SelectedCollectionId.Value);
+    }
+
+    /// <summary>
+    /// Handles DropClipsOnCollectionRequestedEvent: moves or copies clips to the collection they were dropped on.
+    /// </summary>
+    public async void Receive(DropClipsOnCollectionRequestedEvent message)
+    {
+        if (message.IsCopy)
+            await CopyClipsAsync(message.SourceDatabaseKey, message.ClipIds, message.TargetDatabaseKey, message.TargetCollectionId);
+        else
+            await MoveClipsAsync(message.SourceDatabaseKey, message.ClipIds, message.TargetDatabaseKey, message.TargetCollectionId);
+    }
+
+    private async Task CopyClipsAsync(string sourceDatabaseKey, IReadOnlyList<Guid> clipIds, string targetDatabaseKey, Guid collectionId)
+    {
         try
         {
-            var targetDatabaseKey = dialog.SelectedDatabaseKey;
+            await SaveClipEditsAsync();
             var isCrossDatabase = !sourceDatabaseKey.Equals(targetDatabaseKey, StringComparison.OrdinalIgnoreCase);
-
-            var copiedCount = 0;
-
-            foreach (var item in selectedClips)
+            foreach (var item in clipIds)
             {
                 if (isCrossDatabase)
-                {
-                    await _clipService.CopyClipCrossDatabaseAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        targetDatabaseKey,
-                        dialog.SelectedCollectionId.Value);
-                }
+                    await _clipService.CopyClipCrossDatabaseAsync(sourceDatabaseKey, item, targetDatabaseKey, collectionId);
                 else
-                {
-                    await _clipService.CopyClipAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        dialog.SelectedCollectionId.Value);
-                }
-
-                copiedCount++;
+                    await _clipService.CopyClipAsync(sourceDatabaseKey, item, collectionId);
             }
 
             var databaseMessage = isCrossDatabase
                 ? " (cross-database)"
                 : string.Empty;
 
-            SendStatus($"Copied {copiedCount} clip(s){databaseMessage}");
-
-            // Request clip list reload
-            _messenger.Send(new ReloadClipsRequestedEvent());
-
-            _logger.LogInformation("Copied {Count} clip(s) to collection {CollectionId}", copiedCount, dialog.SelectedCollectionId.Value);
+            SendStatus($"Copied {clipIds.Count} clip(s){databaseMessage}");
+            _logger.LogInformation("Copied {Count} clip(s) to collection {CollectionId}", clipIds.Count, collectionId);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to copy clips to collection");
             SendStatus("Error copying clips", true);
         }
+
+        // Also after an error: the clips before it were copied
+        _messenger.Send(new ReloadClipsRequestedEvent());
+    }
+
+    private async Task MoveClipsAsync(string sourceDatabaseKey, IReadOnlyList<Guid> clipIds, string targetDatabaseKey, Guid collectionId)
+    {
+        try
+        {
+            await SaveClipEditsAsync();
+            var isCrossDatabase = !sourceDatabaseKey.Equals(targetDatabaseKey, StringComparison.OrdinalIgnoreCase);
+            if (isCrossDatabase)
+            {
+                foreach (var item in clipIds)
+                    await _clipService.MoveClipCrossDatabaseAsync(sourceDatabaseKey, item, targetDatabaseKey, collectionId);
+            }
+            else
+                await _clipService.MoveClipsToCollectionAsync(sourceDatabaseKey, clipIds.ToList(), collectionId);
+
+            var databaseMessage = isCrossDatabase
+                ? " (cross-database)"
+                : string.Empty;
+
+            SendStatus($"Moved {clipIds.Count} clip(s){databaseMessage}");
+            _logger.LogInformation("Moved {Count} clip(s) to collection {CollectionId}", clipIds.Count, collectionId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to move clips to collection");
+            SendStatus("Error moving clips", true);
+        }
+
+        // Also after an error: the clips before it were moved
+        _messenger.Send(new ReloadClipsRequestedEvent());
     }
 
     /// <summary>
@@ -1240,6 +1276,62 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
+    /// Handles MoveClipsInListRequestedEvent by putting the clips next to the one they were dropped on. As with moving a
+    /// clip to the top or bottom, a collection's Read Only doesn't stop it, since no clip is edited.
+    /// </summary>
+    public async void Receive(MoveClipsInListRequestedEvent message)
+    {
+        if (RejectIfReadOnlyDatabase())
+            return;
+
+        if (_clipListViewModel.Sort is not { Column: ClipListColumn.SortKey } sort)
+        {
+            SendStatus("To arrange clips by dragging, first click the SortKey column heading to sort by it", true);
+            return;
+        }
+
+        if (_clipListViewModel.IsLoading)
+        {
+            SendStatus("The clips are still loading. Try again when they are all shown.");
+            return;
+        }
+
+        if (_clipListViewModel.CurrentDatabaseKey is not { } databaseKey)
+            return;
+
+        try
+        {
+            var query = new DisplayedClipsQuery();
+            _messenger.Send(query);
+            var before = (query.Clips ?? sort.Order(_clipListViewModel.Clips)).Select(p => p.Id).ToList();
+            var moved = before.Where(message.ClipIds.Contains).ToList();
+            var after = before.Except(moved).ToList();
+            var target = after.IndexOf(message.TargetClipId);
+
+            // Dropped on one of the clips being moved
+            if (target < 0 || moved.Count == 0)
+                return;
+
+            after.InsertRange(message.Below
+                ? target + 1
+                : target, moved);
+
+            if (after.SequenceEqual(before))
+                return;
+
+            await _clipService.PlaceClipsInSortOrderAsync(databaseKey, after, moved.ToHashSet(), sort.Ascending);
+            _logger.LogInformation("Moved {Count} clip(s) within the list", moved.Count);
+            SendStatus($"Moved {moved.Count} clip(s) within the collection");
+            _messenger.Send(new ReloadClipsRequestedEvent());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to move clips within the list");
+            SendStatus("Error moving clips", true);
+        }
+    }
+
+    /// <summary>
     /// Handles MoveToCollectionRequestedEvent to move clips to another collection.
     /// </summary>
     public async void Receive(MoveToCollectionRequestedEvent message)
@@ -1280,50 +1372,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        try
-        {
-            var targetDatabaseKey = dialog.SelectedDatabaseKey;
-            var isCrossDatabase = !sourceDatabaseKey.Equals(targetDatabaseKey, StringComparison.OrdinalIgnoreCase);
-
-            var movedCount = 0;
-
-            foreach (var item in selectedClips)
-            {
-                if (isCrossDatabase)
-                {
-                    await _clipService.MoveClipCrossDatabaseAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        targetDatabaseKey,
-                        dialog.SelectedCollectionId.Value);
-                }
-                else
-                {
-                    await _clipService.MoveClipAsync(
-                        sourceDatabaseKey,
-                        item.Id,
-                        dialog.SelectedCollectionId.Value);
-                }
-
-                movedCount++;
-            }
-
-            var databaseMessage = isCrossDatabase
-                ? " (cross-database)"
-                : string.Empty;
-
-            SendStatus($"Moved {movedCount} clip(s){databaseMessage}");
-
-            // Request clip list reload
-            _messenger.Send(new ReloadClipsRequestedEvent());
-
-            _logger.LogInformation("Moved {Count} clip(s) to collection {CollectionId}", movedCount, dialog.SelectedCollectionId.Value);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to move clips to collection");
-            SendStatus("Error moving clips", true);
-        }
+        await MoveClipsAsync(sourceDatabaseKey, selectedClips.Select(p => p.Id).ToList(), dialog.SelectedDatabaseKey, dialog.SelectedCollectionId.Value);
     }
 
     /// <summary>
@@ -1613,6 +1662,71 @@ public class ClipOperationsCoordinator :
         {
             _logger.LogError(ex, "Failed to show rename dialog");
             SendStatus("Error showing rename dialog", true);
+        }
+    }
+
+    /// <summary>
+    /// The longest title taken from a clip's text, as in ClipMate 7.
+    /// </summary>
+    private const int _maxTitleLength = 60;
+
+    /// <summary>
+    /// Handles SetClipTitleRequestedEvent: the start of the text selected in the editor becomes the clip's title. Like a
+    /// title typed with Change Title, it no longer follows the text.
+    /// </summary>
+    public async void Receive(SetClipTitleRequestedEvent message)
+    {
+        var title = string.Join(' ', message.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (title.Length > _maxTitleLength)
+            title = title[..(char.IsHighSurrogate(title[_maxTitleLength - 1]) ? _maxTitleLength - 1 : _maxTitleLength)].TrimEnd();
+
+        if (title.Length == 0)
+        {
+            SendStatus("Select the text to use as the title first");
+            return;
+        }
+
+        try
+        {
+            // An edit saved later could otherwise bring the old title back
+            await SaveClipEditsAsync();
+
+            var clip = await _clipService.GetByIdAsync(message.DatabaseKey, message.ClipId);
+            if (clip == null)
+            {
+                SendStatus("The title wasn't changed: the clip was deleted", true);
+                return;
+            }
+
+            if (clip.Encrypted)
+            {
+                SendStatus(EncryptionMessages.TitleNotEncrypted, true);
+                return;
+            }
+
+            if (await _collectionService.AnyReadOnlyAsync(message.DatabaseKey, [clip.CollectionId]))
+            {
+                SendStatus(CollectionMessages.ReadOnly, true);
+                return;
+            }
+
+            clip.Title = title;
+            clip.CustomTitle = true;
+            await _clipService.UpdateAsync(message.DatabaseKey, clip);
+
+            if (_clipListViewModel.CurrentDatabaseKey == message.DatabaseKey && _clipListViewModel.Clips.FirstOrDefault(p => p.Id == clip.Id) is { } shown)
+            {
+                shown.Title = title;
+                shown.CustomTitle = true;
+            }
+
+            _messenger.Send(new ClipUpdatedMessage(clip.Id, title));
+            SendStatus("Changed the clip's title");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to set the title of clip {ClipId} from its text", message.ClipId);
+            SendStatus("Error changing the title", true);
         }
     }
 

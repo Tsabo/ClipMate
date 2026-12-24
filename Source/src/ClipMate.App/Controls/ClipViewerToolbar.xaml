@@ -8,6 +8,7 @@
              xmlns:vm="clr-namespace:ClipMate.App.ViewModels"
              xmlns:helpers="clr-namespace:ClipMate.App.Helpers"
              xmlns:local="clr-namespace:ClipMate.App"
+             xmlns:models="clr-namespace:ClipMate.Core.Models;assembly=ClipMate.Core"
              d:DataContext="{d:DesignInstance Type=vm:ClipViewerToolbarViewModel}"
              mc:Ignorable="d">
 
@@ -103,6 +104,27 @@
                                    ToolTip="Invert the case of each character" />
             </dxb:BarSubItem>
 
+            <!-- Encoding submenu -->
+            <dxb:BarSubItem Content="Encoding"
+                            Glyph="{helpers:EmojiIconSource Emoji='🔣'}">
+                <dxb:BarButtonItem Content="Base64 Encode"
+                                   Command="{Binding ConvertEncodingCommand}"
+                                   CommandParameter="{x:Static models:TextEncodingOperation.Base64Encode}"
+                                   ToolTip="Encode the selected text, or all of it, as Base64" />
+                <dxb:BarButtonItem Content="Base64 Decode"
+                                   Command="{Binding ConvertEncodingCommand}"
+                                   CommandParameter="{x:Static models:TextEncodingOperation.Base64Decode}"
+                                   ToolTip="Decode the selected Base64, or all of it" />
+                <dxb:BarButtonItem Content="URL Encode"
+                                   Command="{Binding ConvertEncodingCommand}"
+                                   CommandParameter="{x:Static models:TextEncodingOperation.UrlEncode}"
+                                   ToolTip="Encode the selected text, or all of it, for use in a web address" />
+                <dxb:BarButtonItem Content="URL Decode"
+                                   Command="{Binding ConvertEncodingCommand}"
+                                   CommandParameter="{x:Static models:TextEncodingOperation.UrlDecode}"
+                                   ToolTip="Decode the selected text, or all of it, from a web address" />
+            </dxb:BarSubItem>
+
             <dxb:BarItemSeparator />
 
             <dxb:BarButtonItem Content="Shift Left"
@@ -139,10 +161,15 @@
                            Command="{Binding CheckSpellingCommand}"
                            ToolTip="Check the spelling of this clip (F7)" />
 
+        <dxb:BarButtonItem Content="Set As Title"
+                           Glyph="{helpers:EmojiIconSource Emoji='🏷️'}"
+                           Command="{Binding SetAsTitleCommand}"
+                           ToolTip="Use the selected text as the clip's title" />
+
         <dxb:BarButtonItem Content="Find"
                            Glyph="{helpers:EmojiIconSource Emoji='🔍'}"
                            Command="{Binding FindCommand}"
-                           ToolTip="Find and Replace (Ctrl+F)" />
+                           ToolTip="Find and Replace (Ctrl+F in the editor)" />
 
         <dxb:BarItemSeparator />
 

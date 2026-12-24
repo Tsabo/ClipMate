@@ -29,6 +29,12 @@ public class AppearanceConfiguration
     public bool ShowClipWhenScrollingWithHotkeys { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets whether hovering over a clip in the ClipList shows the start of its text (ClipMate 7's
+    /// <c>ClipHint</c>), rather than only its title.
+    /// </summary>
+    public bool ShowClipHint { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the font of the ClipList, or empty for the same font as the other controls.
     /// </summary>
     public string ClipListFontFamily { get; set; } = string.Empty;

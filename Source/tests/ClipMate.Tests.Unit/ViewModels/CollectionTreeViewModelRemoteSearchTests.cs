@@ -105,6 +105,23 @@ public class CollectionTreeViewModelRemoteSearchTests
     }
 
     [Test]
+    public async Task SearchWords_AreSentWithTheResultsAndClearedOnLeavingThem()
+    {
+        // Arrange
+        await _viewModel.RefreshRemoteDatabasesAsync();
+        _cache.SetResults(_work, new RemoteSearchResult("report", Clips(2), 2) { Words = ["report"] });
+        var sent = new List<string>();
+        _messenger.Register<SearchWordsChangedEvent>(this, (_, m) => sent.Add(string.Join(",", m.Words)));
+
+        // Act
+        _viewModel.Receive(new SearchExecutedEvent(RemoteDatabaseKey.From(_work), "report", []));
+        _viewModel.SelectedNode = Remote.Children.OfType<RemoteCollectionTreeNode>().Single();
+
+        // Assert
+        await Assert.That(string.Join(";", sent)).IsEqualTo("report;");
+    }
+
+    [Test]
     public async Task Receive_RemoteSearchExecutedThatDoesNotSelect_ShowsTheResultsAndKeepsTheSelection()
     {
         // Arrange: an "All Databases" search fills each node, then selects one at the end

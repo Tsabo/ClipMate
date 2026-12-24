@@ -443,6 +443,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         _coordinator.Receive(new DecryptClipsRequestedEvent(ids));
         _coordinator.Receive(new ConvertFilePointerRequestedEvent());
         _coordinator.Receive(new MoveClipSortOrderRequestedEvent(true));
+        _coordinator.Receive(new MoveClipsInListRequestedEvent(ids, Guid.NewGuid(), true));
         _coordinator.Receive(new CreateNewClipRequestedEvent(Guid.NewGuid()));
         _coordinator.Receive(new ToggleMacroRequestedEvent());
         await Task.Delay(100);
@@ -450,6 +451,89 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         // Assert
         await Assert.That(clip.Macro).IsFalse();
         A.CallTo(_mockClipService).Where(p => p.Method.Name != nameof(IClipService.GetByIdAsync)).MustNotHaveHappened();
+    }
+
+    [Test]
+    public async Task DropClipsOnCollection_SameDatabase_MovesOrCopiesThem()
+    {
+        // Arrange
+        var clipId = Guid.NewGuid();
+        var collectionId = Guid.NewGuid();
+
+        // Act
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "db", collectionId, false));
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "db", collectionId, true));
+
+        // Assert
+        A.CallTo(() => _mockClipService.MoveClipsToCollectionAsync("db", A<List<Guid>>.That.IsSameSequenceAs(clipId), collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _mockClipService.CopyClipAsync("db", clipId, collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(_mockMessenger).Where(p => p.Arguments.OfType<ReloadClipsRequestedEvent>().Any()).MustHaveHappenedTwiceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    public async Task DropClipsOnCollection_OtherDatabase_MovesOrCopiesThemThere()
+    {
+        // Arrange
+        var clipId = Guid.NewGuid();
+        var collectionId = Guid.NewGuid();
+
+        // Act
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "other", collectionId, false));
+        _coordinator.Receive(new DropClipsOnCollectionRequestedEvent("db", [clipId], "other", collectionId, true));
+
+        // Assert
+        A.CallTo(() => _mockClipService.MoveClipCrossDatabaseAsync("db", clipId, "other", collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _mockClipService.CopyClipCrossDatabaseAsync("db", clipId, "other", collectionId, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        await Task.CompletedTask;
+    }
+
+    [Test]
+    [Arguments("b", false, "d,b,c,a")]
+    [Arguments("a,d", true, "c,d,a,b")]
+    public async Task MoveClipsInList_DroppedOnClipC_PlacesThemNextToItInTheirOrder(string dragged, bool below, string expected)
+    {
+        // Arrange: shown as d, c, b, a
+        var clips = AddClipsToArrange(new ClipListSort(ClipListColumn.SortKey, false));
+        var placed = new List<Guid>();
+        A.CallTo(() => _mockClipService.PlaceClipsInSortOrderAsync("local", A<IReadOnlyList<Guid>>._, A<IReadOnlyCollection<Guid>>._, false, A<CancellationToken>._))
+            .Invokes(p => placed.AddRange(p.GetArgument<IReadOnlyList<Guid>>(1)!));
+
+        // Act
+        _coordinator.Receive(new MoveClipsInListRequestedEvent(dragged.Split(',').Select(p => clips[p].Id).ToList(), clips["c"].Id, below));
+
+        // Assert
+        var titles = placed.Select(p => clips.Values.Single(q => q.Id == p).Title);
+        await Assert.That(string.Join(",", titles)).IsEqualTo(expected);
+        A.CallTo(_mockMessenger).Where(p => p.Arguments.OfType<ReloadClipsRequestedEvent>().Any()).MustHaveHappenedOnceExactly();
+    }
+
+    [Test]
+    public async Task MoveClipsInList_ListSortedByAnotherColumnOrNothingToMove_ChangesNothing()
+    {
+        // Arrange
+        var clips = AddClipsToArrange(new ClipListSort(ClipListColumn.SortKey, false));
+
+        // Act: c is already below d, and b can't go next to itself
+        _coordinator.Receive(new MoveClipsInListRequestedEvent([clips["c"].Id], clips["d"].Id, true));
+        _coordinator.Receive(new MoveClipsInListRequestedEvent([clips["b"].Id], clips["b"].Id, true));
+        _mockClipListViewModel.Sort = new ClipListSort(ClipListColumn.Title, true);
+        _coordinator.Receive(new MoveClipsInListRequestedEvent([clips["b"].Id], clips["d"].Id, false));
+
+        // Assert
+        await Assert.That(Fake.GetCalls(_mockClipService).Count(p => p.Method.Name == nameof(IClipService.PlaceClipsInSortOrderAsync))).IsEqualTo(0);
+    }
+
+    private Dictionary<string, Clip> AddClipsToArrange(ClipListSort sort)
+    {
+        _mockClipListViewModel.CurrentDatabaseKey = "local";
+        _mockClipListViewModel.Sort = sort;
+        var sortKey = 0;
+        var clips = new[] { "a", "b", "c", "d" }.ToDictionary(p => p, p => new Clip { Id = Guid.NewGuid(), Title = p, SortKey = sortKey += 100 });
+        foreach (var item in clips.Values)
+            _mockClipListViewModel.Clips.Add(item);
+
+        return clips;
     }
 
     #endregion
@@ -520,6 +604,47 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
         // Assert
         A.CallTo(() => _mockClipService.RestoreTextAsync(A<string>._, A<ClipTextChange>._, A<CancellationToken>._)).MustNotHaveHappened();
         await Assert.That(_undoService.LastChange).IsNotNull();
+    }
+
+    [Test]
+    [Arguments("  Dear\r\n  Ann,  ", "Dear Ann,")]
+    [Arguments("0123456789012345678901234567890123456789012345678901234567890123456789", "012345678901234567890123456789012345678901234567890123456789")]
+    public async Task SetClipTitle_SelectedText_BecomesTheTitleOnOneLine(string selected, string expected)
+    {
+        // Arrange
+        var clip = AddSelectedClip("Title");
+        _mockClipListViewModel.CurrentDatabaseKey = "local";
+        var stored = new Clip { Id = clip.Id, Title = "Title" };
+        A.CallTo(() => _mockClipService.GetByIdAsync("local", clip.Id, A<CancellationToken>._)).Returns(stored);
+
+        // Act
+        _coordinator.Receive(new SetClipTitleRequestedEvent("local", clip.Id, selected));
+
+        // Assert
+        A.CallTo(() => _mockClipService.UpdateAsync("local", A<Clip>.That.Matches(p => p.Title == expected && p.CustomTitle), A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
+        await Assert.That(clip.Title).IsEqualTo(expected);
+        await Assert.That(clip.CustomTitle).IsTrue();
+    }
+
+    [Test]
+    [Arguments(" \r\n", false, false)]
+    [Arguments("Secret", true, false)]
+    [Arguments("Text", false, true)]
+    public async Task SetClipTitle_NothingSelectedOrEncryptedOrReadOnly_ChangesNothing(string selected, bool isEncrypted, bool isReadOnly)
+    {
+        // Arrange
+        var clip = AddSelectedClip("Title");
+        A.CallTo(() => _mockClipService.GetByIdAsync("local", clip.Id, A<CancellationToken>._))
+            .Returns(new Clip { Id = clip.Id, Title = "Title", Encrypted = isEncrypted });
+        A.CallTo(() => _mockCollectionService.AnyReadOnlyAsync(A<string>._, A<IEnumerable<Guid?>>._, A<CancellationToken>._)).Returns(isReadOnly);
+
+        // Act
+        _coordinator.Receive(new SetClipTitleRequestedEvent("local", clip.Id, selected));
+
+        // Assert
+        A.CallTo(() => _mockClipService.UpdateAsync(A<string>._, A<Clip>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(clip.Title).IsEqualTo("Title");
     }
 
     private Clip AddSelectedClip(string title)

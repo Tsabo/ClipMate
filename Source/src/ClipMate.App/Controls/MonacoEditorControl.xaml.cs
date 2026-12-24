@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Windows.Input;
+using ClipMate.App.Helpers;
 using ClipMate.Core.Helpers;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
@@ -9,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 using Application = System.Windows.Application;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using MessageBox = System.Windows.MessageBox;
 
 namespace ClipMate.App.Controls;
@@ -56,6 +59,7 @@ public partial class MonacoEditorControl
         // Set up WebView2
         EditorWebView.DefaultBackgroundColor = Color.Transparent;
         EditorWebView.NavigationCompleted += OnNavigationCompleted;
+        KeyDown += OnKeyDown;
 
         // Start WebView2 initialization immediately (don't wait for Loaded event)
         // This allows Monaco to initialize in parallel with window layout
@@ -316,6 +320,10 @@ public partial class MonacoEditorControl
                     if (message.RootElement.TryGetProperty("message", out var errorMsg))
                         _logger.LogError("[{ControlName}] Monaco Editor JavaScript Error: {ErrorMessage}", Name ?? "Monaco", errorMsg.GetString());
 
+                    break;
+
+                case "findVisible":
+                    IsFindOpen = message.RootElement.TryGetProperty("visible", out var visibleElement) && visibleElement.GetBoolean();
                     break;
 
                 case "optionChanged":
@@ -850,6 +858,29 @@ public partial class MonacoEditorControl
     }
 
     /// <summary>
+    /// Highlights every occurrence of <paramref name="words" /> in the text, in any case, until other text is loaded or this
+    /// is called again. The highlight is separate from that of Find and stays while the text is edited.
+    /// </summary>
+    /// <param name="words">The words, or none to remove the highlight.</param>
+    /// <param name="reveal">Whether to scroll to the first occurrence.</param>
+    public async Task<bool> HighlightWordsAsync(IReadOnlyList<string> words, bool reveal)
+    {
+        if (!IsInitialized)
+            return false;
+
+        try
+        {
+            var result = await EditorWebView.ExecuteScriptAsync($"highlightWords({JsonSerializer.Serialize(words)}, {(reveal ? "true" : "false")})");
+            return result == "true";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to highlight words");
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Gets the currently selected text in the editor.
     /// </summary>
     public async Task<string> GetSelectedTextAsync()
@@ -975,23 +1006,50 @@ public partial class MonacoEditorControl
     }
 
     /// <summary>
-    /// Triggers the find dialog in the editor.
+    /// Whether the editor's find box is open.
     /// </summary>
-    public async Task<bool> TriggerFindAsync()
+    public bool IsFindOpen { get; private set; }
+
+    /// <summary>
+    /// Opens the editor's find box and puts the keyboard in it.
+    /// </summary>
+    public Task<bool> TriggerFindAsync()
+    {
+        // The page can only give the find box the keyboard once it has it, which a click on the toolbar doesn't do
+        if (IsInitialized)
+            EditorWebView.Focus();
+
+        return RunActionAsync("actions.find");
+    }
+
+    private async Task<bool> RunActionAsync(string actionId)
     {
         if (!IsInitialized)
             return false;
 
         try
         {
-            var result = await EditorWebView.ExecuteScriptAsync("triggerFind()");
+            var result = await EditorWebView.ExecuteScriptAsync($"runEditorAction('{actionId}')");
             return result == "true";
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to trigger find");
+            _logger.LogError(ex, "Failed to run the editor action {ActionId}", actionId);
             return false;
         }
+    }
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System
+            ? e.SystemKey
+            : e.Key;
+
+        if (e.Handled || EditorFindKey.GetAction(key, Keyboard.Modifiers, IsFindOpen) is not { } actionId)
+            return;
+
+        e.Handled = true;
+        _ = RunActionAsync(actionId);
     }
 
     /// <summary>

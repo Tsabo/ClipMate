@@ -148,6 +148,7 @@ public partial class ClipListControl
 
     private readonly IConfigurationService? _configurationService;
     private readonly ICurrentClipWriter? _currentClipWriter;
+    private readonly ClipHintReader? _clipHintReader;
     private readonly ILogger<ClipListControl> _logger;
     private readonly IMessenger _messenger;
     private readonly PreferencesConfiguration _preferences;
@@ -178,6 +179,7 @@ public partial class ClipListControl
         _quickPasteService = app.ServiceProvider.GetService<IQuickPasteService>();
         _pasteTargetTracker = app.ServiceProvider.GetService<IPasteTargetTracker>();
         _currentClipWriter = app.ServiceProvider.GetService<ICurrentClipWriter>();
+        _clipHintReader = app.ServiceProvider.GetService<ClipHintReader>();
         _configurationService = app.ServiceProvider.GetService<IConfigurationService>();
         _logger = app.ServiceProvider.GetService<ILogger<ClipListControl>>()!;
         var options = app.ServiceProvider.GetService<IOptions<ClipMateConfiguration>>();
@@ -186,11 +188,13 @@ public partial class ClipListControl
         // Register for clip updated messages
         _messenger.Register<ClipUpdatedMessage>(this, OnClipUpdated);
         _messenger.Register<DisplayedClipsQuery>(this, OnDisplayedClipsQuery);
+        _messenger.Register<ClipCacheExpiredMessage>(this, OnClipLocked);
 
         // Attach keyboard event handlers to the UserControl itself to capture events
         // before DevExpress GridControl can handle them
         PreviewKeyDown += ClipDataGrid_PreviewKeyDown;
         PreviewMouseWheel += OnPreviewMouseWheel;
+        PreviewTextInput += OnPreviewTextInput;
 
         Loaded += (_, _) => AppFonts.ApplyClipList(this);
     }
@@ -319,7 +323,7 @@ public partial class ClipListControl
     /// </summary>
     private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (_isInShortcutMode || _configurationService == null ||
+        if (_isInShortcutMode || _quickPick.IsActive || _configurationService == null ||
             !ClipListWheel.SelectsClip(_configurationService.Configuration.Preferences.MousewheelSelectsClip, Keyboard.Modifiers))
             return;
 
@@ -343,12 +347,7 @@ public partial class ClipListControl
         if (!IsVisible)
             return;
 
-        var clips = Enumerable.Range(0, ClipDataGrid.VisibleRowCount)
-            .Select(p => ClipDataGrid.GetRow(ClipDataGrid.GetRowHandleByVisibleIndex(p)))
-            .OfType<Clip>()
-            .ToList();
-
-        query.Answer(clips, Window.GetWindow(this)?.IsActive == true);
+        query.Answer(GetDisplayedClips(), Window.GetWindow(this)?.IsActive == true);
     }
 
     private void SyncGridFocusedRow(Clip? clip)
@@ -410,7 +409,14 @@ public partial class ClipListControl
         if (d is not ClipListControl control)
             return;
 
+        if (e.OldValue is ObservableCollection<Clip> oldCollection)
+            oldCollection.CollectionChanged -= control.OnItemsCollectionChanged;
+
         var newCollection = e.NewValue as ObservableCollection<Clip>;
+        if (newCollection != null)
+            newCollection.CollectionChanged += control.OnItemsCollectionChanged;
+
+        control.EndQuickPick();
         control._logger.LogDebug("ClipListView.Items changed: Count={Count}", newCollection?.Count ?? 0);
     }
 
@@ -428,8 +434,20 @@ public partial class ClipListControl
     /// </summary>
     private async void ClipDataGrid_CurrentItemChanged(object sender, CurrentItemChangedEventArgs e)
     {
+        if (_isSyncingQuickPickSelection)
+            return;
+
         // Determine which grid triggered the event
         var isShortcutGrid = Equals(sender, ShortcutsDataGrid);
+
+        // A QuickPick match is a clip of this list, so it is selected like any other
+        if (isShortcutGrid && _quickPick.IsActive)
+        {
+            if (e.NewItem is Clip match)
+                SelectQuickPickClip(match);
+
+            return;
+        }
 
         // Update the SelectedItem property
         // Handle both Clip objects and ShortcutClipViewModel wrappers
@@ -658,47 +676,6 @@ public partial class ClipListControl
     }
 
     /// <summary>
-    /// Handles the start of a record drag operation to enable dragging clips to collection tree.
-    /// Adds Clip objects to the drag data so they can be dropped on collections.
-    /// </summary>
-    private void TableView_StartRecordDrag(object sender, StartRecordDragEventArgs e)
-    {
-        // Clips of a Remote Database are never moved: dropping them on a local collection is Copy to local, so they
-        // are offered only as RemoteClipDragData (never as Clip[], which collections treat as a move)
-        var viewModel = GetClipListViewModel();
-        if (viewModel?.IsRemoteDatabase == true)
-        {
-            var remoteClipIds = e.Records.OfType<Clip>().Select(p => p.Id).ToList();
-            if (remoteClipIds.Count == 0 || viewModel.CurrentDatabaseKey == null)
-            {
-                e.Handled = true;
-                e.AllowDrag = false;
-                return;
-            }
-
-            e.Data.SetData(typeof(RemoteClipDragData), new RemoteClipDragData(viewModel.CurrentDatabaseKey, remoteClipIds));
-            return;
-        }
-
-        // A read-only Database's clips can be copied, never moved, and dropping them on a collection is a move
-        if (viewModel?.IsReadOnly == true)
-        {
-            _logger.LogDebug("Drag refused: the clips are in a read-only database");
-            e.Handled = true;
-            e.AllowDrag = false;
-            return;
-        }
-
-        // Get the dragged clips
-        var draggedClips = e.Records.OfType<Clip>().ToList();
-        if (draggedClips.Count != 0)
-        {
-            // Add clips to drag data using a custom format
-            e.Data.SetData(typeof(Clip[]), draggedClips.ToArray());
-        }
-    }
-
-    /// <summary>
     /// Handles keyboard input for shortcut mode activation and filtering.
     /// </summary>
     private async void ClipDataGrid_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -716,6 +693,12 @@ public partial class ClipListControl
         {
             e.Handled = true;
             await OpenRenameClipDialogAsync();
+            return;
+        }
+
+        if (_quickPick.IsActive)
+        {
+            HandleQuickPickKey(e);
             return;
         }
 
@@ -892,6 +875,13 @@ public partial class ClipListControl
             var rowHandle = ClipDataGrid.FindRow(clip);
             if (rowHandle != DataControlBase.InvalidRowHandle)
                 ClipDataGrid.RefreshRow(rowHandle);
+
+            if (!_quickPick.IsActive)
+                return;
+
+            var matchHandle = ShortcutsDataGrid.FindRow(clip);
+            if (matchHandle != DataControlBase.InvalidRowHandle)
+                ShortcutsDataGrid.RefreshRow(matchHandle);
         });
     }
 

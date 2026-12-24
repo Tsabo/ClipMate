@@ -598,11 +598,17 @@ public partial class ExplorerWindowViewModel : ObservableObject,
     }
 
     /// <summary>
-    /// Handles ShortcutModeStatusMessage to update status bar during shortcut filtering.
+    /// Handles ShortcutModeStatusMessage to update status bar during shortcut and QuickPick filtering.
     /// </summary>
     public void Receive(ShortcutModeStatusMessage message)
     {
-        if (message.IsActive)
+        if (message is { IsActive: true, CharactersNeeded: > 0 })
+        {
+            StatusMessage = message.CharactersNeeded == 1
+                ? "QuickPick: type 1 more character of a title."
+                : $"QuickPick: type {message.CharactersNeeded} more characters of a title.";
+        }
+        else if (message.IsActive)
         {
             // Show shortcut mode status with filter and match count
             StatusMessage = $"({message.MatchCount}) All matches on '{message.Filter}' are retrieved and displayed.";

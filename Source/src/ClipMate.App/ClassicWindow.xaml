@@ -550,6 +550,7 @@
                                       Items="{Binding Clips}"
                                       SelectedItem="{Binding SelectedClip}"
                                       SelectedItems="{Binding SelectedClips, Mode=TwoWay}"
+                                      Sort="{Binding Sort, Mode=TwoWay}"
                                       ShowsCollectionColumn="{Binding ShowsSearchResults}" />
 
             <controls:QuickPasteToolbar Grid.Row="1"

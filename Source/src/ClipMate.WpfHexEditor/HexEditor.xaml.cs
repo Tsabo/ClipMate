@@ -2713,7 +2713,10 @@ namespace WpfHexaEditor
             UpdateHighLight();
             UpdateStatusBar(false);
             UpdateVisual();
-            UpdateFocus();
+
+            // Showing other content must not take the keyboard from the control in use
+            if (IsKeyboardFocusWithin)
+                UpdateFocus();
 
             if (controlResize)
             {

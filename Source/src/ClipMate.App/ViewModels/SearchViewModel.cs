@@ -34,6 +34,7 @@ public partial class SearchViewModel : ObservableObject
     private readonly ILogger<SearchViewModel> _logger;
     private readonly IMessenger _messenger;
     private readonly DatabaseSearchRunner _runner;
+    private readonly SearchResultsCache _searchResultsCache;
     private readonly SearchInList _searchIn;
     private readonly ISearchService _searchService;
     private readonly ISearchTargetSource _searchTargetSource;
@@ -164,6 +165,7 @@ public partial class SearchViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(remoteSearchResultsCache);
         ArgumentNullException.ThrowIfNull(collectionTreeBuilder);
 
+        _searchResultsCache = searchResultsCache;
         _runner = new DatabaseSearchRunner(databases, searchService, collectionService, searchResultsCache, remoteSearchResultsCache, messenger, logger,
             timeProvider ?? TimeProvider.System);
 
@@ -536,6 +538,9 @@ public partial class SearchViewModel : ObservableObject
         SearchText = string.Empty;
         SearchResults.Clear();
         TotalMatches = 0;
+
+        _searchResultsCache.ShownWords = [];
+        _messenger.Send(new SearchWordsChangedEvent([]));
 
         // Send messenger event indicating search was cleared
         _messenger.Send(new SearchResultsChangedEvent(null, []));

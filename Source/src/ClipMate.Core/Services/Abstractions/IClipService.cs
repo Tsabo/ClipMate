@@ -347,6 +347,16 @@ public interface IClipService
     Task<bool> MoveClipSortOrderAsync(string databaseKey, Guid clipId, bool toTop, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gives clips the user moved in a list sorted by sort key the sort keys that keep them there.
+    /// </summary>
+    /// <param name="databaseKey">The database key (path).</param>
+    /// <param name="clipIds">Every clip of the list, in the order they are to have.</param>
+    /// <param name="movedClipIds">The clips that were moved, which are next to each other in the list.</param>
+    /// <param name="ascending">Whether the list shows the lowest sort key first.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task PlaceClipsInSortOrderAsync(string databaseKey, IReadOnlyList<Guid> clipIds, IReadOnlyCollection<Guid> movedClipIds, bool ascending, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gives clips new sort keys: <paramref name="start" /> for the first, and <paramref name="step" /> more for each one after it.
     /// </summary>
     /// <param name="databaseKey">The database key (path).</param>

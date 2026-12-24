@@ -336,6 +336,7 @@ public class ClipMate7ImportServiceTests
         PatchCollection(folder, 8, purgingRule: 2, collectionType: 1, limit: 31);
         PatchCollection(folder, 9, purgingRule: 0, collectionType: 0, limit: 50, (8, _monthFolderId));
         PatchCollection(folder, 10, purgingRule: 0, collectionType: 2, limit: 0);
+        PatchRecord(folder, "coll", "ID", 7, (record, field) => WriteValue(record, field("SORTCOLUMN"), BitConverter.GetBytes(-4)));
         MoveClip(folder, 2, 10, _trashId);
         MoveClip(folder, 4, 9, _everythingId);
         return folder;
@@ -390,6 +391,9 @@ public class ClipMate7ImportServiceTests
             var collections = await context.Collections.ToDictionaryAsync(p => p.Id);
             await Assert.That(result.CollectionsImported).IsEqualTo(8);
             await Assert.That(result.VirtualCollectionsSkipped).IsEqualTo(3);
+
+            // Sorted by Size, largest first
+            await Assert.That(ClipListSort.FromStored(collections[_weekId].SortColumn)).IsEqualTo(new ClipListSort(ClipListColumn.Size, false));
 
             var parentFolder = collections[_virtualFolderId];
             await Assert.That(parentFolder.LmType).IsEqualTo(CollectionLmType.Folder);

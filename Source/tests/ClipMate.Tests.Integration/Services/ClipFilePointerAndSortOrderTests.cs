@@ -22,6 +22,95 @@ public class ClipFilePointerAndSortOrderTests : IntegrationTestBase
     private const string _testDatabaseKey = "db_test0001";
 
     [Test]
+    public async Task CreateAsync_AfterClipsWereDeletedForGood_GoesAboveTheClipsLeft()
+    {
+        // Arrange: the number of clips alone would give the new clip a sort key below the clips left
+        var service = CreateClipService();
+        var clips = new List<Clip>();
+        for (var i = 0; i < 6; i++)
+            clips.Add(await CreateTextClipAsync(service, $"Clip {i}"));
+
+        foreach (var item in clips.Take(3))
+            await service.DeleteAsync(_testDatabaseKey, item.Id);
+
+        // Act
+        var added = await CreateTextClipAsync(service, "New");
+
+        // Assert
+        await Assert.That(added.SortKey).IsGreaterThan(clips.Max(p => p.SortKey));
+    }
+
+    [Test]
+    [Arguments(int.MaxValue)]
+    [Arguments(-100)]
+    public async Task CreateAsync_AfterAClipWasGivenItsOwnSortKey_ContinuesFromTheOthers(int ownSortKey)
+    {
+        // Arrange: a very high sort key keeps a clip at the top (manual, Sorting Clips), so new clips stay below it
+        var service = CreateClipService();
+        var clips = new List<Clip>();
+        for (var i = 0; i < 4; i++)
+            clips.Add(await CreateTextClipAsync(service, $"Clip {i}"));
+
+        await service.ResequenceSortKeysAsync(_testDatabaseKey, [clips[^1].Id], ownSortKey, 1);
+
+        // Act
+        var added = await CreateTextClipAsync(service, "New");
+
+        // Assert
+        await Assert.That(added.SortKey).IsGreaterThan(clips[2].SortKey);
+        await Assert.That(added.SortKey).IsLessThan(10_000);
+    }
+
+    [Test]
+    public async Task MoveClipCrossDatabaseAsync_ClipWithASource_KeepsItsTitleAndSource()
+    {
+        // Arrange
+        var service = CreateClipService();
+        var clip = await CreateTextClipAsync(service, "Moved");
+        var collection = new Collection { Id = Guid.NewGuid(), Title = "Safe" };
+        DbContext.Collections.Add(collection);
+        await DbContext.SaveChangesAsync();
+        clip.CustomTitle = true;
+        clip.SourceUrl = "https://example.com/";
+        await service.UpdateAsync(_testDatabaseKey, clip);
+
+        // Act
+        var moved = await service.MoveClipCrossDatabaseAsync(_testDatabaseKey, clip.Id, _testDatabaseKey, collection.Id);
+
+        // Assert
+        var stored = (await service.GetByIdAsync(_testDatabaseKey, moved.Id))!;
+        await Assert.That(stored.Title).IsEqualTo(clip.Title);
+        await Assert.That(stored.CustomTitle).IsTrue();
+        await Assert.That(stored.SourceUrl).IsEqualTo("https://example.com/");
+    }
+
+    [Test]
+    public async Task PlaceClipsInSortOrderAsync_ClipDroppedBetweenTwoOthers_IsSavedBetweenTheirSortKeys()
+    {
+        // Arrange: 100, 200 and 300
+        var service = CreateClipService();
+        var first = await CreateTextClipAsync(service, "First");
+        var second = await CreateTextClipAsync(service, "Second");
+        var third = await CreateTextClipAsync(service, "Third");
+
+        // Act: the list, sorted descending, has a clip deleted since it was shown
+        await service.PlaceClipsInSortOrderAsync(_testDatabaseKey, [Guid.NewGuid(), second.Id, third.Id, first.Id], [third.Id], false);
+
+        // Assert
+        await Assert.That((await service.GetByIdAsync(_testDatabaseKey, third.Id))!.SortKey).IsEqualTo(150);
+        await Assert.That((await service.GetByIdAsync(_testDatabaseKey, second.Id))!.SortKey).IsEqualTo(200);
+        await Assert.That((await service.GetByIdAsync(_testDatabaseKey, first.Id))!.SortKey).IsEqualTo(100);
+    }
+
+    private static Task<Clip> CreateTextClipAsync(IClipService service, string text) => service.CreateAsync(_testDatabaseKey, new Clip
+    {
+        Type = ClipType.Text,
+        TextContent = text,
+        ContentHash = text,
+        CapturedAt = DateTimeOffset.Now,
+    });
+
+    [Test]
     public async Task ConvertFilePointerToTextAsync_WithFilesClipAndExistingTextBlob_ShouldSwitchToTextType()
     {
         // Arrange

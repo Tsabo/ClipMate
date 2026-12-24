@@ -145,6 +145,18 @@ public partial class ClipListViewModel : ObservableObject,
     private bool _showsSearchResults;
 
 
+    /// <summary>
+    /// How the list is sorted, or null for the order the clips came in. A collection keeps what the user picks.
+    /// </summary>
+    [ObservableProperty]
+    private ClipListSort? _sort;
+
+    // The sort being set is the one the shown collection already has
+    private bool _isShowingStoredSort;
+
+    // The save of the sort picked last; the next one waits for it, so the last pick is the one kept
+    private Task _sortSave = Task.CompletedTask;
+
     [ObservableProperty]
     private Clip? _selectedClip;
 
@@ -352,7 +364,7 @@ public partial class ClipListViewModel : ObservableObject,
 
                 // If the deleted clip was selected, clear selection
                 if (SelectedClip?.Id == item)
-                    SelectedClip = Clips.FirstOrDefault();
+                    SelectedClip = GetClipsAsShown().FirstOrDefault();
             }
 
             _logger.LogInformation("Removed {Count} clip(s) from UI collection", message.DeletedClipIds.Count);
@@ -413,6 +425,7 @@ public partial class ClipListViewModel : ObservableObject,
             message.Address, message.Result.Clips.Count, message.Result.TotalMatches);
 
         SupersedeViewSelection();
+        ShowStoredSort(null);
         await ShowRemoteSearchResultsAsync(message);
     }
 
@@ -430,7 +443,7 @@ public partial class ClipListViewModel : ObservableObject,
             foreach (var item in message.Result.Clips)
                 Clips.Add(item);
 
-            SetSelectedClipWithoutClipboardOperation(Clips.FirstOrDefault());
+            SetSelectedClipWithoutClipboardOperation(GetClipsAsShown().FirstOrDefault());
             if (message.Result.IsTruncated)
                 RemoteStatusMessage = $"Showing {message.Result.Clips.Count:N0} of {message.Result.TotalMatches:N0} matches";
 
@@ -520,6 +533,7 @@ public partial class ClipListViewModel : ObservableObject,
     private async Task LoadAsync(string databaseKey, ClipListScope scope, Guid? reselectClipId, CancellationToken cancellationToken)
     {
         CancelLoad();
+        var isSameView = databaseKey == CurrentDatabaseKey && scope == _currentScope;
         var (collectionId, folderId) = scope switch
         {
             ClipListScope.Collection collection => (collection.CollectionId, (Guid?)null),
@@ -540,6 +554,13 @@ public partial class ClipListViewModel : ObservableObject,
                 return;
 
             AcceptsNewClips = await AcceptsNewClipsAsync(database, scope, token);
+            if (!isSameView)
+            {
+                var sort = await GetStoredSortAsync(database, folderId ?? collectionId, token);
+                token.ThrowIfCancellationRequested();
+                ShowStoredSort(sort);
+            }
+
             _loadOffset = 0;
             _pagedClipIds.Clear();
             var firstPage = true;
@@ -573,7 +594,7 @@ public partial class ClipListViewModel : ObservableObject,
                     reselectClipId = null;
                 }
                 else if (firstPage && reselectClipId == null)
-                    SetSelectedClipWithoutClipboardOperation(Clips.FirstOrDefault());
+                    SetSelectedClipWithoutClipboardOperation(GetClipsAsShown().FirstOrDefault());
 
                 firstPage = false;
                 if (!page.HasMore)
@@ -583,7 +604,7 @@ public partial class ClipListViewModel : ObservableObject,
             }
 
             if (reselectClipId != null)
-                SetSelectedClipWithoutClipboardOperation(Clips.FirstOrDefault());
+                SetSelectedClipWithoutClipboardOperation(GetClipsAsShown().FirstOrDefault());
 
             _logger.LogInformation("Loaded {Count} clips from Database {DatabaseKey}", Clips.Count, databaseKey);
         }
@@ -610,6 +631,66 @@ public partial class ClipListViewModel : ObservableObject,
                 ClearLoadProgress();
                 _loadCts = null;
             }
+        }
+    }
+
+    /// <summary>
+    /// The clips in the order the list shows them, which its sorting can make another than <see cref="Clips" /> has.
+    /// </summary>
+    private IReadOnlyList<Clip> GetClipsAsShown() => Sort?.Order(Clips) ?? Clips;
+
+    private void ShowStoredSort(ClipListSort? sort)
+    {
+        _isShowingStoredSort = true;
+        try
+        {
+            Sort = sort;
+        }
+        finally
+        {
+            _isShowingStoredSort = false;
+        }
+    }
+
+    /// <summary>
+    /// How the user last sorted a collection or folder of a local Database. The Trash and Remote Databases are shown in
+    /// the order they come in.
+    /// </summary>
+    private async Task<ClipListSort?> GetStoredSortAsync(IDatabase database, Guid? collectionId, CancellationToken cancellationToken)
+    {
+        if (database.Remote != null || collectionId is not { } id)
+            return null;
+
+        try
+        {
+            return await _collectionService.GetSortAsync(database.Key, id, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Failed to read how collection {CollectionId} is sorted", id);
+            return null;
+        }
+    }
+
+    partial void OnSortChanged(ClipListSort? value)
+    {
+        if (_isShowingStoredSort || value == null || IsReadOnly || _currentScope == null || CurrentDatabaseKey is not { } databaseKey ||
+            (CurrentFolderId ?? CurrentCollectionId) is not { } collectionId)
+            return;
+
+        _sortSave = SaveSortAsync(_sortSave, databaseKey, collectionId, value);
+    }
+
+    private async Task SaveSortAsync(Task previous, string databaseKey, Guid collectionId, ClipListSort sort)
+    {
+        try
+        {
+            await previous;
+            await _collectionService.SetSortAsync(databaseKey, collectionId, sort);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save how collection {CollectionId} is sorted", collectionId);
         }
     }
 
@@ -822,11 +903,12 @@ public partial class ClipListViewModel : ObservableObject,
                 return;
             }
 
+            var clips = GetClipsAsShown().ToList();
             var currentIndex = SelectedClip is not null
-                ? Clips.IndexOf(SelectedClip)
+                ? clips.IndexOf(SelectedClip)
                 : -1;
 
-            MoveTo(Clips[(currentIndex + 1) % Clips.Count], message.FromHotkey);
+            MoveTo(clips[(currentIndex + 1) % clips.Count], message.FromHotkey);
         });
     }
 
@@ -843,15 +925,16 @@ public partial class ClipListViewModel : ObservableObject,
                 return;
             }
 
+            var clips = GetClipsAsShown().ToList();
             var currentIndex = SelectedClip is not null
-                ? Clips.IndexOf(SelectedClip)
+                ? clips.IndexOf(SelectedClip)
                 : -1;
 
             var previousIndex = currentIndex <= 0
-                ? Clips.Count - 1
+                ? clips.Count - 1
                 : currentIndex - 1;
 
-            MoveTo(Clips[previousIndex], message.FromHotkey);
+            MoveTo(clips[previousIndex], message.FromHotkey);
         });
     }
 
@@ -1032,8 +1115,9 @@ public partial class ClipListViewModel : ObservableObject,
     public IReadOnlyList<Clip> GetSelectedClipsInDisplayOrder()
     {
         var displayIndexById = new Dictionary<Guid, int>();
-        for (var i = 0; i < Clips.Count; i++)
-            displayIndexById[Clips[i].Id] = i;
+        var clips = GetClipsAsShown();
+        for (var i = 0; i < clips.Count; i++)
+            displayIndexById[clips[i].Id] = i;
 
         return SelectedClips
             .OrderBy(p => displayIndexById.TryGetValue(p.Id, out var index)
@@ -1060,13 +1144,14 @@ public partial class ClipListViewModel : ObservableObject,
         if (start == null)
             return [];
 
-        var index = Clips.ToList().FindIndex(p => p.Id == start.Id);
+        var clips = GetClipsAsShown().ToList();
+        var index = clips.FindIndex(p => p.Id == start.Id);
         if (index < 0)
             return [start];
 
         return direction == PowerPasteDirection.Down
-            ? Clips.Skip(index).ToList()
-            : Clips.Take(index + 1).ToList();
+            ? clips.Skip(index).ToList()
+            : clips.Take(index + 1).ToList();
     }
 
     /// <summary>
@@ -1100,6 +1185,7 @@ public partial class ClipListViewModel : ObservableObject,
     {
         ArgumentNullException.ThrowIfNull(clipIds);
         SupersedeViewSelection();
+        ShowStoredSort(null);
         return ShowClipsByIdsAsync(clipIds, databaseKey, cancellationToken);
     }
 

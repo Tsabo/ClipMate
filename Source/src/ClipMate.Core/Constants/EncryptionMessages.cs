@@ -16,6 +16,11 @@ public static class EncryptionMessages
     public const string LockedNotCopied = "This clip wasn't copied: it is encrypted and locked. Unlock it with its passphrase first.";
 
     /// <summary>
+    /// Shown when the text of an encrypted clip isn't made its title, which anyone could then read.
+    /// </summary>
+    public const string TitleNotEncrypted = "The title wasn't changed: this clip is encrypted, but a title you choose isn't, so it would show part of the clip's text.";
+
+    /// <summary>
     /// Shown when an edit can't be saved encrypted for another reason.
     /// </summary>
     public const string EditNotSaved = "Your edit wasn't saved: it couldn't be encrypted. To change this clip, use Decrypt selected clips first.";

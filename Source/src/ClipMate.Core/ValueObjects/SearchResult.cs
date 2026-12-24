@@ -32,6 +32,11 @@ public sealed record SearchResult
     public IReadOnlyList<Guid> ClipIds { get; }
 
     /// <summary>
+    /// The words searched for in the clips' text and title, to highlight them.
+    /// </summary>
+    public IReadOnlyList<string> Words { get; init; } = [];
+
+    /// <summary>
     /// When this search was performed.
     /// </summary>
     public DateTimeOffset SearchedAt { get; }

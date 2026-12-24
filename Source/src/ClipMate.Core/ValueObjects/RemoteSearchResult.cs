@@ -43,6 +43,11 @@ public sealed record RemoteSearchResult
     public int TotalMatches { get; }
 
     /// <summary>
+    /// The words searched for in the clips' text and title, to highlight them.
+    /// </summary>
+    public IReadOnlyList<string> Words { get; init; } = [];
+
+    /// <summary>
     /// When the search was run.
     /// </summary>
     public DateTimeOffset SearchedAt { get; }

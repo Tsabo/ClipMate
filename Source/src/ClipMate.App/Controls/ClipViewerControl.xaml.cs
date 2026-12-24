@@ -44,7 +44,8 @@ namespace ClipMate.App.Controls;
 /// </summary>
 public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipient<PreferencesChangedEvent>, IRecipient<ClipCacheExpiredMessage>,
     IRecipient<PowerPasteFragmentChangedEvent>, IRecipient<CheckSpellingRequestedEvent>,
-    IRecipient<UndoTextChangeRequestedEvent>, IRecipient<SaveClipEditsRequest>
+    IRecipient<UndoTextChangeRequestedEvent>, IRecipient<SaveClipEditsRequest>,
+    IRecipient<SearchWordsChangedEvent>
 {
     #region Constructor
 
@@ -67,6 +68,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _undoService = serviceProvider.GetRequiredService<IUndoService>();
         _blobCacheService = serviceProvider.GetRequiredService<IDecryptedBlobCacheService>();
         _databases = serviceProvider.GetRequiredService<IDatabases>();
+        _searchResultsCache = serviceProvider.GetRequiredService<SearchResultsCache>();
 
         _pendingEdits = new PendingClipEdits(SaveEditAsync);
 
@@ -99,6 +101,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Register<CheckSpellingRequestedEvent>(this);
             _messenger.Register<UndoTextChangeRequestedEvent>(this);
             _messenger.Register<SaveClipEditsRequest>(this);
+            _messenger.Register<SearchWordsChangedEvent>(this);
 
             // Apply initial editor settings
             ApplyEditorSettings();
@@ -140,6 +143,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _messenger.Unregister<CheckSpellingRequestedEvent>(this);
             _messenger.Unregister<UndoTextChangeRequestedEvent>(this);
             _messenger.Unregister<SaveClipEditsRequest>(this);
+            _messenger.Unregister<SearchWordsChangedEvent>(this);
 
             _ = SavePendingEditsAsync(false);
 
@@ -304,6 +308,15 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// </summary>
     public void Receive(SaveClipEditsRequest message) => message.Add(SavePendingEditsAsync(false));
 
+    /// <summary>
+    /// Highlights what was searched for in the text shown, or stops. A clip still loading does so once its text is in.
+    /// </summary>
+    public void Receive(SearchWordsChangedEvent message) => Dispatcher.Invoke(() =>
+    {
+        if (!IsLoading)
+            _ = HighlightSearchWordsAsync(false);
+    });
+
     public void Receive(PowerPasteFragmentChangedEvent message)
     {
         Dispatcher.Invoke(() =>
@@ -369,6 +382,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     private readonly IClipService _clipService;
     private readonly ICollectionService _collectionService;
     private readonly ICurrentClipWriter _currentClipWriter;
+    private readonly SearchResultsCache _searchResultsCache;
     private readonly IDecryptedBlobCacheService _blobCacheService;
     private readonly IDatabases _databases;
     private readonly IUndoService _undoService;
@@ -593,6 +607,16 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             await TextEditor.SelectRangeAsync(fragment.Start, fragment.Length);
     }
 
+    /// <summary>
+    /// Highlights the words of the search whose results are shown, never in the message shown in place of a locked clip.
+    /// </summary>
+    /// <param name="reveal">Whether to scroll to the first of them.</param>
+    private async Task HighlightSearchWordsAsync(bool reveal)
+    {
+        var isLocked = _currentClip is { Encrypted: true } clip && _blobCacheService.GetDecryptedBlobs(clip.Id) == null;
+        await TextEditor.HighlightWordsAsync(isLocked ? [] : _searchResultsCache.ShownWords, reveal);
+    }
+
     private async Task LoadTextFormatsAsync(IMonacoEditorStateRepository? monacoStateRepository, CancellationToken cancellationToken = default)
     {
         // Debug log all ClipData entries
@@ -673,6 +697,7 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _textFormatClipDataId = isReadOnly ? null : textFormat.Id;
             _textFormatDatabaseKey = _currentDatabaseKey;
 
+            await HighlightSearchWordsAsync(true);
             await ShowFragmentAsync();
             return;
         }
@@ -1789,6 +1814,8 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         _toolbarViewModel.OnPasteRequested = () => EditText(HandlePasteAsync);
         _toolbarViewModel.OnRemoveLineBreaksRequested = mode => EditText(() => HandleRemoveLineBreaksAsync(mode));
         _toolbarViewModel.OnConvertCaseRequested = caseType => EditText(() => HandleConvertCaseAsync(caseType));
+        _toolbarViewModel.OnConvertEncodingRequested = operation => EditText(() => HandleConvertEncodingAsync(operation));
+        _toolbarViewModel.OnSetAsTitleRequested = () => EditText(HandleSetAsTitleAsync);
         _toolbarViewModel.OnTrimRequested = () => EditText(HandleTrimAsync);
         _toolbarViewModel.OnCheckSpellingRequested = () => EditText(HandleCheckSpellingAsync);
         _toolbarViewModel.OnShiftRequested = (right, anyCharacter) => EditText(() => HandleShiftAsync(right, anyCharacter));
@@ -1912,6 +1939,53 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
         {
             _logger.LogError(ex, "Error converting case");
         }
+    }
+
+    /// <summary>
+    /// Encodes or decodes the editor's text: the selection if there is one, otherwise all of it.
+    /// </summary>
+    private async Task HandleConvertEncodingAsync(TextEncodingOperation operation)
+    {
+        try
+        {
+            var selectedText = await TextEditor.GetSelectedTextAsync();
+            var text = string.IsNullOrEmpty(selectedText)
+                ? await TextEditor.GetTextAsync()
+                : selectedText;
+
+            if (string.IsNullOrEmpty(text))
+                return;
+
+            var result = _textTransformService.ConvertEncoding(text, operation);
+            if (result == null)
+            {
+                _messenger.Send(new StatusUpdateEvent("The text wasn't changed: it isn't Base64, or what it holds isn't text", true));
+                return;
+            }
+
+            if (string.IsNullOrEmpty(selectedText))
+                await TextEditor.ReplaceAllTextAsync(result);
+            else
+                await TextEditor.ReplaceSelectionAsync(result);
+
+            _logger.LogDebug("Converted the text's encoding: {Operation}", operation);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error converting the text's encoding");
+        }
+    }
+
+    /// <summary>
+    /// Makes the text selected in the editor the clip's title.
+    /// </summary>
+    private async Task HandleSetAsTitleAsync()
+    {
+        if (ClipId is not { } clipId || string.IsNullOrEmpty(_textFormatDatabaseKey) || _textFormatClipDataId == null)
+            return;
+
+        var databaseKey = _textFormatDatabaseKey;
+        _messenger.Send(new SetClipTitleRequestedEvent(databaseKey, clipId, await TextEditor.GetSelectedTextAsync()));
     }
 
     /// <summary>
@@ -2077,6 +2151,12 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
             _logger.LogError(ex, "Error triggering undo");
         }
     }
+
+    /// <summary>
+    /// Whether a key pressed in <paramref name="source" /> is for the text editor's open find box.
+    /// </summary>
+    public bool IsFindOpenFor(DependencyObject? source) =>
+        source != null && TextEditor.IsFindOpen && TextEditor.IsAncestorOf(source);
 
     private async Task HandleFindAsync()
     {

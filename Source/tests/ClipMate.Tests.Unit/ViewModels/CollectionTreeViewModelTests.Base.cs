@@ -12,7 +12,7 @@ namespace ClipMate.Tests.Unit.ViewModels;
 /// <summary>
 /// Base class for CollectionTreeViewModel tests containing shared setup.
 /// </summary>
-public class CollectionTreeViewModelTests
+public partial class CollectionTreeViewModelTests
 {
     private readonly ICollectionService _mockCollectionService;
     private readonly IClipService _mockClipService;

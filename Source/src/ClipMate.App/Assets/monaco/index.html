@@ -11,6 +11,14 @@
             background: transparent; 
         }
         #container { height: 100%; }
+
+        /* What was searched for in ClipMate; boxed and blue, unlike the filled matches of Find (Ctrl+F) */
+        .searchWord {
+            box-sizing: border-box;
+            background: rgba(38, 139, 230, 0.22);
+            border: 1px solid rgba(38, 139, 230, 0.85);
+            border-radius: 2px;
+        }
     </style>
 </head>
 <body>
@@ -39,6 +47,9 @@
         var validationTimeout = null;
         var sqlCompletionProvider = null;
         var sqlHoverProvider = null;
+        var searchWords = [];
+        var searchDecorations = null;
+        var searchTimeout = null;
 
         // Helper function to escape strings for Monaco
         function escapeText(text) {
@@ -69,6 +80,22 @@
                     smoothScrolling: options.smoothScrolling !== false,
                     readOnly: options.readOnly || false,
                     automaticLayout: true
+                });
+
+                // The find box has keys of its own, which ClipMate leaves to it while it is open
+                const findState = monacoEditor.getContribution('editor.contrib.findController').getState();
+                findState.onFindReplaceStateChange(e => {
+                    if (e.isRevealed) {
+                        window.chrome.webview.postMessage({ type: 'findVisible', visible: findState.isRevealed });
+                    }
+                });
+
+                // Edits can add or remove what was searched for
+                monacoEditor.onDidChangeModelContent(() => {
+                    if (searchWords.length > 0) {
+                        clearTimeout(searchTimeout);
+                        searchTimeout = setTimeout(updateSearchDecorations, 200);
+                    }
                 });
 
                 // Notify content changes (store listener for disposal)
@@ -124,6 +151,9 @@
                 // Suppress change events during load
                 suppressChangeEvents = true;
                 try {
+                    searchWords = [];
+                    updateSearchDecorations();
+
                     // 1. Set text (creates new model)
                     monacoEditor.setValue(text || '');
 
@@ -253,6 +283,47 @@
                 console.error('[Monaco] Select range error:', error);
                 return false;
             }
+        }
+
+        // Highlights every occurrence of the words, in any case; no words removes the highlight
+        function highlightWords(words, reveal) {
+            if (!monacoEditor) {
+                return false;
+            }
+            try {
+                searchWords = words;
+                const first = updateSearchDecorations();
+                if (reveal && first) {
+                    monacoEditor.revealRangeInCenterIfOutsideViewport(first);
+                }
+                return true;
+            } catch (error) {
+                console.error('[Monaco] Highlight words error:', error);
+                return false;
+            }
+        }
+
+        // Returns the first range highlighted, if any
+        function updateSearchDecorations() {
+            clearTimeout(searchTimeout);
+            const model = monacoEditor.getModel();
+            const maxMatches = 5000;
+            const ranges = searchWords
+                .flatMap(word => model.findMatches(word, false, false, false, null, false, maxMatches))
+                .map(match => match.range)
+                .sort(monaco.Range.compareRangesUsingStarts)
+                .slice(0, maxMatches);
+
+            searchDecorations = searchDecorations || monacoEditor.createDecorationsCollection();
+            searchDecorations.set(ranges.map(range => ({
+                range: range,
+                options: {
+                    className: 'searchWord',
+                    stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+                    overviewRuler: { color: 'rgba(38, 139, 230, 0.8)', position: monaco.editor.OverviewRulerLane.Center }
+                }
+            })));
+            return ranges[0];
         }
 
         function getSelectedText() {
@@ -395,19 +466,19 @@
             }
         }
 
-        // Trigger find dialog
-        function triggerFind() {
+        // Run one of the editor's own commands, such as opening the find box
+        function runEditorAction(actionId) {
             if (!monacoEditor) {
                 return false;
             }
             try {
-                monacoEditor.trigger('toolbar', 'actions.find');
+                monacoEditor.trigger('clipmate', actionId);
                 if (debugMode) {
-                    console.log('[Monaco] Find dialog triggered');
+                    console.log('[Monaco] Editor action run: ' + actionId);
                 }
                 return true;
             } catch (error) {
-                console.error('[Monaco] Trigger find error:', error);
+                console.error('[Monaco] Editor action error:', error);
                 return false;
             }
         }

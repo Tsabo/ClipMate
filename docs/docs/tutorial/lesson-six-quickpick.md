@@ -5,11 +5,7 @@ title: "Lesson 6: QuickPick"
 
 # Lesson 6: QuickPick
 
-:::note Not available yet
-QuickPick isn't in ClipMate yet, so you can't do this exercise for now. To find a clip by its title, use [Search](../user-interface/main-toolbar/search.md). Then go on to [Lesson 7](lesson-seven-shortcuts.md).
-:::
-
-QuickPick filters clips by typing text that appears in the title. With 500 clips in your InBox, finding one with "Enron" in the title is instant—just type!
+QuickPick filters the clips in the list as you type part of a title. With 500 clips in your Inbox, you can find the one with "Enron" in its title in a second or two.
 
 ## Exercise: Using QuickPick
 
@@ -19,21 +15,24 @@ Using the clips from Lesson 4 in ClipMate Classic:
 2. Type: `?john`
 
 As you type:
-- The `?` triggers QuickPick mode (blue bar appears)
-- By the time you type "jo", matching clips move to the top
+- The `?` turns on QuickPick, and a blue bar appears in the ClipList
+- Once you've typed "jo", the clips with "jo" in their title are listed above the bar and the first one is selected, ready to paste
+- The arrow keys move through the matches, and **Enter** pastes the selected one
 
 ## How It Works
 
-- Your typing appears in the status bar with a "hand" icon
-- **Backspace** removes characters
-- **Escape** exits QuickPick mode
-- Erasing all characters also exits QuickPick
+- Your typing appears with a hand icon on the QuickPaste toolbar
+- QuickPick starts filtering at the second character
+- **Backspace** removes characters, and removing them all, including the `?`, exits QuickPick
+- **Escape** exits QuickPick and leaves the clip you picked selected
+- Going to another collection also exits QuickPick
 
 ## QuickPick Features
 
 :::note Search Behavior
 - **Not case sensitive** — "John" and "john" match the same
-- **Searches titles only** — Not the clip body
+- **Searches titles only** — Not the clip body. Use [Search](../user-interface/main-toolbar/search.md) for that
+- **Leaves out locked clips** — An encrypted clip is found only while it's unlocked, or by a title you gave it yourself
 - **Matches anywhere** — Not just the beginning of titles
 :::
 

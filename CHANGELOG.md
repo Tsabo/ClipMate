@@ -8,9 +8,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **QuickPick** - Type `?` and part of a title in the clip list to see only the clips with that text in their title, as in ClipMate 7. They are listed above the others, separated by a blue bar, with the first one selected. The arrow keys move through them, **Enter** pastes and **Esc** goes back to the whole list. Locked encrypted clips are found only by a title you gave them yourself.
+- **Sorting for Each Collection** - Each collection now keeps its own sort column and direction, as in ClipMate 7. Click a column heading to sort, and the collection is sorted that way whenever you open it. Collections imported from ClipMate 7, including those you've already imported, use the sorting they had there. **Next**, **Previous** and PowerPaste follow the order you see.
+- **Arrange Clips by Dragging** - In a collection sorted by **SortKey**, drag one or more clips up or down the list to put them in the order you want, as in ClipMate 7.
+- **Drag Clips Into Other Programs** - Drag clips from the clip list into an email, a document or any other program that accepts them. A clip that's encrypted and locked gives nothing until you unlock it.
+- **Copy Here and Move Here** - Drag clips onto a collection with the right mouse button to choose between copying and moving them. The clips of a read-only database can be copied this way.
+- **Collections Inside Collections** - Hold **Alt** and drag a collection onto another to put it inside, or onto the database to take it out again, as in ClipMate 7.
+- **Search Words Highlighted** - A clip opened from the results of ClipMate's Search shows what you searched for already highlighted, like Visual Studio Code's search across files. The highlight looks different from that of **Find and Replace** on the editor toolbar and goes away when you select another collection.
+- **Base64 and URL Encoding** - **Transform** > **Encoding** on the editor toolbar encodes or decodes the selected text, or all of it, as Base64 or for web addresses.
+- **Set As Title** - A button on the editor toolbar makes the selected text the clip's title.
+- **Preview by Hovering** - Hover over a clip's title in the ClipList to read the start of its text without selecting it. An encrypted clip shows none until you unlock it. You can turn this off in **Options** > **Appearance**.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed
+- **Dragging Clips to Another Database** - Dragging clips onto a collection of another database now moves them there. It used to do nothing.
+- **Collection Tree Keeps Its Place** - Moving a collection up, down or by dragging no longer collapses the collection tree or loses the selected collection, so you can move the same one again right away.
+- **Clips of Moved Collections** - Dragging **Safe** or another built-in collection into a collection no longer turns it into a folder that hides its clips.
+- **Keyboard Lost on Picture Clips** - Selecting a picture no longer takes the keyboard away from the clip list, so the arrow keys and typing carry on from there.
+- **Ctrl+F in the Text Editor** - Pressing Ctrl+F while you're in the text editor opens the editor's own **Find and Replace** box. It used to open ClipMate's Search, which it still does everywhere else. Alt+R (regular expression) and Alt+Enter (select all matches) now work in that box too, and in the clip viewer window Esc closes the box before the window.
+- **Find and Replace Button** - After you click **Find and Replace** on the editor toolbar, what you type goes straight into the box. You used to have to click in it first.
+- **Order of New Clips** - A new clip could appear below older ones, or in no particular order, after older clips had been deleted for good or clips had been imported from ClipMate 7. New clips now always go above the ones captured before them.
+- **Sorting by Size** - Sorting the clip list by **Size** now goes by the real size. It used to sort the text shown, so 12K came before 2K.
 - **Read-Only Databases** - The **Read Only?** setting of a database now works. It was saved but ignored, so ClipMate kept writing to the database. Now nothing in it can be added, changed, moved or deleted, by you, by an import, a restore or the SQL window, or by automatic cleanup, and ClipMate says why when it refuses. You can still browse, search, paste, copy out, back up and share it. New clips copied while it is selected go to the first database that isn't read-only, with a note in the Event Log, and at least one database has to stay writable.
 - **Read-Only Collections** - The clips of a collection with **Read Only** set in its properties can no longer be edited, as in ClipMate 7. Typing in the editor, cleaning up text, converting case, removing line breaks, shifting, appending and encrypting are refused, and ClipMate says why. Moving and deleting them still work.
 - **ClipMate 7 Import** - Folders are now imported, with the collections inside them, instead of being skipped. Clips in the ClipMate 7 trashcan arrive in the Trashcan instead of the Inbox. Purging rules keep their meaning: collections purged by age, which were skipped, are imported with their number of days, and collections set to never purge no longer turn into folders or get a clip limit. Databases imported earlier aren't changed.
