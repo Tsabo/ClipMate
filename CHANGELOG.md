@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Set As Title** - A button on the editor toolbar makes the selected text the clip's title.
 - **Preview by Hovering** - Hover over a clip's title in the ClipList to read the start of its text without selecting it. An encrypted clip shows none until you unlock it. You can turn this off in **Options** > **Appearance**.
 - **Customize the Toolbar** - **View** > **Toolbar** > **Customize...** lets you add, remove and rearrange the buttons in Explorer and Classic, change their size and make toolbars of your own. ClipMate remembers the layout of each window, and **Reset to Default** brings the original toolbar back.
+- **Classic Drops Down** - ClipMate Classic is now a slim bar, as in ClipMate 7. Press the Spacebar or click the arrow to drop down the clip list and a preview. It rolls up when you switch to another program, unless you click the tack to keep it down. Its hotkey opens it dropped down.
 - **Sponsor Button** - The ClipMate repository on GitHub now has a **Sponsor** button, for anyone who wants to support its development through GitHub Sponsors, and the README has a matching Sponsor badge.
 
 ### Fixed

@@ -29,6 +29,16 @@ public partial class ClipListControl
     /// </summary>
     private static readonly TimeSpan _dragContentTimeout = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// Raised when clips dragged from this list have been dropped, or the drag was canceled.
+    /// </summary>
+    public event EventHandler? DragEnded;
+
+    /// <summary>
+    /// Gets whether clips are being dragged from this list.
+    /// </summary>
+    public bool IsDragging { get; private set; }
+
     // The clips being dragged with the left button, so that dropping them on this list arranges them
     private ClipDragData? _leftDragClips;
 
@@ -103,8 +113,11 @@ public partial class ClipListControl
         var data = new DataObject();
         try
         {
-            if (AddDragData(data, clips, asksForAction) is { } allowedEffects)
-                DragDrop.DoDragDrop(ClipDataGrid, data, allowedEffects);
+            if (AddDragData(data, clips, asksForAction) is not { } allowedEffects)
+                return;
+
+            IsDragging = true;
+            DragDrop.DoDragDrop(ClipDataGrid, data, allowedEffects);
         }
         catch (COMException ex)
         {
@@ -114,6 +127,14 @@ public partial class ClipListControl
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to drag clips");
+        }
+        finally
+        {
+            if (IsDragging)
+            {
+                IsDragging = false;
+                DragEnded?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 

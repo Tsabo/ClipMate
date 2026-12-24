@@ -75,7 +75,7 @@ The text editor supports rectangular (column) selections, useful for working wit
 ## Tips
 
 :::tip Toolbar visibility
-Right-click within the editor to toggle the toolbar on or off. This is especially useful when the editor is docked in ClipMate Classic where space is limited.
+The preview in ClipMate Classic hides the toolbar to save space. To show it, choose **View** > **Classic Options** > **Editor Toolbar**.
 :::
 
 ## See Also

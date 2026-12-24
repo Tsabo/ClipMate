@@ -1034,6 +1034,16 @@ public partial class ClipListControl
     public void SetDatabaseKey(string? databaseKey) => _currentDatabaseKey = databaseKey;
 
     /// <summary>
+    /// Gets whether what is typed goes to QuickPick or to a shortcut.
+    /// </summary>
+    public bool IsTakingText => _quickPick.IsActive || _isInShortcutMode;
+
+    /// <summary>
+    /// Puts the keyboard in the list.
+    /// </summary>
+    public void FocusList() => ClipDataGrid.Focus();
+
+    /// <summary>
     /// Called when ClipDataGrid is loaded. Sets keyboard focus on the grid to enable keyboard shortcuts.
     /// </summary>
     private void ClipDataGrid_Loaded(object sender, RoutedEventArgs e)

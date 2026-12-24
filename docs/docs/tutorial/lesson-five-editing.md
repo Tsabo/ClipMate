@@ -56,7 +56,7 @@ To do these for whole clips, without opening the editor, see [Clean up the text 
 ## Tips
 
 :::tip Toolbar Visibility
-Right-click in the editor to show/hide the toolbar. In Classic view, the toolbar may be hidden by default to save space.
+ClipMate Classic hides the toolbar to save space. To show it there, choose **View** > **Classic Options** > **Editor Toolbar**.
 :::
 
 :::tip Floating Editor

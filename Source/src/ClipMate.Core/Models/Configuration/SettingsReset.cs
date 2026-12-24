@@ -49,7 +49,8 @@ public static class SettingsReset
 
         preferences.ClassicWindowHotkey = defaults.ClassicWindowHotkey;
         preferences.ClassicWindowTaskbar = defaults.ClassicWindowTaskbar;
-        preferences.ClassicExpandedHeight = defaults.ClassicExpandedHeight;
+        preferences.ClassicPreviewHeight = defaults.ClassicPreviewHeight;
+        preferences.ClassicShowsEditorToolbar = defaults.ClassicShowsEditorToolbar;
         preferences.ClassicIsDroppedDown = defaults.ClassicIsDroppedDown;
         preferences.ClassicIsTacked = defaults.ClassicIsTacked;
         preferences.ExplorerWindow = defaults.ExplorerWindow;

@@ -83,9 +83,14 @@ public class PreferencesConfiguration
     public WindowStateConfiguration ClassicWindowTaskbar { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets the saved expanded height for Classic window when dropdown is shown.
+    /// Gets or sets the height of the preview in the Classic window when it is dropped down.
     /// </summary>
-    public double ClassicExpandedHeight { get; set; } = 250;
+    public double ClassicPreviewHeight { get; set; } = 130;
+
+    /// <summary>
+    /// Gets or sets whether the preview in the Classic window shows the text editor's toolbar.
+    /// </summary>
+    public bool ClassicShowsEditorToolbar { get; set; }
 
     /// <summary>
     /// Gets or sets the saved window state for Explorer window.

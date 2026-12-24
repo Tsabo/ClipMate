@@ -16,7 +16,7 @@ Clicking the tray icon opens Explorer. See [ClipMate Explorer](../user-interface
 
 ## ClipMate Classic
 
-Use Classic when you want your clips close at hand while you work in another program. It's smaller, with the toolbar and the clip list.
+Use Classic when you want your clips close at hand while you work in another program. It's a slim bar with the toolbar and the current clip. Press the **Spacebar** to drop down the clip list.
 
 ![ClipMate Classic, a smaller window with a toolbar and the clip list](../user-interface/img/clipmate-classic-overview.png)
 

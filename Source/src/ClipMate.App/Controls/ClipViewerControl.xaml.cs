@@ -369,6 +369,15 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     /// </summary>
     public bool IsTacked => _toolbarViewModel?.IsTacked ?? false;
 
+    /// <summary>
+    /// Gets or sets whether the text editor shows its toolbar.
+    /// </summary>
+    public bool ShowsEditorToolbar
+    {
+        get => TextEditorToolbar.Visibility == Visibility.Visible;
+        set => TextEditorToolbar.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     #endregion
 
     #region Fields
