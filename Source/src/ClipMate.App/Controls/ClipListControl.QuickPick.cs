@@ -124,7 +124,11 @@ public partial class ClipListControl
             foreach (var item in matches)
                 _quickPickClips.Add(item);
 
+            // The current row alone isn't shown as selected
+            ShortcutsDataGrid.UnselectAll();
             ShortcutsDataGrid.CurrentItem = matches.FirstOrDefault();
+            if (matches.Count > 0)
+                ShortcutsDataGrid.SelectItem(ShortcutsDataGrid.FindRow(matches[0]));
         }
         finally
         {
