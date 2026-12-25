@@ -36,7 +36,7 @@ Get the installer from [Releases](https://github.com/Tsabo/ClipMate/releases), o
 
 ClipMate covers **most** of ClipMate 7.5 and is in **beta testing**. Everyday capturing, organizing, searching, pasting, editing, printing and screen capture all work as they did in ClipMate 7.
 
-Some ClipMate 7 features are gone on purpose, such as the ClipBar embedded in the taskbar, skins and databases shared over a network. Paired [Devices](https://jeremy.browns.info/ClipMate/devices/) replace network sharing. See [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) for the full list.
+Some ClipMate 7 features are gone on purpose, such as the ClipBar embedded in the taskbar, skins, metafile (WMF and EMF) pictures and databases shared over a network. Paired [Devices](https://jeremy.browns.info/ClipMate/devices/) replace network sharing. See [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) for the list, including what isn't available yet.
 
 ### Key Features
 - **Clipboard Management** - Capture and organize text, images, RTF, HTML, and files with multi-format support

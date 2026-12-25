@@ -5,7 +5,7 @@ title: Bitmap Tab
 
 # Bitmap Tab
 
-The Bitmap Tab displays bitmap image clips. These include screenshots, photos, and any pixel-based image data captured to the clipboard.
+The Bitmap Tab displays images stored as plain bitmaps. You'll rarely see it: ClipMate saves the pictures you copy as PNG, so they open on the [Picture Tab](picture-tab.md).
 
 ## Viewing Options
 
@@ -41,4 +41,4 @@ The quickest method:
 ## See Also
 
 - [Preview/Edit Window](index.md)
-- [Picture Tab](picture-tab.md) - For vector/metafile images
+- [Picture Tab](picture-tab.md) - For screenshots, photos and other pictures you copy

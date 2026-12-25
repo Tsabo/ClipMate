@@ -11,8 +11,7 @@ The first column in the ClipList displays icons that tell you which formats are 
 
 | Icon | Format | Description |
 |------|--------|-------------|
-| 🖼️ Bitmap | **Bitmap** | Bitmap image data (BMP, screenshot pixels) |
-| 🎨 Picture | **Picture** | Picture (Metafile) image - vector graphics |
+| 🖼️ Bitmap | **Bitmap** | A picture, such as a screenshot or a photo |
 | 📝 Text | **Text** | Plain text with no formatting |
 | 📄 RTF | **Rich Text** | Rich Text Format - contains font, alignment, color, etc. |
 | 🌐 HTML | **HTML** | HTML Format - web content with markup |

@@ -15,12 +15,23 @@ title: What's different or gone
 | Skins and magnetic window borders | Light and dark themes |
 | A license key | No key: ClipMate is free and open source |
 | Glue | Called Append. The tray menu shows both names |
+| Command-line settings such as `INIDIR` and `DB1DIR` | [`--data-dir`](../advanced/data-management.md#where-clipmate-keeps-its-data) sets one folder for the settings, databases and logs. The other ClipMate 7 switches are gone |
+| **Win+C** for Manual Capture, **Win+W** for Manual Filter and **Win+Shift+C** for Toggle Auto-Capture | **Ctrl+Shift+C**, **Ctrl+Alt+W** and no hotkey to start with, because Windows uses some of the old ones itself. You can change them on the [Hotkeys](../options/hotkeys.md) tab |
+| Spelling checked while you type, with a thesaurus and auto-correct | [Check Spelling](../user-interface/preview-edit/text-tab.md) (F7) checks a clip when you ask. There is no thesaurus or auto-correct |
 
 ## Gone
 
-- News from the update server
+- **Metafiles** (WMF and EMF drawings, which ClipMate 7 showed on its Picture tab). ClipMate doesn't capture them. If the program you copy from also offers a normal picture or text, ClipMate captures that instead. If it offers nothing else ClipMate can keep, nothing is saved. [ClipMate 7 Import](import.md#what-stays-behind) leaves metafiles behind too
+- News from the update server, and clip feeds
+- Translation files. ClipMate is in English only
+- Asking older browsers for a page's address through DDE. ClipMate reads the address from the copied web content instead
+- **Temp File Location** in a database's properties, and **Use Pictures From Browser Cache** on the HTML tab
 - The Vista clipboard notification option, which is no longer needed
 - **Unicode To Ansi**, which is no longer needed: ClipMate keeps text as Unicode, and Windows converts it for older programs that paste plain ANSI text
+
+## Not available yet
+
+- A second clip list in the same window. ClipMate Classic and ClipMate Explorer each show one
 
 ## See also
 

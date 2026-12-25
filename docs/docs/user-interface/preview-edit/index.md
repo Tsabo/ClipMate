@@ -9,8 +9,8 @@ The Preview/Edit Pane is where you can view clips and, if they're text items, ed
 
 - **TEXT** - Plain text, fully editable
 - **Rich Text** - Rich Text Format (view only)
-- **Bitmap** - Bitmap images
-- **Picture** - Metafile/vector images
+- **Bitmap** - Images stored as plain bitmaps
+- **Picture** - Screenshots, photos and other pictures you copy
 - **HTML** - Web content
 - **Binary** - Raw hex data
 

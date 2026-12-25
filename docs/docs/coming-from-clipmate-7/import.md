@@ -34,6 +34,7 @@ If ClipMate 7 Import fails or you click **Abort**, nothing changes. You can also
 
 - Encrypted clips that none of your keys opens
 - Virtual collections, since ClipMate has its own
+- Metafiles (WMF and EMF drawings), which ClipMate doesn't support. A clip that also has text or a normal picture comes across without its metafile. A clip with only a metafile is skipped, and the summary counts it under "no importable content"
 
 ## See also
 

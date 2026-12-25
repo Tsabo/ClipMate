@@ -79,7 +79,7 @@ Each clip displays an icon indicating its type:
 - Text
 - Rich Text (RTF)
 - HTML
-- Images (Bitmap, Picture)
+- Pictures
 - Files
 - Binary data
 

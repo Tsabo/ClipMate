@@ -40,7 +40,7 @@ Configure the filtering mode in **Options → Pasting**.
 
 ## Graphics
 
-Outbound filtering also works with graphics. If you have a graphic clip with multiple image formats (Bitmap, Metafile, Picture, OLE), filtering forces it to paste as Bitmap only.
+Outbound filtering also works with graphics. If a clip has a picture and no text, filtering leaves only the picture.
 
 If a clip has both TEXT and Bitmap, TEXT takes priority.
 
