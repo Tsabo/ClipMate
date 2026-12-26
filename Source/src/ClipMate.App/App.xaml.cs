@@ -429,11 +429,28 @@ public partial class App
     /// <summary>
     /// Called when the application exits.
     /// </summary>
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
         _logger?.LogInformation("ClipMate application shutting down");
         SaveSettingsAtExit();
 
+        // The process ends as soon as this method returns, so it can't await
+        DispatcherWait.For(StopAsync(), TimeSpan.FromSeconds(10));
+
+        // Ensure Serilog flushes all buffered log entries
+        Log.CloseAndFlush();
+
+        // Release single instance mutex
+        _singleInstanceManager?.Dispose();
+
+        base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Runs the maintenance for exiting and stops the services.
+    /// </summary>
+    private async Task StopAsync()
+    {
         try
         {
             // Run shutdown maintenance tasks (if configured)
@@ -452,16 +469,6 @@ public partial class App
         {
             _logger?.LogError(ex, "Error during application shutdown");
         }
-        finally
-        {
-            // Ensure Serilog flushes all buffered log entries
-            await Log.CloseAndFlushAsync();
-        }
-
-        // Release single instance mutex
-        _singleInstanceManager?.Dispose();
-
-        base.OnExit(e);
     }
 
     /// <summary>
