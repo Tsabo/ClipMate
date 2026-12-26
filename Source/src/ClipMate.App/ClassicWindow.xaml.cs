@@ -247,7 +247,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     private void FirstListTitle_Click(object sender, RoutedEventArgs e)
     {
         var tree = _viewModel.CollectionTree;
-        OpenCollectionMenu((FrameworkElement)sender, tree.SelectedNode, p => tree.SelectedNode = p);
+        OpenCollectionMenu((ClipListTitle)sender, tree.SelectedNode, p => tree.SelectedNode = p);
     }
 
     private void SecondListTitle_Click(object sender, RoutedEventArgs e)
@@ -255,7 +255,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         if (_viewModel.SecondClipList is not { } list)
             return;
 
-        OpenCollectionMenu((FrameworkElement)sender, list.Node, async p =>
+        OpenCollectionMenu((ClipListTitle)sender, list.Node, async p =>
         {
             try
             {
@@ -268,11 +268,11 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         });
     }
 
-    private void OpenCollectionMenu(FrameworkElement title, TreeNodeBase? current, Action<TreeNodeBase> select)
+    private void OpenCollectionMenu(ClipListTitle title, TreeNodeBase? current, Action<TreeNodeBase> select)
     {
-        var menu = new PopupMenu { PlacementTarget = title, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = new PopupMenu { PlacementTarget = title.Anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         SelectCollectionMenu.Populate(menu, _viewModel.CollectionTree, current, select);
-        menu.ShowPopup(title);
+        menu.ShowPopup(title.Anchor);
     }
 
     /// <summary>
@@ -300,10 +300,18 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     }
 
     /// <summary>
-    /// The Spacebar drops Classic down and rolls it up, except where it types a space or presses a button.
+    /// The Spacebar drops Classic down and rolls it up, except where it types a space or presses a button. Tab goes
+    /// from one clip list to the other, as in ClipMate 7.
     /// </summary>
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Tab && GetListToTabTo() is { } list)
+        {
+            list.FocusList();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None || ClipList.IsTakingText || SecondClipList.IsTakingText)
             return;
 
@@ -312,6 +320,25 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
         _viewModel.ToggleDropDownCommand.Execute(null);
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// The grid itself only gets there after a varying number of presses, so the lists' own Tab order isn't used.
+    /// </summary>
+    private ClipListControl? GetListToTabTo()
+    {
+        if (!_viewModel.HasSecondList || ClipList.IsTakingText || SecondClipList.IsTakingText)
+            return null;
+
+        if (Keyboard.Modifiers is not (ModifierKeys.None or ModifierKeys.Shift))
+            return null;
+
+        if (ClipList.IsKeyboardFocusWithin)
+            return SecondClipList;
+
+        return SecondClipList.IsKeyboardFocusWithin
+            ? ClipList
+            : null;
     }
 
     private bool IsInClipList(DependencyObject? source)

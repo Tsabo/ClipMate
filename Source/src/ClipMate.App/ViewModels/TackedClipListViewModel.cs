@@ -165,12 +165,19 @@ public sealed partial class TackedClipListViewModel : ClipListViewModel, IRecipi
             : $"The second ClipList's collection no longer exists. It now shows {Title}."));
     }
 
+    /// <summary>
+    /// The active collection is already in the other list, so the first one that isn't active is more use, like the Safe
+    /// that ClipMate 7 starts with.
+    /// </summary>
     private async Task TackToFirstCollectionAsync(IReadOnlyList<DatabaseTreeNode> databases)
     {
         var defaultKey = _configurationService.Configuration.DefaultDatabase;
-        var node = databases.OrderByDescending(p => p.DatabasePath == defaultKey)
+        var collections = databases.OrderByDescending(p => p.DatabasePath == defaultKey)
             .SelectMany(p => CollectionTreeNavigator.Flatten(p.Children))
-            .FirstOrDefault(p => p is CollectionTreeNode);
+            .OfType<CollectionTreeNode>()
+            .ToList();
+
+        var node = collections.Find(p => !ReferenceEquals(p, _tree.SelectedNode)) ?? collections.FirstOrDefault();
 
         if (node != null)
             await TackAsync(node);

@@ -43,6 +43,11 @@ public partial class ClipListTitle
     public event RoutedEventHandler? Click;
 
     /// <summary>
+    /// Gets the clickable name, for a menu to open under: the title itself spans the whole window.
+    /// </summary>
+    public FrameworkElement Anchor => TitleButton;
+
+    /// <summary>
     /// Gets or sets the collection's name.
     /// </summary>
     public string Text

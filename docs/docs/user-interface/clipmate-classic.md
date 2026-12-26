@@ -47,7 +47,7 @@ Each list has a title with its collection's name. Click the title to choose anot
 
 ### The list in use
 
-The list with the highlighted title is **in use**. Click in the other list, or press **Tab** to get there, to use that one. Its selected clip then goes onto the clipboard.
+The list with the highlighted title is **in use**. Click in the other list to use that one, or press **Tab** to go from one list to the other. Its selected clip then goes onto the clipboard.
 
 The menus, the toolbar, hotkeys, QuickPaste and PowerPaste act only on the list in use. What you have selected in the other list stays selected.
 

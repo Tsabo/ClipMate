@@ -17,7 +17,7 @@ title: What's different or gone
 | Glue | Called Append. The tray menu shows both names |
 | Command-line settings such as `INIDIR` and `DB1DIR` | [`--data-dir`](../advanced/data-management.md#where-clipmate-keeps-its-data) sets one folder for the settings, databases and logs. The other ClipMate 7 switches are gone |
 | **Win+C** for Manual Capture, **Win+W** for Manual Filter and **Win+Shift+C** for Toggle Auto-Capture | **Ctrl+Shift+C**, **Ctrl+Alt+W** and no hotkey to start with, because Windows uses some of the old ones itself. You can change them on the [Hotkeys](../options/hotkeys.md) tab |
-| The [second ClipList](../user-interface/clipmate-classic.md#two-cliplists) in ClipMate Classic starts on the default collection each time | It remembers its collection |
+| The [second ClipList](../user-interface/clipmate-classic.md#two-cliplists) in ClipMate Classic always starts on the same collection, and can be untacked. You can't drag clips from one list to the other | It remembers its collection and is always tacked. You can drag clips between the lists |
 | Spelling checked while you type, with a thesaurus and auto-correct | [Check Spelling](../user-interface/preview-edit/text-tab.md) (F7) checks a clip when you ask. There is no thesaurus or auto-correct |
 
 ## Gone

@@ -89,6 +89,19 @@ public class TackedClipListViewModelTests : TestFixtureBase
     }
 
     [Test]
+    public async Task Open_FirstTime_ShowsAnotherCollectionThanTheActiveOne()
+    {
+        // Arrange
+        _tree.SelectedNode = Node(_inbox);
+
+        // Act
+        await _list.OpenAsync();
+
+        // Assert
+        await Assert.That(_list.Title).IsEqualTo("Safe");
+    }
+
+    [Test]
     public async Task Tack_ShowsAndRemembersTheCollection_WithoutMakingItActive()
     {
         // Arrange
