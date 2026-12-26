@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0-beta] - 2026-12-26
+
+We hope this release brings ClipMate up to parity with the original ClipMate 7, and that it is the last beta before the full release. Some ClipMate 7 features were left out on purpose. [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) lists them.
+
 ### Added
 - **Second ClipList in Classic** - **View** > **Classic Options** > **Open/Close Second ClipList** shows two clip lists in ClipMate Classic, as in ClipMate 7. The top one follows the active collection and the bottom one stays on a collection of your choice. Click a list's title to choose another collection, or the Trashcan for the bottom list, and drag clips from one list to the other to move them. Commands, hotkeys and pasting act only on the list with the highlighted title.
 
 ### Changed
 - **Appending in New Installations** - **Strip Trailing Line Feed** on the Capturing tab is now on when you install ClipMate for the first time, as in ClipMate 7, so appended clips have no empty lines between them. If you already use ClipMate, your setting stays as it is.
-- **What's Different From ClipMate 7** - The user guide now says that ClipMate doesn't capture metafiles (WMF and EMF drawings), what it saves instead, and that ClipMate 7 Import leaves them behind. The Picture tab's page wrongly said it showed them. The page for people coming from ClipMate 7 also lists more of what is gone, different or not available yet.
+- **What's Different From ClipMate 7** - The user guide now says that ClipMate doesn't capture metafiles (WMF and EMF drawings), what it saves instead, and that ClipMate 7 Import leaves them behind. The Picture tab's page wrongly said it showed them. The page for people coming from ClipMate 7 also lists more of what is gone or different.
 
 ### Fixed
 - **Deleting One Clip After Another** - After you delete a clip, the next one is now selected as well as highlighted, so pressing **Delete** again deletes it. ClipMate could say that no clips were selected.
