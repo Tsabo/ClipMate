@@ -38,7 +38,7 @@ public class CollectionOperationsCoordinator :
     private readonly IActiveWindowService _activeWindowService;
     private readonly IAppendMode _appendMode;
     private readonly IClipAppendService _clipAppendService;
-    private readonly ClipListViewModel _clipListViewModel;
+    private readonly ClipLists _clipLists;
     private readonly IClipService _clipService;
     private readonly ICollectionService _collectionService;
     private readonly CollectionTreeViewModel _collectionTreeViewModel;
@@ -54,7 +54,7 @@ public class CollectionOperationsCoordinator :
 
     public CollectionOperationsCoordinator(IActiveWindowService activeWindowService,
         IAppendMode appendMode,
-        ClipListViewModel clipListViewModel,
+        ClipLists clipLists,
         CollectionTreeViewModel collectionTreeViewModel,
         IClipService clipService,
         IClipAppendService clipAppendService,
@@ -68,7 +68,7 @@ public class CollectionOperationsCoordinator :
     {
         _activeWindowService = activeWindowService ?? throw new ArgumentNullException(nameof(activeWindowService));
         _appendMode = appendMode ?? throw new ArgumentNullException(nameof(appendMode));
-        _clipListViewModel = clipListViewModel ?? throw new ArgumentNullException(nameof(clipListViewModel));
+        _clipLists = clipLists ?? throw new ArgumentNullException(nameof(clipLists));
         _collectionTreeViewModel = collectionTreeViewModel ?? throw new ArgumentNullException(nameof(collectionTreeViewModel));
         _clipService = clipService ?? throw new ArgumentNullException(nameof(clipService));
         _clipAppendService = clipAppendService ?? throw new ArgumentNullException(nameof(clipAppendService));
@@ -247,7 +247,8 @@ public class CollectionOperationsCoordinator :
                 return;
             }
 
-            var selectedClips = _clipListViewModel.SelectedClips.ToList();
+            var clipList = _clipLists.Current;
+            var selectedClips = clipList.SelectedClips.ToList();
 
             if (selectedClips.Count < 2)
             {
@@ -258,7 +259,7 @@ public class CollectionOperationsCoordinator :
 
             try
             {
-                var databaseKey = _collectionService.GetActiveDatabaseKey();
+                var databaseKey = clipList.CurrentDatabaseKey ?? _collectionService.GetActiveDatabaseKey();
                 if (RejectIfReadOnlyDatabase(databaseKey))
                     return;
 
@@ -293,7 +294,7 @@ public class CollectionOperationsCoordinator :
                 var separator = preferences.AppendSeparatorString;
                 var stripTrailing = preferences.StripTrailingLineBreak;
 
-                var resultClip = await _clipAppendService.AppendClipsAsync(textClips, separator, stripTrailing);
+                var resultClip = await _clipAppendService.AppendClipsAsync(textClips, separator, stripTrailing, databaseKey);
 
                 _logger.LogInformation("Appended {Count} clips into new clip {ClipId}", textClips.Count, resultClip.Id);
                 SendStatus($"Appended {textClips.Count} clips{skippedNote}");
@@ -419,7 +420,8 @@ public class CollectionOperationsCoordinator :
     /// </summary>
     public async void Receive(MoveToNamedCollectionRequestedEvent message)
     {
-        var selectedClips = _clipListViewModel.SelectedClips.ToList();
+        var clipList = _clipLists.Current;
+        var selectedClips = clipList.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -427,7 +429,7 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
-        var sourceDatabaseKey = GetDatabaseKeyForSelectedNode();
+        var sourceDatabaseKey = clipList.CurrentDatabaseKey ?? GetDatabaseKeyForSelectedNode();
         if (string.IsNullOrEmpty(sourceDatabaseKey))
         {
             SendStatus("No database selected");
@@ -487,7 +489,8 @@ public class CollectionOperationsCoordinator :
     /// </summary>
     public async void Receive(ResequenceSortKeysRequestedEvent message)
     {
-        var databaseKey = GetDatabaseKeyForSelectedNode();
+        var clipList = _clipLists.Current;
+        var databaseKey = clipList.CurrentDatabaseKey ?? GetDatabaseKeyForSelectedNode();
         if (string.IsNullOrEmpty(databaseKey))
         {
             SendStatus("No database selected");
@@ -498,13 +501,13 @@ public class CollectionOperationsCoordinator :
             return;
 
         // A Remote Database, which is never in the configuration
-        if (_clipListViewModel.IsReadOnly)
+        if (clipList.IsReadOnly)
         {
             SendStatus(DatabaseMessages.ReadOnly, true);
             return;
         }
 
-        if (_clipListViewModel.IsLoading)
+        if (clipList.IsLoading)
         {
             SendStatus("The clips are still loading. Try again when they are all shown.");
             return;
@@ -520,7 +523,7 @@ public class CollectionOperationsCoordinator :
             }
 
             var preferences = _configurationService.Configuration.Preferences;
-            var isSelection = _clipListViewModel.SelectedClips.Count > 1;
+            var isSelection = clipList.SelectedClips.Count > 1;
             var dialog = new ResequenceSortKeysDialog(clips, isSelection, preferences.ResequenceStart, preferences.ResequenceStep)
             {
                 Owner = _activeWindowService.DialogOwner,
@@ -547,13 +550,14 @@ public class CollectionOperationsCoordinator :
     /// </summary>
     internal IReadOnlyList<Clip> GetClipsToResequence()
     {
+        var clipList = _clipLists.Current;
         var query = new DisplayedClipsQuery();
         _messenger.Send(query);
-        var displayed = query.Clips ?? _clipListViewModel.Clips.ToList();
-        if (_clipListViewModel.SelectedClips.Count < 2)
+        var displayed = query.Clips ?? clipList.Clips.ToList();
+        if (clipList.SelectedClips.Count < 2)
             return displayed;
 
-        var selectedIds = _clipListViewModel.SelectedClips.Select(p => p.Id).ToHashSet();
+        var selectedIds = clipList.SelectedClips.Select(p => p.Id).ToHashSet();
         return displayed.Where(p => selectedIds.Contains(p.Id)).ToList();
     }
 
@@ -572,7 +576,8 @@ public class CollectionOperationsCoordinator :
     /// </summary>
     public async void Receive(RestoreClipsRequestedEvent message)
     {
-        var selectedClips = _clipListViewModel.SelectedClips;
+        var clipList = _clipLists.Current;
+        var selectedClips = clipList.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -580,7 +585,7 @@ public class CollectionOperationsCoordinator :
             return;
         }
 
-        var sourceDatabaseKey = GetDatabaseKeyForSelectedNode();
+        var sourceDatabaseKey = clipList.CurrentDatabaseKey ?? GetDatabaseKeyForSelectedNode();
         if (string.IsNullOrEmpty(sourceDatabaseKey))
         {
             SendStatus("No database selected");
@@ -608,25 +613,24 @@ public class CollectionOperationsCoordinator :
 
             var targetCollectionId = dialog.SelectedCollection.Collection.Id;
             var targetDatabaseKey = dialog.SelectedDatabaseKey ?? sourceDatabaseKey;
-            var restored = selectedClips.ToList();
 
             if (string.Equals(sourceDatabaseKey, targetDatabaseKey, StringComparison.OrdinalIgnoreCase))
-                await _clipService.RestoreClipsAsync(sourceDatabaseKey, restored.Select(p => p.Id).ToList(), targetCollectionId);
+                await _clipService.RestoreClipsAsync(sourceDatabaseKey, selectedClips.Select(p => p.Id).ToList(), targetCollectionId);
             else
             {
                 // A clip in the Trash can't be read for a move, so it is first restored in place, then moved
-                foreach (var item in restored)
+                foreach (var item in selectedClips)
                 {
                     await _clipService.RestoreClipsAsync(sourceDatabaseKey, [item.Id], item.CollectionId ?? targetCollectionId);
                     await _clipService.MoveClipCrossDatabaseAsync(sourceDatabaseKey, item.Id, targetDatabaseKey, targetCollectionId);
                 }
             }
 
-            _logger.LogInformation("Restored {Count} clips to collection {CollectionId}", restored.Count, targetCollectionId);
-            SendStatus($"Restored {restored.Count} clip(s)");
+            _logger.LogInformation("Restored {Count} clips to collection {CollectionId}", selectedClips.Count, targetCollectionId);
+            SendStatus($"Restored {selectedClips.Count} clip(s)");
 
             // The restored clips leave the Trash view
-            _messenger.Send(new ClipsDeletedEvent(restored.Select(p => p.Id).ToList()));
+            _messenger.Send(new ClipsDeletedEvent(selectedClips.Select(p => p.Id).ToList()));
         }
         catch (Exception ex)
         {
@@ -640,11 +644,12 @@ public class CollectionOperationsCoordinator :
     /// </summary>
     public void Receive(SelectAllClipsRequestedEvent message)
     {
-        _clipListViewModel.SelectedClips.Clear();
-        foreach (var item in _clipListViewModel.Clips)
-            _clipListViewModel.SelectedClips.Add(item);
+        var clipList = _clipLists.Current;
+        clipList.SelectedClips.Clear();
+        foreach (var item in clipList.Clips)
+            clipList.SelectedClips.Add(item);
 
-        SendStatus($"Selected {_clipListViewModel.Clips.Count} clip(s)");
+        SendStatus($"Selected {clipList.Clips.Count} clip(s)");
     }
 
     /// <summary>

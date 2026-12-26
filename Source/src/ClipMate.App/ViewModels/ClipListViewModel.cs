@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using ClipMate.App.Models;
+using ClipMate.App.Services;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Networking;
@@ -110,6 +111,13 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     [ObservableProperty]
     private bool _isReadOnly;
+
+    /// <summary>
+    /// Whether commands, hotkeys and QuickPaste act on this list. Set by <see cref="ClipLists" />. Only the list in use
+    /// shows its clip in the preview and puts it on the clipboard.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isInUse = true;
 
     /// <summary>
     /// How far a list loading page by page has got, for the status bar ("Loading clips… 2,200 of 9,000"); <c>null</c>
@@ -852,6 +860,9 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     public async void Receive(QuickPasteNowEvent message)
     {
+        if (!IsInUse)
+            return;
+
         if (SelectedClip == null)
         {
             _logger.LogWarning("QuickPasteNow triggered but no clip is selected");
@@ -895,6 +906,9 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     public void Receive(SelectNextClipEvent message)
     {
+        if (!IsInUse)
+            return;
+
         UiThread.Run(() =>
         {
             if (Clips.Count == 0)
@@ -917,6 +931,9 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     public void Receive(SelectPreviousClipEvent message)
     {
+        if (!IsInUse)
+            return;
+
         UiThread.Run(() =>
         {
             if (Clips.Count == 0)
@@ -1013,7 +1030,16 @@ public partial class ClipListViewModel : ObservableObject,
     /// <summary>
     /// Selects the clip asked for without copying it (see <see cref="SelectClipWithoutCopying" />).
     /// </summary>
-    public void Receive(SelectClipRequestedEvent message) => UiThread.Run(() => SelectClipWithoutCopying(message.ClipId));
+    public void Receive(SelectClipRequestedEvent message)
+    {
+        if (IsInUse)
+            UiThread.Run(() => SelectClipWithoutCopying(message.ClipId));
+    }
+
+    /// <summary>
+    /// Says again which clip is selected, now that this list is in use, without copying it.
+    /// </summary>
+    public void AnnounceSelection() => _messenger.Send(new ClipSelectedEvent(SelectedClip, CurrentDatabaseKey, false));
 
     partial void OnSelectedClipChanged(Clip? value)
     {
@@ -1039,6 +1065,13 @@ public partial class ClipListViewModel : ObservableObject,
         Application.Current.Dispatcher.InvokeAsync(() =>
         {
             _isPickPendingDuringPowerPaste = false;
+
+            // The preview and the clipboard follow the list in use
+            if (!IsInUse)
+            {
+                _logger.LogDebug("Selection not announced: another clip list is in use");
+                return;
+            }
 
             var clip = SelectedClip;
             if (clip == null)

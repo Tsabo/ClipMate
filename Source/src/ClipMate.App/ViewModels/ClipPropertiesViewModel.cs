@@ -105,15 +105,15 @@ public partial class ClipPropertiesViewModel : ObservableObject
     /// Loads a clip's data into the properties dialog.
     /// </summary>
     /// <param name="clip">The clip to load.</param>
+    /// <param name="databaseKey">The Database the clip is in, or null for the active one.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    public async Task LoadClipAsync(Clip clip, CancellationToken cancellationToken = default)
+    public async Task LoadClipAsync(Clip clip, string? databaseKey = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(clip);
 
         _originalClip = clip;
 
-        // Get database key from active collection
-        _databaseKey = _collectionService.GetActiveDatabaseKey();
+        _databaseKey = databaseKey ?? _collectionService.GetActiveDatabaseKey();
         if (string.IsNullOrEmpty(_databaseKey))
             throw new InvalidOperationException("No active database key found");
 
@@ -123,7 +123,8 @@ public partial class ClipPropertiesViewModel : ObservableObject
         // Load collection and folder names
         if (clip.CollectionId.HasValue)
         {
-            var collection = await _collectionService.GetByIdAsync(clip.CollectionId.Value, cancellationToken);
+            var collections = await _collectionService.GetAllByDatabaseKeyAsync(_databaseKey, cancellationToken);
+            var collection = collections.FirstOrDefault(p => p.Id == clip.CollectionId.Value);
             if (collection != null)
                 CollectionName = collection.Title;
             else

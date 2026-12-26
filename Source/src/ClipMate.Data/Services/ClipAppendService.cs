@@ -36,6 +36,7 @@ public class ClipAppendService : IClipAppendService
     public async Task<Clip> AppendClipsAsync(IEnumerable<Clip> clips,
         string separator,
         bool stripTrailingLineBreaks,
+        string? databaseKey = null,
         CancellationToken cancellationToken = default)
     {
         var clipList = clips.ToList();
@@ -43,7 +44,7 @@ public class ClipAppendService : IClipAppendService
         if (clipList.Count == 0)
             throw new ArgumentException("At least one clip is required for appending.", nameof(clips));
 
-        var databaseKey = _collectionService.GetActiveDatabaseKey();
+        databaseKey ??= _collectionService.GetActiveDatabaseKey();
         if (string.IsNullOrEmpty(databaseKey))
             throw new InvalidOperationException("No active database selected");
 

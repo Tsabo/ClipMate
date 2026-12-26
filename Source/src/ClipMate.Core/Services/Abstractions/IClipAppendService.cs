@@ -13,6 +13,7 @@ public interface IClipAppendService
     /// <param name="clips">The clips to append together.</param>
     /// <param name="separator">The separator string to use between clips. Supports escape sequences (\n, \t, \r).</param>
     /// <param name="stripTrailingLineBreaks">Whether to strip trailing line breaks from each clip before appending.</param>
+    /// <param name="databaseKey">The Database the clips are in, or null for the active one.</param>
     /// <param name="cancellationToken">Optional cancellation token.</param>
     /// <returns>A new clip containing the appended content.</returns>
     /// <remarks>
@@ -26,6 +27,7 @@ public interface IClipAppendService
     Task<Clip> AppendClipsAsync(IEnumerable<Clip> clips,
         string separator,
         bool stripTrailingLineBreaks,
+        string? databaseKey = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

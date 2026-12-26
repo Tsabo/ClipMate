@@ -344,7 +344,7 @@ public partial class ClipListControl
 
     private void OnDisplayedClipsQuery(object recipient, DisplayedClipsQuery query)
     {
-        if (!IsVisible)
+        if (!IsVisible || GetClipListViewModel()?.IsInUse == false)
             return;
 
         query.Answer(GetDisplayedClips(), Window.GetWindow(this)?.IsActive == true);
@@ -515,7 +515,7 @@ public partial class ClipListControl
         if (app.ServiceProvider.GetService(typeof(ClipPropertiesViewModel)) is not ClipPropertiesViewModel viewModel)
             return;
 
-        await viewModel.LoadClipAsync(SelectedItem);
+        await viewModel.LoadClipAsync(SelectedItem, GetClipListViewModel()?.CurrentDatabaseKey);
         dialog.DataContext = viewModel;
         dialog.Owner = Application.Current.GetDialogOwner();
         dialog.ShowDialog();
