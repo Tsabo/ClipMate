@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Deleting One Clip After Another** - After you delete a clip, the next one is now selected as well as highlighted, so pressing **Delete** again deletes it. ClipMate could say that no clips were selected.
+- **Deleting in the Trashcan** - ClipMate now tells you that clips can't be deleted from the Trashcan, as ClipMate 7 does, and how to empty it. The clip used to disappear, come back later and stay for another 7 days.
+- **Trashcan After Emptying** - Clips no longer stay listed in the Trashcan after **Empty Trash** or after ClipMate has removed the old ones.
 - **Window Sizes After Exiting** - ClipMate now finishes saving its settings before it closes. When you exited from Classic, its size, its preview's height and whether it was tacked could be forgotten. It also finishes stopping its background work first.
 - **Alt+Tab** - Pressing Alt+Tab no longer lists an empty window called "TrayIconWindow". It was the hidden window behind ClipMate's icon in the notification area.
 

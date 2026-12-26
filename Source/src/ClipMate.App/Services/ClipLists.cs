@@ -18,7 +18,8 @@ public sealed class ClipLists : ObservableObject,
     IRecipient<SearchResultsSelectedEvent>,
     IRecipient<RemoteSearchResultsSelectedEvent>,
     IRecipient<ReloadClipsRequestedEvent>,
-    IRecipient<ClipsDeletedEvent>
+    IRecipient<ClipsDeletedEvent>,
+    IRecipient<TrashPurgedEvent>
 {
     /// <summary>
     /// Creates the lists, with the main one in use.
@@ -143,6 +144,15 @@ public sealed class ClipLists : ObservableObject,
         foreach (var item in All.Where(p => p != Current && p.ShowsTrash).ToList())
             await item.RefreshKeepingSelectionAsync();
     }
+
+    /// <summary>
+    /// The clips removed for good are still in the lists that show a Trashcan. Purging runs on a background thread.
+    /// </summary>
+    public void Receive(TrashPurgedEvent message) => UiThread.Run(async () =>
+    {
+        foreach (var item in All.Where(p => p.ShowsTrash).ToList())
+            await item.RefreshKeepingSelectionAsync();
+    });
 
     /// <summary>
     /// Loads the lists again after a command changed clips. The other list keeps its selection, which the command had

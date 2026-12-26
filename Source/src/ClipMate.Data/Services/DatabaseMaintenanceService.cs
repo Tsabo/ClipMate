@@ -1,8 +1,10 @@
 using System.IO.Compression;
 using ClipMate.Core.Constants;
+using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -35,11 +37,13 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
     private static readonly byte[] _sqliteHeader = "SQLite format 3\0"u8.ToArray();
 
     private readonly ILogger<DatabaseMaintenanceService> _logger;
+    private readonly IMessenger? _messenger;
     private readonly TimeProvider _timeProvider;
 
-    public DatabaseMaintenanceService(ILogger<DatabaseMaintenanceService> logger, TimeProvider? timeProvider = null)
+    public DatabaseMaintenanceService(ILogger<DatabaseMaintenanceService> logger, TimeProvider? timeProvider = null, IMessenger? messenger = null)
     {
         _logger = logger;
+        _messenger = messenger;
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
@@ -359,6 +363,7 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         _logger.LogInformation("Emptied trash: {Count} clips deleted from database '{Database}'",
             deletedCount, databaseConfig.Name);
 
+        _messenger?.Send(new TrashPurgedEvent());
         return deletedCount;
     }
 
@@ -509,6 +514,7 @@ public class DatabaseMaintenanceService : IDatabaseMaintenanceService
         _logger.LogInformation("Cleanup completed: {Count} clips purged from database '{Database}'",
             purgeCount, databaseConfig.Name);
 
+        _messenger?.Send(new TrashPurgedEvent());
         return purgeCount;
     }
 
