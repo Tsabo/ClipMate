@@ -15,7 +15,7 @@ A modern recreation of the classic ClipMate clipboard manager built with .NET 10
 
 ![ClipMate Explorer Window](Resources/Images/explorer-window.png)
 
-> 🧪 **Beta Software** - ClipMate does nearly everything the original ClipMate 7 does and is in beta testing. You may still find bugs (see [Status](#status)). Please [report any issues](https://github.com/Tsabo/ClipMate/issues) you find!
+> 🧪 **Beta Software** - We hope this release brings ClipMate up to parity with the original ClipMate 7, and that it is the last beta before the full release. You may still find bugs (see [Status](#status)). Please [report any issues](https://github.com/Tsabo/ClipMate/issues) you find!
 
 ## Install via WinGet
 
@@ -34,9 +34,9 @@ Get the installer from [Releases](https://github.com/Tsabo/ClipMate/releases), o
 
 ## Status
 
-ClipMate covers **most** of ClipMate 7.5 and is in **beta testing**. Everyday capturing, organizing, searching, pasting, editing, printing and screen capture all work as they did in ClipMate 7.
+ClipMate is in **beta testing**. With v1.7.0-beta we hope to have reached parity with ClipMate 7, apart from the features left out on purpose. Everyday capturing, organizing, searching, pasting, editing, printing and screen capture all work as they did in ClipMate 7.
 
-Some ClipMate 7 features are gone on purpose, such as the ClipBar embedded in the taskbar, skins, metafile (WMF and EMF) pictures and databases shared over a network. Paired [Devices](https://jeremy.browns.info/ClipMate/devices/) replace network sharing. See [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) for the list, including what isn't available yet.
+Some ClipMate 7 features are gone on purpose, such as the ClipBar embedded in the taskbar, skins, metafile (WMF and EMF) pictures and databases shared over a network. Paired [Devices](https://jeremy.browns.info/ClipMate/devices/) replace network sharing. See [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) for the list.
 
 ### Key Features
 - **Clipboard Management** - Capture and organize text, images, RTF, HTML, and files with multi-format support
@@ -58,14 +58,26 @@ Some ClipMate 7 features are gone on purpose, such as the ClipBar embedded in th
 For complete feature documentation, see the [documentation site](https://jeremy.browns.info/ClipMate/).
 
 ### 🧪 Beta Testing Focus
+
+If you used ClipMate 7, the most useful thing you can do is work the way you used to and [tell us](https://github.com/Tsabo/ClipMate/issues) about anything that is missing or behaves differently and isn't on the [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) page.
+
+New or changed in the last two betas:
+- ClipMate Classic: the drop-down bar, the tack, and the second clip list, including dragging clips between the lists
+- Customizing the toolbars in Explorer and Classic
+- QuickPick, sorting for each collection, arranging clips by dragging, and thumbnails
+- Dragging clips into other programs, and to collections in the same or another database
+- Deleting and restoring clips, the Trashcan, and purging by age
+- Encrypted clips: editing, locking and remembered passphrases
+- Backing up, restoring and repairing databases, and Startup Recovery (hold **Shift** while ClipMate starts)
+- Importing ClipMate 7 databases, including folders, sorting and purging rules
+
+Still worth testing on as many computers as possible:
+- PowerPaste and QuickPaste with various target applications (browsers, Office, terminals, Remote Desktop and WSL)
 - Screen capture on multi-monitor setups with mixed display scaling
 - Printing: report layouts, margins, header and footer fields, and printing from the HTML tab
-- Window visibility: Auto Hide, Always On Top and transparency for ClipMate Classic, ClipMate Explorer and the clip viewer
-- PowerPaste and QuickPaste with various target applications (browsers, Office, terminals, Remote Desktop and WSL)
-- Importing ClipMate 7 databases
+- Window visibility: Auto Hide, Always On Top and transparency
 - Peer Devices: pairing, shared databases and Remote Search
-- Large database performance (thousands of clips)
-- Cross-database operations (copy/move clips between databases)
+- Large databases (thousands of clips)
 
 ### 📚 Documentation Status (~90% Complete)
 
@@ -75,7 +87,7 @@ The site covers getting started, a tutorial, every window and toolbar button, al
 
 **Remaining Work**:
 - About 20 screenshots still to add
-- Pages for the Encryption and Printing options
+- A page for the Printing options
 - Video tutorials or animated GIFs for key workflows
 
 
@@ -104,4 +116,4 @@ Development in any way. All trademarks and copyrights for the original ClipMate�
 **Built with .NET 10, WPF, and DevExpress**  
 *A modern recreation of the classic ClipMate clipboard manager*
 
-Status: **Beta** | Version: v1.6.0-beta | Last Updated: December 24, 2026
+Status: **Beta** | Version: v1.7.0-beta | Last Updated: December 26, 2026
