@@ -432,6 +432,7 @@ public partial class App
     protected override async void OnExit(ExitEventArgs e)
     {
         _logger?.LogInformation("ClipMate application shutting down");
+        SaveSettingsAtExit();
 
         try
         {
@@ -461,6 +462,20 @@ public partial class App
         _singleInstanceManager?.Dispose();
 
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// The windows save their size and layout as they close, but the process ends without waiting for that.
+    /// </summary>
+    private void SaveSettingsAtExit()
+    {
+        if (_host == null)
+            return;
+
+        var save = ServiceProvider.GetRequiredService<IConfigurationService>().SaveAsync();
+        DispatcherWait.For(save, TimeSpan.FromSeconds(5));
+        if (save.IsFaulted)
+            _logger?.LogError(save.Exception, "Failed to save the settings while exiting");
     }
 
     /// <summary>

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Deleting One Clip After Another** - After you delete a clip, the next one is now selected as well as highlighted, so pressing **Delete** again deletes it. ClipMate could say that no clips were selected.
+- **Window Sizes After Exiting** - ClipMate now finishes saving its settings before it closes. When you exited from Classic, its size, its preview's height and whether it was tacked could be forgotten.
 - **Alt+Tab** - Pressing Alt+Tab no longer lists an empty window called "TrayIconWindow". It was the hidden window behind ClipMate's icon in the notification area.
 
 ## [1.6.0-beta] - 2026-12-24
