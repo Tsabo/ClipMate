@@ -25,7 +25,6 @@ public partial class ExplorerWindowViewModel : ObservableObject,
     IRecipient<ClipboardCopiedEvent>,
     IRecipient<ShortcutModeStatusMessage>,
     IRecipient<StatusUpdateEvent>,
-    IRecipient<ReloadClipsRequestedEvent>,
     IDisposable
 {
     private readonly ICollectionService _collectionService;
@@ -74,7 +73,6 @@ public partial class ExplorerWindowViewModel : ObservableObject,
         _messenger.Register<ClipboardCopiedEvent>(this);
         _messenger.Register<ShortcutModeStatusMessage>(this);
         _messenger.Register<StatusUpdateEvent>(this);
-        _messenger.Register<ReloadClipsRequestedEvent>(this);
     }
 
     /// <summary>
@@ -661,11 +659,6 @@ public partial class ExplorerWindowViewModel : ObservableObject,
         _keptStatus = message.KeepUntilUserSelects ? message.Message : null;
         SetStatus(message.Message);
     }
-
-    /// <summary>
-    /// Handles ReloadClipsRequestedEvent to refresh the clip list after operations.
-    /// </summary>
-    public async void Receive(ReloadClipsRequestedEvent message) => await PrimaryClipList.RefreshAsync();
 
     /// <summary>
     /// Selects a template for clip merging.

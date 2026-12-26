@@ -34,6 +34,35 @@ Classic stays down without the tack in these cases:
 
 To change the height, drag the window's edge while it's dropped down. To make the preview larger or smaller, drag the line above it. ClipMate remembers both. If there's no room below the bar, Classic moves up while it's dropped down.
 
+## Two ClipLists
+
+Classic can show a second ClipList below the first, so you can use the clips of two collections side by side. To open or close it, choose **View** > **Classic Options** > **Open/Close Second ClipList**.
+
+![ClipMate Classic with two ClipLists, the second one tacked to the Recipes collection](img/clipmate-classic-second-list.png)
+
+- The **top** list shows the active collection, as always.
+- The **bottom** list is tacked to a collection of its own (📌). It stays there when you change the active collection, and new clips don't go into it unless its collection is the active one.
+
+Each list has a title with its collection's name. Click the title to choose another collection. For the top list, that changes the active collection. For the bottom list, it doesn't, and you can also choose the Trashcan.
+
+### The list in use
+
+The list with the highlighted title is **in use**. Click in the other list to use that one, or press **Tab** to go from one list to the other. Its selected clip then goes onto the clipboard.
+
+The menus, the toolbar, hotkeys, QuickPaste and PowerPaste act only on the list in use. What you have selected in the other list stays selected.
+
+When you copy something in another program, the top list is in use again.
+
+### Moving clips between the lists
+
+Drag clips from one list to the other to move them to that list's collection. Drag with the right mouse button to choose between **Copy Here** and **Move Here**, as in the collection tree. You can't drop clips on search results, the Trashcan, a virtual collection, or anything read-only.
+
+### What ClipMate remembers
+
+ClipMate remembers whether the second list is open, its collection, and its height. To change the height, drag the line between the lists.
+
+If you delete the collection, the list shows another one and the status bar says so. If its database is closed or can't be read, the list is empty until the database is back, or until you choose another collection.
+
 ## Key Features
 
 - **Immediate Clipboard Loading**: As soon as you select a clip in the ClipList, it's placed onto the system clipboard, ready for pasting into any application.

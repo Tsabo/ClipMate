@@ -31,6 +31,10 @@ public class SettingsResetTests
                 ClassicShowsEditorToolbar = true,
                 ClassicIsDroppedDown = true,
                 ClassicIsTacked = true,
+                ClassicSecondListIsOpen = true,
+                ClassicSecondListDatabase = "work",
+                ClassicSecondListCollection = "8a7a6d4e-0000-0000-0000-000000000001",
+                ClassicSecondListShare = 0.8,
                 ClipBarLastPosition = "5,6",
                 ExplorerLayout = ExplorerLayoutMode.FullHeightCollectionTree,
                 PowerPasteDelay = 555,
@@ -105,6 +109,9 @@ public class SettingsResetTests
         await Assert.That(result.Preferences.ClassicPreviewHeight).IsEqualTo(defaults.Preferences.ClassicPreviewHeight);
         await Assert.That(result.Preferences.ClassicIsDroppedDown).IsFalse();
         await Assert.That(result.Preferences.ClassicIsTacked).IsFalse();
+        await Assert.That(result.Preferences.ClassicSecondListIsOpen).IsFalse();
+        await Assert.That(result.Preferences.ClassicSecondListCollection).IsEmpty();
+        await Assert.That(result.Preferences.ClassicSecondListShare).IsEqualTo(defaults.Preferences.ClassicSecondListShare);
         await Assert.That(result.Preferences.ClipBarLastPosition).IsNull();
         await Assert.That(result.MonacoEditor.FontFamily).IsEqualTo(defaults.MonacoEditor.FontFamily);
         await Assert.That(result.MonacoEditor.FontSize).IsEqualTo(defaults.MonacoEditor.FontSize);
@@ -142,6 +149,7 @@ public class SettingsResetTests
             Databases = configuration.Databases,
             SavedSearchQueries = configuration.SavedSearchQueries,
             Peers = configuration.Peers,
+            Preferences = PreferencesConfiguration.CreateForNewInstallation(),
         };
 
         SettingsReset.Request(configuration, PendingSettingsReset.Everything);

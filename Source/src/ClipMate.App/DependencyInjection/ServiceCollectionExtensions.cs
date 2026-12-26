@@ -82,6 +82,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CollectionTreeViewModel>();
         services.AddSingleton<ISearchTargetSource>(p => p.GetRequiredService<CollectionTreeViewModel>());
         services.AddSingleton<ClipListViewModel>();
+        services.AddSingleton<TackedClipListViewModel>();
+        services.AddSingleton(p => new ClipLists(p.GetRequiredService<ClipListViewModel>(), p.GetRequiredService<IMessenger>(),
+            p.GetRequiredService<TackedClipListViewModel>()));
         services.AddSingleton<PreviewPaneViewModel>();
         services.AddSingleton<SearchViewModel>();
         services.AddSingleton<QuickPasteToolbarViewModel>();

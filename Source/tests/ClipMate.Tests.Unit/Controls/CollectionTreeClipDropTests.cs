@@ -1,5 +1,5 @@
 using System.Windows;
-using ClipMate.App.Controls;
+using ClipMate.App.Helpers;
 using ClipMate.App.Models;
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.Core.Models;
@@ -28,7 +28,7 @@ public class CollectionTreeClipDropTests
         await Assert.That(GetEffect(node, Clips("db", false, false))).IsEqualTo(DragDropEffects.None);
 
         // Files are never offered to be moved, but the clip still is
-        await Assert.That(CollectionTreeControl.GetClipDropEffect(Clips("db", true, false), node, DragDropEffects.Copy)).IsEqualTo(DragDropEffects.Copy);
+        await Assert.That(ClipDrop.GetEffect(Clips("db", true, false), node, DragDropEffects.Copy)).IsEqualTo(DragDropEffects.Copy);
     }
 
     [Test]
@@ -44,7 +44,7 @@ public class CollectionTreeClipDropTests
         await Assert.That(GetEffect(null, clips)).IsEqualTo(DragDropEffects.None);
     }
 
-    private static DragDropEffects GetEffect(TreeNodeBase? node, ClipDragData clips) => CollectionTreeControl.GetClipDropEffect(clips, node, _everything);
+    private static DragDropEffects GetEffect(TreeNodeBase? node, ClipDragData clips) => ClipDrop.GetEffect(clips, node, _everything);
 
     private static ClipDragData Clips(string databaseKey, bool canMove, bool asksForAction) => new(databaseKey, [Guid.NewGuid()], canMove, asksForAction);
 

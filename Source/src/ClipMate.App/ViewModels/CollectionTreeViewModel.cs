@@ -400,6 +400,7 @@ public partial class CollectionTreeViewModel : ObservableObject, IRecipient<Sear
             RootNodes.Add(item);
 
         _ = RefreshRemoteDatabasesAsync(cancellationToken);
+        _messenger.Send(new CollectionTreeLoadedEvent());
         return true;
     }
 

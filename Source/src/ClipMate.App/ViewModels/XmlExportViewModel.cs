@@ -16,6 +16,7 @@ public partial class XmlExportViewModel : ObservableObject
     private readonly ExportImportService _exportImportService;
     private CancellationTokenSource? _cancellationTokenSource;
     private Guid? _collectionId;
+    private string? _databaseKey;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(DoneCommand))]
@@ -76,8 +77,10 @@ public partial class XmlExportViewModel : ObservableObject
     /// <param name="selectedClips">The clips to export.</param>
     /// <param name="collectionName">The name of the current collection.</param>
     /// <param name="collectionId">The ID of the current collection (for loading all clips if needed).</param>
-    public void Initialize(IEnumerable<Clip> selectedClips, string collectionName, Guid? collectionId)
+    /// <param name="databaseKey">The Database the clips are in, or null for the active one.</param>
+    public void Initialize(IEnumerable<Clip> selectedClips, string collectionName, Guid? collectionId, string? databaseKey = null)
     {
+        _databaseKey = databaseKey;
         _selectedClips = selectedClips.ToList();
         CollectionName = collectionName;
         _collectionId = collectionId;
@@ -99,7 +102,7 @@ public partial class XmlExportViewModel : ObservableObject
 
         try
         {
-            var databaseKey = _collectionService.GetActiveDatabaseKey();
+            var databaseKey = _databaseKey ?? _collectionService.GetActiveDatabaseKey();
             if (string.IsNullOrEmpty(databaseKey))
             {
                 ProcessingLog += "Error: No active database.\n";
@@ -190,14 +193,17 @@ public partial class XmlExportViewModel : ObservableObject
             var collections = new List<Collection>();
             if (XmlExportIncludeCollections && _collectionId != null)
             {
-                var collection = await _collectionService.GetByIdAsync(_collectionId.Value);
+                var collection = _databaseKey == null
+                    ? await _collectionService.GetByIdAsync(_collectionId.Value)
+                    : (await _collectionService.GetAllByDatabaseKeyAsync(_databaseKey)).FirstOrDefault(p => p.Id == _collectionId.Value);
+
                 if (collection != null)
                     collections.Add(collection);
             }
 
             // Export copies with their stored content: an encrypted clip stays encrypted in the file, unlocked or not
             var clips = _selectedClips;
-            var databaseKey = _collectionService.GetActiveDatabaseKey();
+            var databaseKey = _databaseKey ?? _collectionService.GetActiveDatabaseKey();
             if (!string.IsNullOrEmpty(databaseKey))
             {
                 ProcessingLog += "Loading clip content...\n";

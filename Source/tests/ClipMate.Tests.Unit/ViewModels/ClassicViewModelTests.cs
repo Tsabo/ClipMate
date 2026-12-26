@@ -84,7 +84,8 @@ public class ClassicViewModelTests
         _viewModel = new ClassicViewModel(
             mainMenuViewModel,
             quickPasteToolbar,
-            clipListViewModel);
+            new ClipLists(clipListViewModel, _mockMessenger),
+            CreateTree());
     }
 
     [Test]
@@ -147,7 +148,8 @@ public class ClassicViewModelTests
         var viewModel = new ClassicViewModel(
             mainMenu,
             quickPasteToolbar,
-            clipListViewModel);
+            new ClipLists(clipListViewModel, _mockMessenger),
+            CreateTree());
 
         // Assert
         await Assert.That(viewModel).IsNotNull();
@@ -237,4 +239,9 @@ public class ClassicViewModelTests
 
         // If we get here without an exception, the test passes
     }
+
+    private static CollectionTreeViewModel CreateTree() => new(A.Fake<ICollectionService>(), A.Fake<IFolderService>(), A.Fake<IClipService>(),
+        A.Fake<IConfigurationService>(), A.Fake<IMessenger>(), A.Fake<ICollectionTreeBuilder>(), NullLogger<CollectionTreeViewModel>.Instance,
+        new SearchResultsCache(), A.Fake<IDatabaseIdService>(), A.Fake<IRemoteDatabaseService>(), A.Fake<IDatabases>(),
+        A.Fake<ISharedDatabaseService>(), A.Fake<IPeerDialogService>());
 }

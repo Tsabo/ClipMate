@@ -11,7 +11,10 @@ namespace ClipMate.App.Services;
 /// </summary>
 public sealed class ClassicDropDown
 {
-    private const double _minimumDroppedHeight = 250;
+    /// <summary>
+    /// How low the window can be made when it is dropped down, with one clip list.
+    /// </summary>
+    public const double DefaultMinimumHeight = 250;
 
     private readonly FrameworkElement _body;
     private readonly FrameworkElement _header;
@@ -35,8 +38,8 @@ public sealed class ClassicDropDown
         _body = body ?? throw new ArgumentNullException(nameof(body));
         _timeProvider = timeProvider ?? TimeProvider.System;
 
-        _window.MinHeight = _minimumDroppedHeight;
-        DroppedHeight = Math.Max(_window.Height, _minimumDroppedHeight);
+        _window.MinHeight = MinimumDroppedHeight;
+        DroppedHeight = Math.Max(_window.Height, MinimumDroppedHeight);
         MeasureBorders();
         _header.SizeChanged += (_, _) => FitRolledUp();
         _window.Activated += (_, _) => HideBody();
@@ -46,6 +49,21 @@ public sealed class ClassicDropDown
     /// Gets whether the list and the preview show.
     /// </summary>
     public bool IsDroppedDown { get; private set; } = true;
+
+    /// <summary>
+    /// Gets or sets how low the window can be made when it is dropped down. A window that is lower grows.
+    /// </summary>
+    public double MinimumDroppedHeight
+    {
+        get;
+        set
+        {
+            field = value;
+            DroppedHeight = Math.Max(DroppedHeight, value);
+            if (IsDroppedDown)
+                _window.MinHeight = value;
+        }
+    } = DefaultMinimumHeight;
 
     /// <summary>
     /// Gets how high the window is when it is dropped down.
@@ -112,7 +130,7 @@ public sealed class ClassicDropDown
         _body.Visibility = Visibility.Visible;
         _window.MaxHeight = double.PositiveInfinity;
         _window.Height = DroppedHeight;
-        _window.MinHeight = _minimumDroppedHeight;
+        _window.MinHeight = MinimumDroppedHeight;
 
         _rolledTop = _window.Top;
         _movedTo = null;

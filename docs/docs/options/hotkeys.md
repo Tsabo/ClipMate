@@ -49,7 +49,7 @@ Some combinations are unwise:
 | **Object Screen Capture** | Click a window to [capture it](../guides/capture-the-screen.md#capture-a-window-or-a-part-of-one) (**Ctrl+Alt+F11**) |
 | **View Clip In Floating Window** | Open floating view/edit window |
 | **Pop-Up ClipBar List** | Show the ClipMate Classic window, dropped down |
-| **Toggle Auto-Capture** | Suspend/resume automatic clipboard capture |
+| **Toggle Auto-Capture** | Suspend/resume automatic clipboard capture. It has no hotkey until you choose one |
 | **Manual Capture** | Capture current clipboard, even when auto-capture is off or the application is switched off in its Application Profile; the profile's format settings still apply |
 | **Manual Filter** | Filter clipboard immediately, keeping only plain text or bitmap |
 

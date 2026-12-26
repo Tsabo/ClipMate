@@ -93,6 +93,26 @@ public class PreferencesConfiguration
     public bool ClassicShowsEditorToolbar { get; set; }
 
     /// <summary>
+    /// Gets or sets whether Classic shows its second clip list.
+    /// </summary>
+    public bool ClassicSecondListIsOpen { get; set; }
+
+    /// <summary>
+    /// Gets or sets the key of the Database of the collection the second clip list is tacked to.
+    /// </summary>
+    public string ClassicSecondListDatabase { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the ID of the collection the second clip list is tacked to. Empty before the list was first opened.
+    /// </summary>
+    public string ClassicSecondListCollection { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets how much of the room for Classic's two clip lists the second one takes, from 0 to 1.
+    /// </summary>
+    public double ClassicSecondListShare { get; set; } = 0.5;
+
+    /// <summary>
     /// Gets or sets the saved window state for Explorer window.
     /// </summary>
     public WindowStateConfiguration ExplorerWindow { get; set; } = new();
@@ -421,8 +441,10 @@ public class PreferencesConfiguration
     /// <summary>
     /// Gets or sets whether to strip trailing line breaks when appending clips.
     /// When true, removes \r\n, \n, or \r from the end of each clip before appending.
+    /// On for new installations (see <see cref="CreateForNewInstallation" />). It is off here, so that a settings file
+    /// from before this setting existed keeps appending as it did.
     /// </summary>
-    public bool StripTrailingLineBreak { get; set; } = false;
+    public bool StripTrailingLineBreak { get; set; }
 
     // ==================== Editor Tab Settings ====================
 
@@ -643,4 +665,9 @@ public class PreferencesConfiguration
     /// Gets or sets whether the Markdown viewer shows the rendered preview instead of the source.
     /// </summary>
     public bool MarkdownShowPreview { get; set; } = false;
+
+    /// <summary>
+    /// The preferences ClipMate starts with when there are no saved settings.
+    /// </summary>
+    public static PreferencesConfiguration CreateForNewInstallation() => new() { StripTrailingLineBreak = true };
 }

@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Second ClipList in Classic** - **View** > **Classic Options** > **Open/Close Second ClipList** shows two clip lists in ClipMate Classic, as in ClipMate 7. The top one follows the active collection and the bottom one stays on a collection of your choice. Click a list's title to choose another collection, or the Trashcan for the bottom list, and drag clips from one list to the other to move them. Commands, hotkeys and pasting act only on the list with the highlighted title.
+
 ### Changed
+- **Appending in New Installations** - **Strip Trailing Line Feed** on the Capturing tab is now on when you install ClipMate for the first time, as in ClipMate 7, so appended clips have no empty lines between them. If you already use ClipMate, your setting stays as it is.
 - **What's Different From ClipMate 7** - The user guide now says that ClipMate doesn't capture metafiles (WMF and EMF drawings), what it saves instead, and that ClipMate 7 Import leaves them behind. The Picture tab's page wrongly said it showed them. The page for people coming from ClipMate 7 also lists more of what is gone, different or not available yet.
 
 ### Fixed
+- **Deleting One Clip After Another** - After you delete a clip, the next one is now selected as well as highlighted, so pressing **Delete** again deletes it. ClipMate could say that no clips were selected.
+- **Window Sizes After Exiting** - ClipMate now finishes saving its settings before it closes. When you exited from Classic, its size, its preview's height and whether it was tacked could be forgotten. It also finishes stopping its background work first.
 - **Alt+Tab** - Pressing Alt+Tab no longer lists an empty window called "TrayIconWindow". It was the hidden window behind ClipMate's icon in the notification area.
 
 ## [1.6.0-beta] - 2026-12-24

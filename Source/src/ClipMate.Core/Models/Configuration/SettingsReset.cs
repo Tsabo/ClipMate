@@ -51,6 +51,10 @@ public static class SettingsReset
         preferences.ClassicWindowTaskbar = defaults.ClassicWindowTaskbar;
         preferences.ClassicPreviewHeight = defaults.ClassicPreviewHeight;
         preferences.ClassicShowsEditorToolbar = defaults.ClassicShowsEditorToolbar;
+        preferences.ClassicSecondListIsOpen = defaults.ClassicSecondListIsOpen;
+        preferences.ClassicSecondListDatabase = defaults.ClassicSecondListDatabase;
+        preferences.ClassicSecondListCollection = defaults.ClassicSecondListCollection;
+        preferences.ClassicSecondListShare = defaults.ClassicSecondListShare;
         preferences.ClassicIsDroppedDown = defaults.ClassicIsDroppedDown;
         preferences.ClassicIsTacked = defaults.ClassicIsTacked;
         preferences.ExplorerWindow = defaults.ExplorerWindow;
@@ -77,5 +81,6 @@ public static class SettingsReset
             DefaultDatabase = configuration.DefaultDatabase,
             SavedSearchQueries = configuration.SavedSearchQueries,
             Peers = configuration.Peers,
+            Preferences = PreferencesConfiguration.CreateForNewInstallation(),
         };
 }

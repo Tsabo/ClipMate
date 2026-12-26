@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using ClipMate.UITests.Fixtures;
 using Microsoft.Data.Sqlite;
@@ -122,6 +123,26 @@ public class DocsScreenshotTests
         await page.WaitForWindowTitleAsync(DocsCopyPage.ClassicTitle);
         await page.WaitForClipRowAsync(DocsCopyPage.ClassicTitle, _firstClipTitle);
         await SaveAsync(page, DocsCopyPage.ClassicTitle, "user-interface/img/clipmate-classic-overview.png", _webContentMatches);
+    }
+
+    [Test]
+    public async Task ClassicWindowWithSecondList()
+    {
+        await using var copy = await StartCopyAsync(TackSecondListToRecipesAsync,
+            "preferences.initial_show_mode=\"Classic\"",
+            "preferences.classic_window_taskbar.left=100",
+            "preferences.classic_window_taskbar.top=100",
+            "preferences.classic_window_taskbar.width=900",
+            "preferences.classic_window_taskbar.height=700",
+            "preferences.classic_is_dropped_down=true",
+            "preferences.classic_is_tacked=true",
+            "preferences.classic_second_list_is_open=true");
+
+        var page = new DocsCopyPage(copy.Process);
+
+        await page.WaitForWindowTitleAsync(DocsCopyPage.ClassicTitle);
+        await page.WaitForClipRowAsync(DocsCopyPage.ClassicTitle, _firstClipTitle);
+        await SaveAsync(page, DocsCopyPage.ClassicTitle, "user-interface/img/clipmate-classic-second-list.png", _webContentMatches);
     }
 
     [Test]
@@ -304,6 +325,20 @@ public class DocsScreenshotTests
             await copy.DisposeAsync();
             throw;
         }
+    }
+
+    /// <summary>
+    /// The second clip list names its Database by the key the first run made up.
+    /// </summary>
+    private static async Task TackSecondListToRecipesAsync(AppFixture copy)
+    {
+        await UseSampleDatabaseAsync(copy);
+        var settingsPath = Path.Combine(copy.DataDirectory, "clipmate.toml");
+        var settings = await File.ReadAllTextAsync(settingsPath);
+        var key = Regex.Match(settings, "^default_database = \"(.+)\"", RegexOptions.Multiline).Groups[1].Value;
+        await File.WriteAllTextAsync(settingsPath, settings
+            .Replace("classic_second_list_database = \"\"", $"classic_second_list_database = \"{key}\"", StringComparison.Ordinal)
+            .Replace("classic_second_list_collection = \"\"", $"classic_second_list_collection = \"{SampleCollections.Recipes}\"", StringComparison.Ordinal));
     }
 
     private static async Task UseSampleDatabaseAsync(AppFixture copy)

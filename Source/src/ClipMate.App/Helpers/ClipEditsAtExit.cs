@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using ClipMate.Core.Events;
 using CommunityToolkit.Mvvm.Messaging;
 
@@ -23,12 +22,6 @@ public static class ClipEditsAtExit
 
         var request = new SaveClipEditsRequest();
         messenger.Send(request);
-        var saved = request.Completion;
-        if (saved.IsCompleted)
-            return;
-
-        var frame = new DispatcherFrame();
-        _ = Task.WhenAny(saved, Task.Delay(timeout)).ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
-        Dispatcher.PushFrame(frame);
+        DispatcherWait.For(request.Completion, timeout);
     }
 }

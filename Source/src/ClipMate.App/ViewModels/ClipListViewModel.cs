@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using ClipMate.App.Models;
+using ClipMate.App.Services;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Networking;
@@ -58,6 +59,8 @@ public partial class ClipListViewModel : ObservableObject,
     // collection still being made active when a later view is picked is not shown, so it can't replace that view
     private int _viewSelectionGeneration;
 
+    private readonly bool _followsActiveCollection;
+
     // Where the load in progress reads its next page: the clips its pages added, less those deleted since (a deletion
     // moves every later clip up one). Reading a clip twice is harmless, since clips shown are skipped; skipping one is not
     private int _loadOffset;
@@ -110,6 +113,18 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     [ObservableProperty]
     private bool _isReadOnly;
+
+    /// <summary>
+    /// Whether commands, hotkeys and QuickPaste act on this list. Set by <see cref="ClipLists" />. Only the list in use
+    /// shows its clip in the preview and puts it on the clipboard.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isInUse = true;
+
+    /// <summary>
+    /// Whether the user is in this list with the keyboard. Set by the control that shows it.
+    /// </summary>
+    public bool HasKeyboardFocus { get; set; }
 
     /// <summary>
     /// How far a list loading page by page has got, for the status bar ("Loading clips… 2,200 of 9,000"); <c>null</c>
@@ -192,7 +207,30 @@ public partial class ClipListViewModel : ObservableObject,
         IRemoteDatabaseService remoteDatabaseService,
         IMessenger messenger,
         ILogger<ClipListViewModel> logger)
+        : this(collectionService, folderService, clipService, currentClipWriter, quickPasteService, powerPasteStatus, databases, remoteDatabaseService, messenger,
+            logger, true)
     {
+    }
+
+    /// <summary>
+    /// Creates a clip list.
+    /// </summary>
+    /// <param name="followsActiveCollection">
+    /// Whether the list shows what is selected in the collection tree, and makes it the active collection.
+    /// </param>
+    protected ClipListViewModel(ICollectionService collectionService,
+        IFolderService folderService,
+        IClipService clipService,
+        ICurrentClipWriter currentClipWriter,
+        IQuickPasteService quickPasteService,
+        PowerPasteStatus powerPasteStatus,
+        IDatabases databases,
+        IRemoteDatabaseService remoteDatabaseService,
+        IMessenger messenger,
+        ILogger<ClipListViewModel> logger,
+        bool followsActiveCollection)
+    {
+        _followsActiveCollection = followsActiveCollection;
         _collectionService = collectionService ?? throw new ArgumentNullException(nameof(collectionService));
         _folderService = folderService ?? throw new ArgumentNullException(nameof(folderService));
         _clipService = clipService ?? throw new ArgumentNullException(nameof(clipService));
@@ -218,16 +256,19 @@ public partial class ClipListViewModel : ObservableObject,
         _messenger.Register<ClipAddedEvent>(this);
         _messenger.Register<ClipContentUpdatedEvent>(this);
         _messenger.Register<ClipCacheExpiredMessage>(this);
-        _messenger.Register<CollectionNodeSelectedEvent>(this);
-        _messenger.Register<RemoteDatabaseNodeSelectedEvent>(this);
-        _messenger.Register<RemoteSearchResultsSelectedEvent>(this);
         _messenger.Register<QuickPasteNowEvent>(this);
         _messenger.Register<SelectNextClipEvent>(this);
         _messenger.Register<SelectPreviousClipEvent>(this);
         _messenger.Register<SelectClipRequestedEvent>(this);
-        _messenger.Register<SearchResultsSelectedEvent>(this);
-        _messenger.Register<ShowAllClipsInChildrenRequestedEvent>(this);
         _messenger.Register<ClipsDeletedEvent>(this);
+        if (followsActiveCollection)
+        {
+            _messenger.Register<CollectionNodeSelectedEvent>(this);
+            _messenger.Register<RemoteDatabaseNodeSelectedEvent>(this);
+            _messenger.Register<RemoteSearchResultsSelectedEvent>(this);
+            _messenger.Register<SearchResultsSelectedEvent>(this);
+            _messenger.Register<ShowAllClipsInChildrenRequestedEvent>(this);
+        }
 
         // The Peer of an open Remote Database view says when that collection changed
         _remoteDatabaseService.RemoteCollectionChanged += OnRemoteCollectionChanged;
@@ -258,14 +299,14 @@ public partial class ClipListViewModel : ObservableObject,
         UiThread.Run(() =>
         {
             // Set the database key if not already set (handles clips arriving before collection selection)
-            if (string.IsNullOrEmpty(CurrentDatabaseKey))
+            if (string.IsNullOrEmpty(CurrentDatabaseKey) && _followsActiveCollection)
             {
                 CurrentDatabaseKey = message.DatabaseKey;
                 _logger.LogInformation("[ClipListViewModel] CurrentDatabaseKey set from ClipAddedEvent: {DatabaseKey}", message.DatabaseKey);
             }
 
-            // Check if this clip should be displayed in the current view
-            var shouldDisplay = ShouldDisplayClip(message.Clip, message.CollectionId, message.FolderId);
+            // Check if this clip should be displayed in the current view. Collection IDs repeat across Databases
+            var shouldDisplay = string.Equals(CurrentDatabaseKey, message.DatabaseKey, StringComparison.OrdinalIgnoreCase) && ShouldDisplayClip(message.Clip, message.CollectionId, message.FolderId);
 
             if (!shouldDisplay)
                 return;
@@ -274,6 +315,7 @@ public partial class ClipListViewModel : ObservableObject,
 
             // Check if clip already exists in the collection (duplicate handling)
             var existingClip = Clips.FirstOrDefault(p => p.Id == message.Clip.Id);
+            var (selectedClip, selectedClips) = (SelectedClip, SelectedClips.ToList());
 
             if (existingClip != null)
             {
@@ -294,8 +336,27 @@ public partial class ClipListViewModel : ObservableObject,
             }
 
             // Auto-select the new clip without copying it back: the clipboard already holds what the source offered
-            SetSelectedClipWithoutClipboardOperation(message.Clip);
+            if (_followsActiveCollection)
+                SetSelectedClipWithoutClipboardOperation(message.Clip);
+            else if (existingClip != null)
+                KeepSelection(selectedClip, selectedClips, existingClip, message.Clip);
         });
+    }
+
+    /// <summary>
+    /// Selects what was selected before a clip in the list was replaced by its newer copy.
+    /// </summary>
+    private void KeepSelection(Clip? selectedClip, List<Clip> selectedClips, Clip old, Clip replacement)
+    {
+        if (selectedClip != old && !selectedClips.Contains(old))
+            return;
+
+        var clip = selectedClip == old ? replacement : selectedClip;
+        _clipNotToCopyOnSelection = clip?.Id;
+        SelectedClip = clip;
+        SelectedClips.Clear();
+        foreach (var item in selectedClips)
+            SelectedClips.Add(item == old ? replacement : item);
     }
 
     /// <summary>
@@ -348,6 +409,9 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     public void Receive(ClipsDeletedEvent message)
     {
+        if (message.DatabaseKey != null && !string.Equals(message.DatabaseKey, CurrentDatabaseKey, StringComparison.OrdinalIgnoreCase))
+            return;
+
         UiThread.Run(() =>
         {
             foreach (var item in message.DeletedClipIds)
@@ -357,15 +421,29 @@ public partial class ClipListViewModel : ObservableObject,
                     continue;
 
                 Clips.Remove(clipToRemove);
+                SelectedClips.Remove(clipToRemove);
 
                 // A clip a page of the load in progress added: the clips not loaded yet each moved up one
                 if (_pagedClipIds.Remove(item))
                     _loadOffset--;
 
                 // If the deleted clip was selected, clear selection
-                if (SelectedClip?.Id == item)
+                if (SelectedClip?.Id != item)
+                    continue;
+
+                if (IsInUse)
                     SelectedClip = GetClipsAsShown().FirstOrDefault();
+                else
+                    SetSelectedClipWithoutClipboardOperation(SelectedClips.FirstOrDefault() ?? GetClipsAsShown().FirstOrDefault());
             }
+
+            // Once the grid, which selects nothing after its selected row was removed, has said so. The next command then
+            // acts on the clip that is highlighted
+            UiThread.Queue(() =>
+            {
+                if (SelectedClips.Count == 0 && SelectedClip != null)
+                    SelectedClips.Add(SelectedClip);
+            }, DispatcherPriority.Background);
 
             _logger.LogInformation("Removed {Count} clip(s) from UI collection", message.DeletedClipIds.Count);
         });
@@ -852,6 +930,9 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     public async void Receive(QuickPasteNowEvent message)
     {
+        if (!IsInUse)
+            return;
+
         if (SelectedClip == null)
         {
             _logger.LogWarning("QuickPasteNow triggered but no clip is selected");
@@ -895,6 +976,9 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     public void Receive(SelectNextClipEvent message)
     {
+        if (!IsInUse)
+            return;
+
         UiThread.Run(() =>
         {
             if (Clips.Count == 0)
@@ -917,6 +1001,9 @@ public partial class ClipListViewModel : ObservableObject,
     /// </summary>
     public void Receive(SelectPreviousClipEvent message)
     {
+        if (!IsInUse)
+            return;
+
         UiThread.Run(() =>
         {
             if (Clips.Count == 0)
@@ -1013,7 +1100,30 @@ public partial class ClipListViewModel : ObservableObject,
     /// <summary>
     /// Selects the clip asked for without copying it (see <see cref="SelectClipWithoutCopying" />).
     /// </summary>
-    public void Receive(SelectClipRequestedEvent message) => UiThread.Run(() => SelectClipWithoutCopying(message.ClipId));
+    public void Receive(SelectClipRequestedEvent message)
+    {
+        if (IsInUse)
+            UiThread.Run(() => SelectClipWithoutCopying(message.ClipId));
+    }
+
+    /// <summary>
+    /// Says again which clip is selected, now that this list is in use, without copying it.
+    /// </summary>
+    public void AnnounceSelection() => _messenger.Send(new ClipSelectedEvent(SelectedClip, CurrentDatabaseKey, false) { KeepsLocked = true });
+
+    /// <summary>
+    /// Takes the selected clip as picked by the user, who came to this list from the other one: it goes on the clipboard,
+    /// even though the selection didn't change.
+    /// </summary>
+    public void PickAgain()
+    {
+        if (SelectedClip == null)
+            return;
+
+        _clipNotToCopyOnSelection = null;
+        _isPickPendingDuringPowerPaste = _powerPasteStatus.IsActive;
+        _debouncedClipSelection.Invoke();
+    }
 
     partial void OnSelectedClipChanged(Clip? value)
     {
@@ -1039,6 +1149,13 @@ public partial class ClipListViewModel : ObservableObject,
         Application.Current.Dispatcher.InvokeAsync(() =>
         {
             _isPickPendingDuringPowerPaste = false;
+
+            // The preview and the clipboard follow the list in use
+            if (!IsInUse)
+            {
+                _logger.LogDebug("Selection not announced: another clip list is in use");
+                return;
+            }
 
             var clip = SelectedClip;
             if (clip == null)
@@ -1334,6 +1451,77 @@ public partial class ClipListViewModel : ObservableObject,
             return;
         }
 
+        SelectedClip = null;
+        SelectedClips.Clear();
+        Clips.Clear();
+    }
+
+    /// <summary>
+    /// Refreshes the list like <see cref="RefreshAsync" />, but selects the same clips again.
+    /// </summary>
+    public async Task RefreshKeepingSelectionAsync()
+    {
+        var selectedClipId = SelectedClip?.Id;
+        var selectedClipIds = SelectedClips.Select(p => p.Id).ToHashSet();
+        if (CurrentDatabaseKey != null && _currentScope != null)
+            await LoadAsync(CurrentDatabaseKey, _currentScope, selectedClipId, CancellationToken.None);
+        else
+        {
+            await RefreshAsync();
+            if (selectedClipId is { } clipId)
+                SelectClipWithoutCopying(clipId);
+        }
+
+        // Unless the user picked something else while it loaded
+        if (selectedClipIds.Count < 2 || SelectedClip?.Id != selectedClipId || SelectedClips.Count > 1)
+            return;
+
+        foreach (var item in Clips.Where(p => selectedClipIds.Contains(p.Id) && !SelectedClips.Contains(p)).ToList())
+            SelectedClips.Add(item);
+    }
+
+    /// <summary>
+    /// Whether the list shows the Trash.
+    /// </summary>
+    public bool ShowsTrash => _currentScope is ClipListScope.Trash;
+
+    /// <summary>
+    /// Whether every one of these clips is in the list.
+    /// </summary>
+    public bool ShowsAll(string databaseKey, IReadOnlyList<Guid> clipIds)
+    {
+        if (!string.Equals(databaseKey, CurrentDatabaseKey, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var shown = Clips.Select(p => p.Id).ToHashSet();
+        return clipIds.All(shown.Contains);
+    }
+
+    /// <summary>
+    /// Shows no clips, and why.
+    /// </summary>
+    protected void ShowUnavailable(string reason)
+    {
+        Clear();
+        RemoteStatusMessage = reason;
+    }
+
+    /// <summary>
+    /// Shows nothing, as before a collection was first shown.
+    /// </summary>
+    protected void Clear()
+    {
+        SupersedeViewSelection();
+        CancelLoad();
+        ShowStoredSort(null);
+        RemoteStatusMessage = null;
+        CurrentDatabaseKey = null;
+        CurrentCollectionId = null;
+        CurrentFolderId = null;
+        _currentScope = null;
+        AcceptsNewClips = false;
+        IsReadOnly = false;
+        IsRemoteDatabase = false;
         SelectedClip = null;
         SelectedClips.Clear();
         Clips.Clear();

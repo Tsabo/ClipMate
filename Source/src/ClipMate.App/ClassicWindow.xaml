@@ -57,6 +57,7 @@
 
     <dx:ThemedWindow.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <converters:NotNullToVisibilityConverter x:Key="NotNullToVisibilityConverter" />
         <converters:IconGlyphToImageSourceConverter x:Key="IconGlyphToImageSourceConverter" Size="24" />
     </dx:ThemedWindow.Resources>
 
@@ -416,6 +417,8 @@
                                                   IsChecked="{Binding IsDroppedDown, Mode=TwoWay}" />
                                 <dxb:BarCheckItem Content="Stay Dropped Down"
                                                   IsChecked="{Binding IsTacked, Mode=TwoWay}" />
+                                <dxb:BarCheckItem Content="Open/Close Second ClipList"
+                                                  IsChecked="{Binding HasSecondList, Mode=TwoWay}" />
                                 <dxb:BarCheckItem Content="Editor Toolbar"
                                                   IsChecked="{Binding ShowsEditorToolbar, Mode=TwoWay}" />
                             </dxb:BarSubItem>
@@ -618,11 +621,11 @@
                 <emoji:TextBlock DockPanel.Dock="Left"
                                  Margin="0,0,6,0"
                                  VerticalAlignment="Center"
-                                 Text="{Binding ClipListViewModel.SelectedClip.IconGlyph, Mode=OneWay, FallbackValue=''}" />
+                                 Text="{Binding ClipLists.Current.SelectedClip.IconGlyph, Mode=OneWay, FallbackValue=''}" />
                 <emoji:TextBlock x:Name="CurrentClipTitle"
                                  VerticalAlignment="Center"
                                  TextTrimming="CharacterEllipsis"
-                                 Text="{Binding ClipListViewModel.SelectedClip.DisplayTitle, Mode=OneWay, FallbackValue=''}" />
+                                 Text="{Binding ClipLists.Current.SelectedClip.DisplayTitle, Mode=OneWay, FallbackValue=''}" />
             </DockPanel>
         </Grid>
 
@@ -635,14 +638,61 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <controls:ClipListControl x:Name="ClipList"
-                                      Grid.Row="0"
-                                      DataContext="{Binding ClipListViewModel}"
-                                      Items="{Binding Clips}"
-                                      SelectedItem="{Binding SelectedClip}"
-                                      SelectedItems="{Binding SelectedClips, Mode=TwoWay}"
-                                      Sort="{Binding Sort, Mode=TwoWay}"
-                                      ShowsCollectionColumn="{Binding ShowsSearchResults}" />
+            <Grid Grid.Row="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="FirstListRow" Height="*" MinHeight="60" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition x:Name="SecondListRow" Height="0" />
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0">
+                    <controls:ClipListTitle DockPanel.Dock="Top"
+                                            Icon="📂"
+                                            Text="{Binding CollectionTree.SelectedNode.Name, FallbackValue='Choose a Collection'}"
+                                            Hint="The active collection. Click to choose another one."
+                                            IsInUse="{Binding ClipListViewModel.IsInUse}"
+                                            Visibility="{Binding HasSecondList, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                            Click="FirstListTitle_Click" />
+                    <controls:ClipListControl x:Name="ClipList"
+                                              DataContext="{Binding ClipListViewModel}"
+                                              Items="{Binding Clips}"
+                                              SelectedItem="{Binding SelectedClip}"
+                                              SelectedItems="{Binding SelectedClips, Mode=TwoWay}"
+                                              Sort="{Binding Sort, Mode=TwoWay}"
+                                              ShowsCollectionColumn="{Binding ShowsSearchResults}" />
+                </DockPanel>
+
+                <GridSplitter Grid.Row="1"
+                              Height="4"
+                              HorizontalAlignment="Stretch"
+                              Background="Transparent"
+                              Focusable="False"
+                              ResizeBehavior="PreviousAndNext"
+                              Visibility="{Binding HasSecondList, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                <DockPanel x:Name="SecondListPanel"
+                           Grid.Row="2"
+                           DataContext="{Binding SecondClipList}"
+                           Visibility="{Binding DataContext.HasSecondList, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <controls:ClipListTitle DockPanel.Dock="Top"
+                                            Icon="📌"
+                                            Text="{Binding Title}"
+                                            Hint="This list stays on its collection. Click to choose another one."
+                                            IsInUse="{Binding IsInUse}"
+                                            Click="SecondListTitle_Click" />
+                    <TextBlock DockPanel.Dock="Top"
+                               Margin="6,4"
+                               Text="{Binding RemoteStatusMessage}"
+                               TextWrapping="Wrap"
+                               Visibility="{Binding RemoteStatusMessage, Converter={StaticResource NotNullToVisibilityConverter}}" />
+                    <controls:ClipListControl x:Name="SecondClipList"
+                                              TakesFocusWhenLoaded="False"
+                                              Items="{Binding Clips}"
+                                              SelectedItem="{Binding SelectedClip}"
+                                              SelectedItems="{Binding SelectedClips, Mode=TwoWay}"
+                                              Sort="{Binding Sort, Mode=TwoWay}" />
+                </DockPanel>
+            </Grid>
 
             <GridSplitter Grid.Row="1"
                           Height="4"

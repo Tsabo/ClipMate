@@ -65,7 +65,7 @@ public class ClipOperationsCoordinator :
 
     private readonly IActiveWindowService _activeWindowService;
     private readonly IAppendMode _appendMode;
-    private readonly ClipListViewModel _clipListViewModel;
+    private readonly ClipLists _clipLists;
     private readonly IClipService _clipService;
     private readonly ICollectionService _collectionService;
     private readonly ICurrentClipWriter _currentClipWriter;
@@ -84,8 +84,11 @@ public class ClipOperationsCoordinator :
     private bool _isDecryptingClip;
     private Guid? _selectedClipId;
 
+    // The list Power Paste was started from, which shows the clip waiting to be pasted
+    private ClipListViewModel? _powerPasteList;
+
     public ClipOperationsCoordinator(IActiveWindowService activeWindowService,
-        ClipListViewModel clipListViewModel,
+        ClipLists clipLists,
         CollectionTreeViewModel collectionTreeViewModel,
         IClipService clipService,
         ICollectionService collectionService,
@@ -106,7 +109,7 @@ public class ClipOperationsCoordinator :
         _textTransformService = textTransformService ?? throw new ArgumentNullException(nameof(textTransformService));
         _undoService = undoService ?? throw new ArgumentNullException(nameof(undoService));
         _activeWindowService = activeWindowService ?? throw new ArgumentNullException(nameof(activeWindowService));
-        _clipListViewModel = clipListViewModel ?? throw new ArgumentNullException(nameof(clipListViewModel));
+        _clipLists = clipLists ?? throw new ArgumentNullException(nameof(clipLists));
         _collectionTreeViewModel = collectionTreeViewModel ?? throw new ArgumentNullException(nameof(collectionTreeViewModel));
         _clipService = clipService ?? throw new ArgumentNullException(nameof(clipService));
         _collectionService = collectionService ?? throw new ArgumentNullException(nameof(collectionService));
@@ -164,7 +167,8 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(CaseConversionRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
         var conversion = message.ConversionType switch
@@ -177,7 +181,7 @@ public class ClipOperationsCoordinator :
             var other => throw new ArgumentOutOfRangeException(nameof(message), other, null),
         };
 
-        await TransformSelectedClipsAsync(p => _textTransformService.ConvertCase(p, conversion), p => _textTransformService.ConvertCase(p, conversion), "Converted the case of");
+        await TransformSelectedClipsAsync(clipList, p => _textTransformService.ConvertCase(p, conversion), p => _textTransformService.ConvertCase(p, conversion), "Converted the case of");
     }
 
     /// <summary>
@@ -185,16 +189,17 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(CleanUpTextRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        if (_clipListViewModel.GetSelectedClipsInDisplayOrder().Count == 0)
+        if (clipList.GetSelectedClipsInDisplayOrder().Count == 0)
         {
             SendStatus("No clip selected");
             return;
         }
 
-        if (await RejectIfInReadOnlyCollectionAsync(_clipListViewModel.GetSelectedClipsInDisplayOrder()))
+        if (await RejectIfInReadOnlyCollectionAsync(clipList, clipList.GetSelectedClipsInDisplayOrder()))
             return;
 
         var dialog = _serviceProvider.GetRequiredService<TextCleanupDialog>();
@@ -203,16 +208,16 @@ public class ClipOperationsCoordinator :
             return;
 
         var options = dialog.Options;
-        await TransformSelectedClipsAsync(p => _textTransformService.CleanUpText(p, options), p => _textTransformService.CleanUpTitle(p, options), "Cleaned up");
+        await TransformSelectedClipsAsync(clipList, p => _textTransformService.CleanUpText(p, options), p => _textTransformService.CleanUpTitle(p, options), "Cleaned up");
     }
 
     /// <summary>
     /// Changes the text of every selected clip and saves it, leaving each clip with only its text. Like editing a clip,
     /// this puts the first of them on the clipboard.
     /// </summary>
-    private async Task TransformSelectedClipsAsync(Func<string, string> transform, Func<string, string>? titleTransform, string doneStatus)
+    private async Task TransformSelectedClipsAsync(ClipListViewModel clipList, Func<string, string> transform, Func<string, string>? titleTransform, string doneStatus)
     {
-        var selectedClips = _clipListViewModel.GetSelectedClipsInDisplayOrder();
+        var selectedClips = clipList.GetSelectedClipsInDisplayOrder();
 
         if (selectedClips.Count == 0)
         {
@@ -220,7 +225,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        var databaseKey = GetDatabaseKeyForSelectedNode();
+        var databaseKey = GetDatabaseKey(clipList);
 
         if (string.IsNullOrEmpty(databaseKey))
         {
@@ -229,7 +234,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        if (await RejectIfInReadOnlyCollectionAsync(selectedClips))
+        if (await RejectIfInReadOnlyCollectionAsync(clipList, selectedClips))
             return;
 
         try
@@ -257,7 +262,7 @@ public class ClipOperationsCoordinator :
                 if (isTextChanged || titleTransform != null && changed.Title != previousTitle)
                     textChanges.Add(new ClipTextChange(clip.Id, previousText, titleTransform == null ? changed.Title : previousTitle, changed.Title));
 
-                ShowConvertedClip(clip, changed);
+                ShowConvertedClip(databaseKey, changed);
                 changedCount++;
             }
 
@@ -271,7 +276,7 @@ public class ClipOperationsCoordinator :
             }
 
             // Show the new text in the viewer
-            if (_clipListViewModel.SelectedClip is { } selectedClip)
+            if (clipList.SelectedClip is { } selectedClip)
                 _messenger.Send(new ClipSelectedEvent(selectedClip, databaseKey, false));
 
             await _currentClipWriter.MakeCurrentAsync(databaseKey, selectedClips[0].Id);
@@ -290,17 +295,18 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(UndoTextChangeRequestedEvent message)
     {
+        var clipList = _clipLists.Current;
         if (_undoService.LastChange is not { } change)
         {
             _logger.LogDebug("Nothing to undo");
             return;
         }
 
-        if (RejectIfReadOnlyDatabase())
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        var shownClips = _clipListViewModel.Clips.Where(p => change.Includes(change.DatabaseKey, p.Id)).ToList();
-        if (await RejectIfInReadOnlyCollectionAsync(shownClips))
+        var shownClips = clipList.Clips.Where(p => change.Includes(change.DatabaseKey, p.Id)).ToList();
+        if (await RejectIfInReadOnlyCollectionAsync(clipList, shownClips))
             return;
 
         try
@@ -313,8 +319,7 @@ public class ClipOperationsCoordinator :
                     continue;
 
                 restoredIds.Add(restored.Id);
-                if (shownClips.FirstOrDefault(p => p.Id == restored.Id) is { } shown)
-                    ShowConvertedClip(shown, restored);
+                ShowConvertedClip(change.DatabaseKey, restored);
             }
 
             _undoService.Forget(change);
@@ -326,7 +331,7 @@ public class ClipOperationsCoordinator :
             }
 
             // Show the text in the viewer
-            if (_clipListViewModel.SelectedClip is { } selectedClip)
+            if (clipList.SelectedClip is { } selectedClip)
                 _messenger.Send(new ClipSelectedEvent(selectedClip, change.DatabaseKey, false));
 
             await _currentClipWriter.MakeCurrentAsync(change.DatabaseKey, restoredIds[0]);
@@ -341,25 +346,28 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
-    /// Updates the clip shown in the list with what changing its text changed, and refreshes its row. The list keeps its
-    /// selection, which reloading it would lose.
+    /// Updates the clip in each list that shows it with what changing its text changed, and refreshes its row. The lists
+    /// keep their selection, which reloading them would lose.
     /// </summary>
-    private void ShowConvertedClip(Clip shown, Clip converted)
+    private void ShowConvertedClip(string databaseKey, Clip converted)
     {
-        shown.Title = converted.Title;
-        shown.ContentHash = converted.ContentHash;
-        shown.Checksum = converted.Checksum;
-        shown.Size = converted.Size;
-        shown.Type = converted.Type;
-        shown.LastModified = converted.LastModified;
-        shown.IconGlyph = converted.IconGlyph;
-        shown.HasText = converted.HasText;
-        shown.HasRtf = converted.HasRtf;
-        shown.HasHtml = converted.HasHtml;
-        shown.HasBitmap = converted.HasBitmap;
-        shown.HasFiles = converted.HasFiles;
+        foreach (var shown in _clipLists.Find(databaseKey, converted.Id))
+        {
+            shown.Title = converted.Title;
+            shown.ContentHash = converted.ContentHash;
+            shown.Checksum = converted.Checksum;
+            shown.Size = converted.Size;
+            shown.Type = converted.Type;
+            shown.LastModified = converted.LastModified;
+            shown.IconGlyph = converted.IconGlyph;
+            shown.HasText = converted.HasText;
+            shown.HasRtf = converted.HasRtf;
+            shown.HasHtml = converted.HasHtml;
+            shown.HasBitmap = converted.HasBitmap;
+            shown.HasFiles = converted.HasFiles;
+        }
 
-        _messenger.Send(new ClipUpdatedMessage(shown.Id, shown.Title));
+        _messenger.Send(new ClipUpdatedMessage(converted.Id, converted.Title));
     }
 
     /// <summary>
@@ -368,6 +376,7 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ClipSelectedEvent message)
     {
+        var clipList = _clipLists.Current;
         _selectedClipId = message.SelectedClip?.Id;
 
         // Selections PowerPaste makes itself (following the sequence) are not the user's
@@ -394,7 +403,7 @@ public class ClipOperationsCoordinator :
 
         // Handle encrypted clip selection
         // Guard against re-entrant calls while decrypting (prevents infinite loop from context menu)
-        if (message.SelectedClip is not { Encrypted: true, IsDecrypted: false } || _isDecryptingClip)
+        if (message.KeepsLocked || message.SelectedClip is not { Encrypted: true, IsDecrypted: false } || _isDecryptingClip)
             return;
 
         _isDecryptingClip = true;
@@ -402,7 +411,7 @@ public class ClipOperationsCoordinator :
 
         try
         {
-            var databaseKey = message.DatabaseKey ?? GetDatabaseKeyForSelectedNode();
+            var databaseKey = message.DatabaseKey ?? GetDatabaseKey(clipList);
             if (string.IsNullOrEmpty(databaseKey))
             {
                 _logger.LogError("No database key available for encrypted clip");
@@ -478,6 +487,7 @@ public class ClipOperationsCoordinator :
             // Pass the actual clip object to avoid fetching encrypted version from database
             // This will decrypt the Title in-memory (on the clip object) and set IsDecrypted=true
             await _clipService.DecryptClipAsync(databaseKey, message.SelectedClip, encryptionKey);
+            _clipService.ShowLockState(_clipLists.Find(databaseKey, message.SelectedClip.Id).Where(p => p != message.SelectedClip).ToList());
 
             _logger.LogInformation("Successfully decrypted clip {ClipId} for viewing", message.SelectedClip.Id);
             SendStatus("Clip decrypted for viewing");
@@ -523,10 +533,11 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ConvertFilePointerRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        var selectedClips = _clipListViewModel.SelectedClips.Where(p => p.Type == ClipType.Files).ToList();
+        var selectedClips = clipList.SelectedClips.Where(p => p.Type == ClipType.Files).ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -534,7 +545,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        var databaseKey = GetDatabaseKeyForSelectedNode();
+        var databaseKey = GetDatabaseKey(clipList);
 
         if (string.IsNullOrEmpty(databaseKey))
         {
@@ -543,7 +554,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        if (await RejectIfInReadOnlyCollectionAsync(selectedClips))
+        if (await RejectIfInReadOnlyCollectionAsync(clipList, selectedClips))
             return;
 
         try
@@ -573,14 +584,15 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(CopyToCollectionRequestedEvent message)
     {
+        var clipList = _clipLists.Current;
         // Copying a remote clip to a collection is Copy to local
-        if (_clipListViewModel.IsRemoteDatabase)
+        if (clipList.IsRemoteDatabase)
         {
             await CopyToLocalAsync(new CopyToLocalRequestedEvent(message.ClipIds));
             return;
         }
 
-        var selectedClips = _clipListViewModel.SelectedClips;
+        var selectedClips = clipList.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -588,7 +600,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        var sourceDatabaseKey = GetDatabaseKeyForSelectedNode();
+        var sourceDatabaseKey = GetDatabaseKey(clipList);
 
         if (string.IsNullOrEmpty(sourceDatabaseKey))
         {
@@ -700,9 +712,10 @@ public class ClipOperationsCoordinator :
     /// </summary>
     private async Task CopyToLocalAsync(CopyToLocalRequestedEvent message)
     {
+        var clipList = _clipLists.Current;
         try
         {
-            var sourceDatabaseKey = message.SourceDatabaseKey ?? _clipListViewModel.CurrentDatabaseKey;
+            var sourceDatabaseKey = message.SourceDatabaseKey ?? clipList.CurrentDatabaseKey;
             if (string.IsNullOrEmpty(sourceDatabaseKey) || _databases.Get(sourceDatabaseKey).Remote == null)
             {
                 SendStatus("Copy to local copies clips from a Remote Database.", true);
@@ -711,7 +724,7 @@ public class ClipOperationsCoordinator :
 
             var clipIds = message.ClipIds.Count > 0
                 ? message.ClipIds
-                : _clipListViewModel.SelectedClips.Select(p => p.Id).ToList();
+                : clipList.SelectedClips.Select(p => p.Id).ToList();
 
             if (clipIds.Count == 0)
             {
@@ -775,10 +788,12 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(CreateNewClipRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        // As a capture does, a new clip goes into the active collection
+        var clipList = _clipLists.Main;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        var currentCollectionId = _clipListViewModel.CurrentCollectionId;
+        var currentCollectionId = clipList.CurrentCollectionId;
 
         if (currentCollectionId == null)
         {
@@ -786,7 +801,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        var databaseKey = GetDatabaseKeyForSelectedNode();
+        var databaseKey = GetDatabaseKey(clipList);
 
         if (string.IsNullOrEmpty(databaseKey))
         {
@@ -811,6 +826,7 @@ public class ClipOperationsCoordinator :
             SendStatus($"Created new clip: {createdClip.Title}");
 
             // Request clip list reload
+            _clipLists.Use(clipList);
             _messenger.Send(new ReloadClipsRequestedEvent());
 
             _logger.LogInformation("Created new clip {ClipId}", createdClip.Id);
@@ -827,12 +843,13 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(DecryptClipsRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
         var clipIds = message.ClipIds.Any()
             ? message.ClipIds
-            : _clipListViewModel.SelectedClips.Select(p => p.Id).ToList();
+            : clipList.SelectedClips.Select(p => p.Id).ToList();
 
         if (clipIds.Count == 0)
         {
@@ -857,7 +874,7 @@ public class ClipOperationsCoordinator :
                 return;
             }
 
-            var databaseKey = GetDatabaseKeyForSelectedNode();
+            var databaseKey = GetDatabaseKey(clipList);
             if (string.IsNullOrEmpty(databaseKey))
             {
                 _logger.LogError("No database key available for decryption");
@@ -893,11 +910,12 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(DeleteClipsRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
         // A copy: the selection can change while ClipMate looks up the collections or asks
-        var selectedClips = _clipListViewModel.SelectedClips.ToList();
+        var selectedClips = clipList.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -909,7 +927,7 @@ public class ClipOperationsCoordinator :
 
         try
         {
-            var databaseKey = GetDatabaseKeyForSelectedNode();
+            var databaseKey = GetDatabaseKey(clipList);
 
             if (string.IsNullOrEmpty(databaseKey))
             {
@@ -940,7 +958,7 @@ public class ClipOperationsCoordinator :
             SendStatus($"Deleted {clipCount} clip(s)");
 
             // Notify UI to remove deleted clips from collection
-            _messenger.Send(new ClipsDeletedEvent(deletedIds));
+            _messenger.Send(new ClipsDeletedEvent(deletedIds, databaseKey));
 
             _logger.LogInformation("Deleted {Count} clip(s)", clipCount);
         }
@@ -977,12 +995,13 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(EncryptClipsRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
         var clipIds = message.ClipIds.Any()
             ? message.ClipIds
-            : _clipListViewModel.SelectedClips.Select(p => p.Id).ToList();
+            : clipList.SelectedClips.Select(p => p.Id).ToList();
 
         if (clipIds.Count == 0)
         {
@@ -990,7 +1009,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        if (await RejectIfInReadOnlyCollectionAsync(_clipListViewModel.Clips.Where(p => clipIds.Contains(p.Id))))
+        if (await RejectIfInReadOnlyCollectionAsync(clipList, clipList.Clips.Where(p => clipIds.Contains(p.Id))))
             return;
 
         try
@@ -1010,7 +1029,7 @@ public class ClipOperationsCoordinator :
                 return;
             }
 
-            var databaseKey = GetDatabaseKeyForSelectedNode();
+            var databaseKey = GetDatabaseKey(clipList);
             if (string.IsNullOrEmpty(databaseKey))
             {
                 _logger.LogError("No database key available for encryption");
@@ -1072,7 +1091,8 @@ public class ClipOperationsCoordinator :
     /// <param name="clipIds">The clips, or null for every unlocked clip, whichever Database it is in.</param>
     private async Task<IReadOnlyList<Guid>> LockClipsAsync(IReadOnlyList<Guid>? clipIds)
     {
-        var lockedClipIds = await _clipService.LockClipsAsync(GetDatabaseKeyForSelectedNode() ?? string.Empty, clipIds);
+        var clipList = _clipLists.Current;
+        var lockedClipIds = await _clipService.LockClipsAsync(GetDatabaseKey(clipList) ?? string.Empty, clipIds);
         ShowLockState(lockedClipIds);
         return lockedClipIds;
     }
@@ -1091,7 +1111,8 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public void Receive(ExportToFilesRequestedEvent message)
     {
-        var selectedClips = _clipListViewModel.SelectedClips;
+        var clipList = _clipLists.Current;
+        var selectedClips = clipList.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -1105,7 +1126,7 @@ public class ClipOperationsCoordinator :
         }
 
         var vm = ActivatorUtilities.CreateInstance<FlatFileExportViewModel>(_serviceProvider);
-        vm.Initialize(_clipListViewModel.CurrentDatabaseKey!, selectedClips);
+        vm.Initialize(clipList.CurrentDatabaseKey!, selectedClips);
 
         var dialog = new FlatFileExportDialog(vm)
         {
@@ -1120,13 +1141,20 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ExportToXmlRequestedEvent message)
     {
-        var selectedClips = _clipListViewModel.SelectedClips;
+        var clipList = _clipLists.Current;
+        var selectedClips = clipList.SelectedClips.ToList();
+
+        var databaseKey = GetDatabaseKey(clipList);
 
         // Get current collection info
         var collectionName = "Clips";
         Guid? collectionId = null;
 
-        if (_collectionTreeViewModel.SelectedNode is CollectionTreeNode collectionNode)
+        var node = clipList is TackedClipListViewModel tacked
+            ? tacked.Node
+            : _collectionTreeViewModel.SelectedNode;
+
+        if (node is CollectionTreeNode collectionNode)
         {
             collectionName = collectionNode.Collection.Title;
             collectionId = collectionNode.Collection.Id;
@@ -1146,14 +1174,14 @@ public class ClipOperationsCoordinator :
             if (result == MessageBoxResult.Yes)
             {
                 // Initialize with empty list first, then load entire collection
-                vm.Initialize([], collectionName, collectionId);
+                vm.Initialize([], collectionName, collectionId, databaseKey);
                 await vm.LoadEntireCollectionAsync();
             }
             else
-                vm.Initialize(selectedClips, collectionName, collectionId);
+                vm.Initialize(selectedClips, collectionName, collectionId, databaseKey);
         }
         else
-            vm.Initialize(selectedClips, collectionName, collectionId);
+            vm.Initialize(selectedClips, collectionName, collectionId, databaseKey);
 
         var dialog = new XmlExportDialog(vm)
         {
@@ -1190,6 +1218,7 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(LockClipsRequestedEvent message)
     {
+        var clipList = _clipLists.Current;
         try
         {
             // Determine which clips to lock
@@ -1207,7 +1236,7 @@ public class ClipOperationsCoordinator :
             else
             {
                 // Lock selected clips
-                clipIdsToLock = _clipListViewModel.SelectedClips.Select(p => p.Id).ToList();
+                clipIdsToLock = clipList.SelectedClips.Select(p => p.Id).ToList();
             }
 
             await SaveClipEditsAsync();
@@ -1238,10 +1267,11 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(MoveClipSortOrderRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        var selectedClip = _clipListViewModel.SelectedClip;
+        var selectedClip = clipList.SelectedClip;
 
         if (selectedClip == null)
         {
@@ -1249,7 +1279,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        var databaseKey = GetDatabaseKeyForSelectedNode();
+        var databaseKey = GetDatabaseKey(clipList);
 
         if (string.IsNullOrEmpty(databaseKey))
         {
@@ -1281,29 +1311,30 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(MoveClipsInListRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        if (_clipListViewModel.Sort is not { Column: ClipListColumn.SortKey } sort)
+        if (clipList.Sort is not { Column: ClipListColumn.SortKey } sort)
         {
             SendStatus("To arrange clips by dragging, first click the SortKey column heading to sort by it", true);
             return;
         }
 
-        if (_clipListViewModel.IsLoading)
+        if (clipList.IsLoading)
         {
             SendStatus("The clips are still loading. Try again when they are all shown.");
             return;
         }
 
-        if (_clipListViewModel.CurrentDatabaseKey is not { } databaseKey)
+        if (clipList.CurrentDatabaseKey is not { } databaseKey)
             return;
 
         try
         {
             var query = new DisplayedClipsQuery();
             _messenger.Send(query);
-            var before = (query.Clips ?? sort.Order(_clipListViewModel.Clips)).Select(p => p.Id).ToList();
+            var before = (query.Clips ?? sort.Order(clipList.Clips)).Select(p => p.Id).ToList();
             var moved = before.Where(message.ClipIds.Contains).ToList();
             var after = before.Except(moved).ToList();
             var target = after.IndexOf(message.TargetClipId);
@@ -1336,10 +1367,11 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(MoveToCollectionRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        var selectedClips = _clipListViewModel.SelectedClips;
+        var selectedClips = clipList.SelectedClips.ToList();
 
         if (selectedClips.Count == 0)
         {
@@ -1347,7 +1379,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        var sourceDatabaseKey = GetDatabaseKeyForSelectedNode();
+        var sourceDatabaseKey = GetDatabaseKey(clipList);
 
         if (string.IsNullOrEmpty(sourceDatabaseKey))
         {
@@ -1380,7 +1412,8 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public void Receive(OpenSourceUrlRequestedEvent message)
     {
-        var selectedClip = _clipListViewModel.SelectedClip;
+        var clipList = _clipLists.Current;
+        var selectedClip = clipList.SelectedClip;
 
         if (selectedClip == null)
         {
@@ -1416,11 +1449,12 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ToggleMacroRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        var selectedClip = _clipListViewModel.SelectedClip;
-        var databaseKey = _clipListViewModel.CurrentDatabaseKey;
+        var selectedClip = clipList.SelectedClip;
+        var databaseKey = clipList.CurrentDatabaseKey;
 
         if (selectedClip == null || string.IsNullOrEmpty(databaseKey))
         {
@@ -1437,6 +1471,12 @@ public class ClipOperationsCoordinator :
             // The list's icon is worked out when clips load; show or hide the macro icon now
             var icons = selectedClip.IconGlyph?.Replace(_macroIcon, string.Empty) ?? string.Empty;
             selectedClip.IconGlyph = selectedClip.Macro ? MacroIconAfterLock(icons) : icons;
+            foreach (var shown in _clipLists.Find(databaseKey, selectedClip.Id))
+            {
+                shown.Macro = selectedClip.Macro;
+                shown.IconGlyph = selectedClip.IconGlyph;
+            }
+
             _messenger.Send(new ClipUpdatedMessage(selectedClip.Id, selectedClip.Title));
 
             SendStatus(selectedClip.Macro ? "Clip is now a macro" : "Clip is no longer a macro");
@@ -1478,17 +1518,19 @@ public class ClipOperationsCoordinator :
     /// </summary>
     private async Task RunPowerPasteCommandAsync(Func<Func<PowerPasteDirection, IReadOnlyList<Clip>>, Func<Clip, Task>, Task> command)
     {
+        var clipList = _clipLists.Current;
         var wasActive = _powerPaste.State == PowerPasteState.Active;
         var clipCount = 0;
         var lockedCount = 0;
-        var databaseKey = GetDatabaseKeyForSelectedNode();
+        var databaseKey = GetDatabaseKey(clipList);
 
         try
         {
             await command(direction =>
                 {
                     // A locked clip has nothing to paste
-                    var listed = _clipListViewModel.GetClipsForPowerPaste(direction);
+                    _powerPasteList = clipList;
+                    var listed = clipList.GetClipsForPowerPaste(direction);
                     var clips = listed.Where(p => p is not { Encrypted: true, IsDecrypted: false }).ToList();
                     clipCount = clips.Count;
                     lockedCount = listed.Count - clips.Count;
@@ -1531,7 +1573,7 @@ public class ClipOperationsCoordinator :
         UiThread.Run(() =>
         {
             _messenger.Send(fragment);
-            _clipListViewModel.SelectClipWithoutCopying(clip.Id);
+            (_powerPasteList ?? _clipLists.Current).SelectClipWithoutCopying(clip.Id);
         });
     }
 
@@ -1549,11 +1591,12 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(RemoveLineBreaksRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
         var mode = message.RemoveAll ? LineBreakMode.RemoveAll : LineBreakMode.PreserveParagraphs;
-        await TransformSelectedClipsAsync(p => _textTransformService.RemoveLineBreaks(p, mode, message.JoinWithoutSpaces), null, "Removed the line breaks of");
+        await TransformSelectedClipsAsync(clipList, p => _textTransformService.RemoveLineBreaks(p, mode, message.JoinWithoutSpaces), null, "Removed the line breaks of");
     }
 
     /// <summary>
@@ -1561,13 +1604,14 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ShiftTextRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
         if (message.Right)
-            await TransformSelectedClipsAsync(p => _textTransformService.ShiftRight(p), null, "Shifted right");
+            await TransformSelectedClipsAsync(clipList, p => _textTransformService.ShiftRight(p), null, "Shifted right");
         else
-            await TransformSelectedClipsAsync(p => _textTransformService.ShiftLeft(p, message.AnyCharacter), null, "Shifted left");
+            await TransformSelectedClipsAsync(clipList, p => _textTransformService.ShiftLeft(p, message.AnyCharacter), null, "Shifted left");
     }
 
     /// <summary>
@@ -1575,10 +1619,11 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(RenameClipRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        var selectedClip = _clipListViewModel.SelectedClip;
+        var selectedClip = clipList.SelectedClip;
 
         if (selectedClip == null)
         {
@@ -1586,7 +1631,7 @@ public class ClipOperationsCoordinator :
             return;
         }
 
-        var databaseKey = GetDatabaseKeyForSelectedNode();
+        var databaseKey = GetDatabaseKey(clipList);
 
         if (string.IsNullOrEmpty(databaseKey))
         {
@@ -1642,12 +1687,13 @@ public class ClipOperationsCoordinator :
             if (dialog.ShowDialog() == true)
             {
                 // Update the clip in the collection
-                var clip = _clipListViewModel.Clips.FirstOrDefault(p => p.Id == selectedClip.Id);
-
-                if (clip != null && viewModel.TitleToSave is { } newTitle)
+                if (viewModel.TitleToSave is { } newTitle)
                 {
-                    clip.Title = newTitle;
-                    clip.CustomTitle = true;
+                    foreach (var clip in _clipLists.Find(databaseKey, selectedClip.Id))
+                    {
+                        clip.Title = newTitle;
+                        clip.CustomTitle = true;
+                    }
                 }
 
                 var title = viewModel.Title ?? string.Empty;
@@ -1676,6 +1722,7 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(SetClipTitleRequestedEvent message)
     {
+        var clipList = _clipLists.Current;
         var title = string.Join(' ', message.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (title.Length > _maxTitleLength)
             title = title[..(char.IsHighSurrogate(title[_maxTitleLength - 1]) ? _maxTitleLength - 1 : _maxTitleLength)].TrimEnd();
@@ -1714,7 +1761,7 @@ public class ClipOperationsCoordinator :
             clip.CustomTitle = true;
             await _clipService.UpdateAsync(message.DatabaseKey, clip);
 
-            if (_clipListViewModel.CurrentDatabaseKey == message.DatabaseKey && _clipListViewModel.Clips.FirstOrDefault(p => p.Id == clip.Id) is { } shown)
+            foreach (var shown in _clipLists.Find(message.DatabaseKey, clip.Id))
             {
                 shown.Title = title;
                 shown.CustomTitle = true;
@@ -1735,7 +1782,8 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(ShowClipPropertiesRequestedEvent message)
     {
-        var selectedClip = _clipListViewModel.SelectedClip;
+        var clipList = _clipLists.Current;
+        var selectedClip = clipList.SelectedClip;
 
         if (selectedClip == null)
         {
@@ -1748,7 +1796,7 @@ public class ClipOperationsCoordinator :
             var dialog = new ClipPropertiesDialog();
             var viewModel = _serviceProvider.GetRequiredService<ClipPropertiesViewModel>();
 
-            await viewModel.LoadClipAsync(selectedClip);
+            await viewModel.LoadClipAsync(selectedClip, GetDatabaseKey(clipList));
             dialog.DataContext = viewModel;
             dialog.Owner = _activeWindowService.DialogOwner;
             dialog.ShowDialog();
@@ -1799,10 +1847,11 @@ public class ClipOperationsCoordinator :
     /// </summary>
     public async void Receive(StripNonTextRequestedEvent message)
     {
-        if (RejectIfReadOnlyDatabase())
+        var clipList = _clipLists.Current;
+        if (RejectIfReadOnlyDatabase(clipList))
             return;
 
-        await TransformSelectedClipsAsync(p => p, null, "Stripped the non-text formats of");
+        await TransformSelectedClipsAsync(clipList, p => p, null, "Stripped the non-text formats of");
     }
 
     /// <summary>
@@ -1816,10 +1865,13 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
-    /// Gets the database configuration key for the currently selected node.
+    /// Gets the Database of the clips a list shows, or the selected node's before the list has shown any.
     /// </summary>
-    private string? GetDatabaseKeyForSelectedNode()
+    private string? GetDatabaseKey(ClipListViewModel clipList)
     {
+        if (!string.IsNullOrEmpty(clipList.CurrentDatabaseKey))
+            return clipList.CurrentDatabaseKey;
+
         var node = _collectionTreeViewModel.SelectedNode;
 
         if (node == null)
@@ -1849,9 +1901,9 @@ public class ClipOperationsCoordinator :
     /// request that would add, change, move, rename, delete, encrypt or decrypt the clips it shows.
     /// </summary>
     /// <returns><c>true</c> if the request was refused.</returns>
-    private bool RejectIfReadOnlyDatabase()
+    private bool RejectIfReadOnlyDatabase(ClipListViewModel clipList)
     {
-        if (!_clipListViewModel.IsReadOnly)
+        if (!clipList.IsReadOnly)
             return false;
 
         SendStatus(DatabaseMessages.ReadOnly, true);
@@ -1863,9 +1915,9 @@ public class ClipOperationsCoordinator :
     /// edit any of these.
     /// </summary>
     /// <returns><c>true</c> if the request was refused.</returns>
-    private async Task<bool> RejectIfInReadOnlyCollectionAsync(IEnumerable<Clip> clips)
+    private async Task<bool> RejectIfInReadOnlyCollectionAsync(ClipListViewModel clipList, IEnumerable<Clip> clips)
     {
-        if (GetDatabaseKeyForSelectedNode() is not { Length: > 0 } databaseKey)
+        if (GetDatabaseKey(clipList) is not { Length: > 0 } databaseKey)
             return false;
 
         try

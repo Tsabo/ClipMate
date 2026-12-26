@@ -84,7 +84,7 @@ public partial class CapturingOptionsViewModel : ObservableObject
         AutoExpandHdropFilePointers = true;
         DefaultAcceptClipsFromClipboard = true;
         AppendSeparatorString = "\r\n";
-        StripTrailingLineBreak = false;
+        StripTrailingLineBreak = true;
 
         _logger.LogInformation("Capturing settings reset to defaults");
     }

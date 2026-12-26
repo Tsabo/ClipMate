@@ -33,7 +33,7 @@ public partial class MainMenuViewModel : ObservableObject,
     IDisposable
 {
     private readonly IAppendMode _appendMode;
-    private readonly ClipListViewModel? _clipListViewModel;
+    private readonly ClipLists? _clipLists;
     private readonly IClipViewerWindowManager _clipViewerWindowManager;
     private readonly IClipboardService _clipboardService;
     private readonly CollectionTreeViewModel? _collectionTreeViewModel;
@@ -89,7 +89,7 @@ public partial class MainMenuViewModel : ObservableObject,
         IPasteTarget pasteTarget,
         IPasteTargetTracker pasteTargetTracker,
         IServiceProvider serviceProvider,
-        ClipListViewModel? clipListViewModel = null,
+        ClipLists? clipLists = null,
         CollectionTreeViewModel? collectionTreeViewModel = null)
     {
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
@@ -104,7 +104,7 @@ public partial class MainMenuViewModel : ObservableObject,
         _pasteTarget = pasteTarget ?? throw new ArgumentNullException(nameof(pasteTarget));
         _pasteTargetTracker = pasteTargetTracker ?? throw new ArgumentNullException(nameof(pasteTargetTracker));
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
-        _clipListViewModel = clipListViewModel;
+        _clipLists = clipLists;
         _collectionTreeViewModel = collectionTreeViewModel;
 
         // Subscribe to PowerPaste state changes to update icon
@@ -132,24 +132,37 @@ public partial class MainMenuViewModel : ObservableObject,
             };
         }
 
-        // Subscribe to clip selection changes to update CanExecute for encryption commands
-        if (_clipListViewModel != null)
+        // Subscribe to clip selection changes to update CanExecute for the commands that act on clips
+        if (_clipLists == null)
+            return;
+
+        foreach (var item in _clipLists.All)
         {
-            _clipListViewModel.PropertyChanged += (_, e) =>
+            item.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(ClipListViewModel.SelectedClip))
                     UndoCommand.NotifyCanExecuteChanged();
             };
 
-            _clipListViewModel.SelectedClips.CollectionChanged += (_, _) =>
-            {
-                EncryptClipsCommand.NotifyCanExecuteChanged();
-                DecryptClipsCommand.NotifyCanExecuteChanged();
-                LockClipsCommand.NotifyCanExecuteChanged();
-                PrintCommand.NotifyCanExecuteChanged();
-            };
+            item.SelectedClips.CollectionChanged += (_, _) => NotifySelectedClipsChanged();
         }
+
+        _clipLists.CurrentChanged += (_, _) =>
+        {
+            UndoCommand.NotifyCanExecuteChanged();
+            NotifySelectedClipsChanged();
+        };
     }
+
+    private void NotifySelectedClipsChanged()
+    {
+        EncryptClipsCommand.NotifyCanExecuteChanged();
+        DecryptClipsCommand.NotifyCanExecuteChanged();
+        LockClipsCommand.NotifyCanExecuteChanged();
+        PrintCommand.NotifyCanExecuteChanged();
+    }
+
+    private ClipListViewModel? ClipList => _clipLists?.Current;
 
     /// <summary>
     /// Gets whether auto capture (clipboard monitoring) is currently active.
@@ -355,19 +368,19 @@ public partial class MainMenuViewModel : ObservableObject,
     private void EncryptClips() => _messenger.Send(new EncryptClipsRequestedEvent([]));
 
     private bool CanEncryptClips() =>
-        _clipListViewModel?.SelectedClips.Any(p => !p.Encrypted) == true;
+        ClipList?.SelectedClips.Any(p => !p.Encrypted) == true;
 
     [RelayCommand(CanExecute = nameof(CanDecryptClips))]
     private void DecryptClips() => _messenger.Send(new DecryptClipsRequestedEvent([]));
 
     private bool CanDecryptClips() =>
-        _clipListViewModel?.SelectedClips.Any(p => p.Encrypted) == true;
+        ClipList?.SelectedClips.Any(p => p.Encrypted) == true;
 
     [RelayCommand(CanExecute = nameof(CanLockClips))]
     private void LockClips() => _messenger.Send(new LockClipsRequestedEvent([]));
 
     private bool CanLockClips() =>
-        _clipListViewModel?.SelectedClips.Any(p => p.IsDecrypted) == true;
+        ClipList?.SelectedClips.Any(p => p.IsDecrypted) == true;
 
     [RelayCommand]
     private void ForgetEncryptionKey() => _messenger.Send(new ForgetEncryptionKeyRequestedEvent());
@@ -461,11 +474,11 @@ public partial class MainMenuViewModel : ObservableObject,
     [RelayCommand(CanExecute = nameof(CanPrint))]
     private async Task Print()
     {
-        var selectedClipIds = _clipListViewModel?.SelectedClips
+        var selectedClipIds = ClipList?.SelectedClips
             .Select(p => p.Id)
             .ToList() ?? [];
 
-        var databaseKey = _clipListViewModel?.CurrentDatabaseKey ?? string.Empty;
+        var databaseKey = ClipList?.CurrentDatabaseKey ?? string.Empty;
 
         if (selectedClipIds.Count > 0 && !string.IsNullOrEmpty(databaseKey))
         {
@@ -506,7 +519,7 @@ public partial class MainMenuViewModel : ObservableObject,
         }
     }
 
-    private bool CanPrint() => _clipListViewModel?.SelectedClips.Any() == true;
+    private bool CanPrint() => ClipList?.SelectedClips.Any() == true;
 
     [RelayCommand]
     private async Task EnableQuickPrint()
@@ -537,7 +550,7 @@ public partial class MainMenuViewModel : ObservableObject,
     /// Undo is offered only while a clip it would change is selected, so it never changes one the user isn't looking at.
     /// </summary>
     private bool CanUndo() =>
-        _clipListViewModel != null && _undoService.LastChange?.Includes(_clipListViewModel.CurrentDatabaseKey, _clipListViewModel.SelectedClip?.Id) == true;
+        ClipList != null && _undoService.LastChange?.Includes(ClipList.CurrentDatabaseKey, ClipList.SelectedClip?.Id) == true;
 
     private void OnLastTextChangeChanged(object? sender, EventArgs e) => UiThread.Run(UndoCommand.NotifyCanExecuteChanged);
 
