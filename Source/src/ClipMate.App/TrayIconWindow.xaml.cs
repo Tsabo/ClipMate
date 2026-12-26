@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Windows.Interop;
 using ClipMate.App.Helpers;
 using ClipMate.App.ViewModels;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
+using ClipMate.Platform.Helpers;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
@@ -55,6 +57,15 @@ public partial class TrayIconWindow : IRecipient<ShowTrayIconChangedEvent>, IRec
 
         // Unregister when window closes
         Closing += OnClosing;
+    }
+
+    /// <inheritdoc />
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+
+        // The window has to be shown for the tray icon to load, which would list it in Alt+Tab
+        AltTabInterop.HideFromAltTab(new WindowInteropHelper(this).Handle);
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
