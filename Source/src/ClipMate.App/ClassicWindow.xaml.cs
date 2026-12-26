@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using ClipMate.App.Controls;
 using ClipMate.App.Helpers;
+using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
 using ClipMate.App.Views.Dialogs;
@@ -125,6 +126,10 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
                 ApplyDropDown();
                 break;
 
+            case nameof(ClassicViewModel.HasSecondList):
+                ApplySecondList();
+                break;
+
             case nameof(ClassicViewModel.ShowsEditorToolbar) when _preview != null:
                 _preview.ShowsEditorToolbar = _viewModel.ShowsEditorToolbar;
                 break;
@@ -152,7 +157,122 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         _dropDown.DropDown();
         ShowPreview();
         if (IsActive)
-            _ = Dispatcher.InvokeAsync(ClipList.FocusList, DispatcherPriority.Input);
+            _ = Dispatcher.InvokeAsync(FocusListInUse, DispatcherPriority.Input);
+    }
+
+    // Room for two lists of a few clips each, and their titles
+    private const double _listMinimumHeight = 60;
+    private const double _listMinimumHeightWithSecondList = 110;
+    private const double _minimumHeightWithSecondList = 470;
+
+    /// <summary>
+    /// Opens or closes the second clip list, and remembers it.
+    /// </summary>
+    private void ApplySecondList()
+    {
+        if (_viewModel.SecondClipList is not { } list || _dropDown == null)
+            return;
+
+        var preferences = _configurationService.Configuration.Preferences;
+        if (_viewModel.HasSecondList)
+        {
+            var share = double.IsFinite(preferences.ClassicSecondListShare)
+                ? Math.Clamp(preferences.ClassicSecondListShare, 0.1, 0.9)
+                : 0.5;
+
+            FirstListRow.Height = new GridLength(1 - share, GridUnitType.Star);
+            SecondListRow.Height = new GridLength(share, GridUnitType.Star);
+            FirstListRow.MinHeight = SecondListRow.MinHeight = _listMinimumHeightWithSecondList;
+            _dropDown.MinimumDroppedHeight = _minimumHeightWithSecondList;
+            _ = OpenSecondListAsync(list);
+        }
+        else
+        {
+            KeepSecondListShare();
+            FirstListRow.MinHeight = _listMinimumHeight;
+            SecondListRow.MinHeight = 0;
+            SecondListRow.Height = new GridLength(0);
+            _dropDown.MinimumDroppedHeight = ClassicDropDown.DefaultMinimumHeight;
+            _viewModel.ClipLists.Use(_viewModel.ClipLists.Main);
+            list.Close();
+        }
+
+        if (preferences.ClassicSecondListIsOpen == _viewModel.HasSecondList)
+            return;
+
+        preferences.ClassicSecondListIsOpen = _viewModel.HasSecondList;
+        _ = _configurationService.SaveAsync();
+    }
+
+    private async Task OpenSecondListAsync(TackedClipListViewModel list)
+    {
+        try
+        {
+            await list.OpenAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Failed to open the second clip list");
+        }
+    }
+
+    private void KeepSecondListShare()
+    {
+        var (first, second) = (FirstListRow.Height, SecondListRow.Height);
+        if (second is { IsStar: true, Value: > 0 })
+            _configurationService.Configuration.Preferences.ClassicSecondListShare = second.Value / (first.Value + second.Value);
+    }
+
+    private ClipListControl ListInUse => _viewModel.ClipLists.Current == _viewModel.ClipLists.Main
+        ? ClipList
+        : SecondClipList;
+
+    private void FocusListInUse() => ListInUse.FocusList();
+
+    /// <summary>
+    /// Coming back to the window brings the keyboard to the list in use, not to the one that had it before.
+    /// </summary>
+    private void ClipList_FocusReturned(object? sender, EventArgs e) => _ = Dispatcher.InvokeAsync(FocusListInUse, DispatcherPriority.Input);
+
+    private void ClipLists_CurrentChanged(object? sender, EventArgs e)
+    {
+        var other = ListInUse == ClipList
+            ? SecondClipList
+            : ClipList;
+
+        if (other.IsKeyboardFocusWithin)
+            FocusListInUse();
+    }
+
+    private void FirstListTitle_Click(object sender, RoutedEventArgs e)
+    {
+        var tree = _viewModel.CollectionTree;
+        OpenCollectionMenu((FrameworkElement)sender, tree.SelectedNode, p => tree.SelectedNode = p);
+    }
+
+    private void SecondListTitle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SecondClipList is not { } list)
+            return;
+
+        OpenCollectionMenu((FrameworkElement)sender, list.Node, async p =>
+        {
+            try
+            {
+                await list.TackAsync(p);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Failed to show another collection in the second clip list");
+            }
+        });
+    }
+
+    private void OpenCollectionMenu(FrameworkElement title, TreeNodeBase? current, Action<TreeNodeBase> select)
+    {
+        var menu = new PopupMenu { PlacementTarget = title, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        SelectCollectionMenu.Populate(menu, _viewModel.CollectionTree, current, select);
+        menu.ShowPopup(title);
     }
 
     /// <summary>
@@ -174,7 +294,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
             return;
 
         _preview.Loaded -= Preview_Loaded;
-        var clips = _viewModel.ClipListViewModel;
+        var clips = _viewModel.ClipLists.Current;
         if (clips.SelectedClip is { } clip)
             _preview.Receive(new ClipSelectedEvent(clip, clips.CurrentDatabaseKey));
     }
@@ -184,7 +304,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     /// </summary>
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None || ClipList.IsTakingText)
+        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None || ClipList.IsTakingText || SecondClipList.IsTakingText)
             return;
 
         if (!ReferenceEquals(e.OriginalSource, this) && !IsInClipList(e.OriginalSource as DependencyObject))
@@ -201,7 +321,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
         for (var element = source; element != null; element = ClipDeleteKey.GetParent(element))
         {
-            if (ReferenceEquals(element, ClipList))
+            if (ReferenceEquals(element, ClipList) || ReferenceEquals(element, SecondClipList))
                 return true;
         }
 
@@ -222,7 +342,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         if (_dropDown is not { IsDroppedDown: true } || !IsVisible)
             return;
 
-        if (_dropDown.StayDownReason(_viewModel.IsTacked, _quickPasteService.GetGoBackState(), ClipList.IsDragging) is { } reason)
+        if (_dropDown.StayDownReason(_viewModel.IsTacked, _quickPasteService.GetGoBackState(), ClipList.IsDragging || SecondClipList.IsDragging) is { } reason)
         {
             _logger?.LogDebug("Classic stays dropped down when ClipMate loses focus: {Reason}", reason);
             return;
@@ -291,7 +411,14 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         else
             ApplyDropDown();
 
-        ClipList.DragEnded += ClipList_DragEnded;
+        _viewModel.HasSecondList = config.ClassicSecondListIsOpen;
+        foreach (var item in new[] { ClipList, SecondClipList })
+        {
+            item.DragEnded += ClipList_DragEnded;
+            item.FocusReturned += ClipList_FocusReturned;
+        }
+
+        _viewModel.ClipLists.CurrentChanged += ClipLists_CurrentChanged;
         if (Application.Current is { } application)
             application.Deactivated += Application_Deactivated;
     }
@@ -300,7 +427,13 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     {
         _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
         Activated -= ClassicWindow_Activated;
-        ClipList.DragEnded -= ClipList_DragEnded;
+        _viewModel.ClipLists.CurrentChanged -= ClipLists_CurrentChanged;
+        foreach (var item in new[] { ClipList, SecondClipList })
+        {
+            item.DragEnded -= ClipList_DragEnded;
+            item.FocusReturned -= ClipList_FocusReturned;
+        }
+
         if (Application.Current is { } application)
             application.Deactivated -= Application_Deactivated;
 
@@ -326,6 +459,11 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         config.ClassicIsDroppedDown = _viewModel.IsDroppedDown;
         config.ClassicShowsEditorToolbar = _viewModel.ShowsEditorToolbar;
         config.ClassicPreviewHeight = PreviewRow.Height.Value;
+
+        // It stays remembered as open, but holds nothing while Classic is closed
+        KeepSecondListShare();
+        _viewModel.ClipLists.Use(_viewModel.ClipLists.Main);
+        _viewModel.SecondClipList?.Close();
 
         _ = _configurationService.SaveAsync();
     }
@@ -636,17 +774,17 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     {
         try
         {
-            var selectedClips = _viewModel.ClipListViewModel.SelectedClips;
+            var clipList = _viewModel.ClipLists.Current;
+            var selectedClips = clipList.SelectedClips.ToList();
             if (selectedClips.Count == 0)
                 return;
 
-            // Get current database key from ClipListViewModel
-            var sourceDatabaseKey = _viewModel.ClipListViewModel.CurrentDatabaseKey;
+            var sourceDatabaseKey = clipList.CurrentDatabaseKey;
             if (string.IsNullOrEmpty(sourceDatabaseKey))
                 return;
 
             // Copying clips of a Remote Database is Copy to local
-            if (_viewModel.ClipListViewModel.IsRemoteDatabase)
+            if (clipList.IsRemoteDatabase)
             {
                 _messenger.Send(new CopyToLocalRequestedEvent(selectedClips.Select(p => p.Id).ToList(), sourceDatabaseKey,
                     targetDatabaseKey, collectionId));
@@ -671,7 +809,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
                 }
             }
 
-            await _viewModel.ClipListViewModel.RefreshAsync();
+            _messenger.Send(new ReloadClipsRequestedEvent());
         }
         catch (Exception ex)
         {
@@ -687,17 +825,17 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     {
         try
         {
-            var selectedClips = _viewModel.ClipListViewModel.SelectedClips;
+            var clipList = _viewModel.ClipLists.Current;
+            var selectedClips = clipList.SelectedClips.ToList();
             if (selectedClips.Count == 0)
                 return;
 
-            // Get current database key from ClipListViewModel
-            var sourceDatabaseKey = _viewModel.ClipListViewModel.CurrentDatabaseKey;
+            var sourceDatabaseKey = clipList.CurrentDatabaseKey;
             if (string.IsNullOrEmpty(sourceDatabaseKey))
                 return;
 
             // A read-only Database's clips can be copied, never moved
-            if (_viewModel.ClipListViewModel.IsReadOnly)
+            if (clipList.IsReadOnly)
             {
                 _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
                 return;
@@ -720,7 +858,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
                 }
             }
 
-            await _viewModel.ClipListViewModel.RefreshAsync();
+            _messenger.Send(new ReloadClipsRequestedEvent());
         }
         catch (Exception ex)
         {

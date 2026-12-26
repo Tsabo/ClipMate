@@ -37,7 +37,7 @@ public class ClipListsTests : TestFixtureBase
     [Before(Test)]
     public void Setup()
     {
-        _lists = new ClipLists(CreateList(MainKey, _mainClip), CreateList(SecondKey, _secondClip));
+        _lists = new ClipLists(CreateList(MainKey, _mainClip), _messenger, CreateList(SecondKey, _secondClip));
 
         var configuration = A.Fake<IConfigurationService>();
         A.CallTo(() => configuration.Configuration).Returns(new ClipMateConfiguration());

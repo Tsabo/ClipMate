@@ -196,6 +196,8 @@ public partial class ClipListControl
         PreviewMouseWheel += OnPreviewMouseWheel;
         PreviewTextInput += OnPreviewTextInput;
 
+        InitializeInUse(app.ServiceProvider);
+
         Loaded += (_, _) => AppFonts.ApplyClipList(this);
     }
 
@@ -565,25 +567,25 @@ public partial class ClipListControl
     }
 
     private void AppendClips_Click(object sender, RoutedEventArgs e) =>
-        _messenger.Send(new AppendClipsRequestedEvent());
+        SendFromThisList(new AppendClipsRequestedEvent());
 
     private void UnDelete_Click(object sender, RoutedEventArgs e) =>
-        _messenger.Send(new RestoreClipsRequestedEvent());
+        SendFromThisList(new RestoreClipsRequestedEvent());
 
     private void ToggleMacro_Click(object sender, RoutedEventArgs e) =>
-        _messenger.Send(new ToggleMacroRequestedEvent());
+        SendFromThisList(new ToggleMacroRequestedEvent());
 
     private void SelectAnotherCollection_Click(object sender, RoutedEventArgs e) =>
-        _messenger.Send(new SelectCollectionRequestedEvent());
+        SendFromThisList(new SelectCollectionRequestedEvent { ForListInUse = true });
 
     private void ConvertFilePointer_Click(object sender, RoutedEventArgs e) =>
-        _messenger.Send(new ConvertFilePointerRequestedEvent());
+        SendFromThisList(new ConvertFilePointerRequestedEvent());
 
     private void MoveToTop_Click(object sender, RoutedEventArgs e) =>
-        _messenger.Send(new MoveClipSortOrderRequestedEvent(true));
+        SendFromThisList(new MoveClipSortOrderRequestedEvent(true));
 
     private void MoveToBottom_Click(object sender, RoutedEventArgs e) =>
-        _messenger.Send(new MoveClipSortOrderRequestedEvent(false));
+        SendFromThisList(new MoveClipSortOrderRequestedEvent(false));
 
     private void ShowColumnHeaders_Click(object sender, RoutedEventArgs e)
     {
@@ -620,13 +622,13 @@ public partial class ClipListControl
         dialog.ShowDialog();
     }
 
-    private async void ChangeTitle_Click(object sender, RoutedEventArgs e) => await OpenRenameClipDialogAsync();
+    private void ChangeTitle_Click(object sender, RoutedEventArgs e) => RenameClip();
 
     private void DeleteItems_Click(object sender, RoutedEventArgs e)
     {
         // Send delete event with IDs of currently selected clips
         var clipIds = SelectedItems.Select(p => p.Id).ToList();
-        _messenger.Send(new DeleteClipsRequestedEvent(clipIds));
+        SendFromThisList(new DeleteClipsRequestedEvent(clipIds));
     }
 
     private void OpenSourceUrl_Click(object sender, RoutedEventArgs e)
@@ -692,7 +694,7 @@ public partial class ClipListControl
         if (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.Control)
         {
             e.Handled = true;
-            await OpenRenameClipDialogAsync();
+            RenameClip();
             return;
         }
 
@@ -753,102 +755,10 @@ public partial class ClipListControl
     /// <summary>
     /// Opens the Rename Clip dialog for the currently selected clip.
     /// </summary>
-    private async Task OpenRenameClipDialogAsync()
+    private void RenameClip()
     {
-        if (SelectedItem == null)
-            return;
-
-        // Get database key from ViewModel
-        // Note: When used in ExplorerWindow, DataContext is ExplorerWindowViewModel,
-        // and we need to access PrimaryClipList.CurrentDatabaseKey through that
-        var databaseKey = string.Empty;
-        ClipListViewModel? clipListViewModel = null;
-
-        if (DataContext is ClipListViewModel vm)
-        {
-            // Standalone usage - DataContext is ClipListViewModel
-            clipListViewModel = vm;
-            databaseKey = vm.CurrentDatabaseKey ?? string.Empty;
-            _logger.LogDebug("Got database key from ClipListViewModel: '{DatabaseKey}'", databaseKey);
-        }
-        else if (DataContext is ExplorerWindowViewModel explorerVm)
-        {
-            // Used inside ExplorerWindow - get from PrimaryClipList
-            clipListViewModel = explorerVm.PrimaryClipList;
-            databaseKey = clipListViewModel.CurrentDatabaseKey ?? string.Empty;
-            _logger.LogDebug("Got database key from ExplorerWindowViewModel.PrimaryClipList: '{DatabaseKey}'", databaseKey);
-        }
-        else
-        {
-            _logger.LogDebug("DataContext is neither ClipListViewModel nor ExplorerWindowViewModel, it's {DataContextType}",
-                DataContext?.GetType().Name ?? "null");
-        }
-
-        // Fallback to _currentDatabaseKey if ViewModel doesn't have it
-        if (string.IsNullOrEmpty(databaseKey))
-        {
-            databaseKey = _currentDatabaseKey ?? string.Empty;
-            _logger.LogDebug("Fell back to _currentDatabaseKey: '{DatabaseKey}'", databaseKey);
-        }
-
-        // A read-only Database's clips cannot be renamed
-        if (clipListViewModel?.IsReadOnly == true)
-        {
-            _messenger.Send(new StatusUpdateEvent(DatabaseMessages.ReadOnly, true));
-            return;
-        }
-
-        if (string.IsNullOrEmpty(databaseKey))
-        {
-            _logger.LogError("No database key available. _currentDatabaseKey='{CurrentDatabaseKey}', ClipListViewModel.CurrentDatabaseKey='{ViewModelDatabaseKey}'",
-                _currentDatabaseKey, clipListViewModel?.CurrentDatabaseKey);
-
-            MessageBox.Show("Database key not available. Please select a collection first.",
-                "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-
-            return;
-        }
-
-        _logger.LogDebug("Using database key: '{DatabaseKey}', Clip ID: {ClipId}, Clip CollectionId: {CollectionId}",
-            databaseKey, SelectedItem.Id, SelectedItem.CollectionId);
-
-        var app = (App)Application.Current;
-        var renameViewModel = (RenameClipDialogViewModel?)app.ServiceProvider.GetService(typeof(RenameClipDialogViewModel));
-        if (renameViewModel == null)
-            return;
-
-        // Get existing shortcut if any (handle table not existing gracefully)
-        Shortcut? existingShortcut = null;
-        if (_shortcutService != null)
-        {
-            try
-            {
-                existingShortcut = await _shortcutService.GetByClipIdAsync(databaseKey, SelectedItem.Id);
-            }
-            catch (Exception ex) when (ex.Message.Contains("no such table"))
-            {
-                // ShortCut table doesn't exist yet - this is OK, just means no shortcuts have been created
-                // The table will be created automatically when the first shortcut is saved
-            }
-        }
-
-        await renameViewModel.InitializeAsync(
-            SelectedItem.Id,
-            databaseKey,
-            SelectedItem.Title,
-            existingShortcut?.Nickname);
-
-        var dialog = new RenameClipDialog
-        {
-            DataContext = renameViewModel,
-            Owner = Application.Current.GetDialogOwner(),
-        };
-
-        if (dialog.ShowDialog() == true)
-        {
-            // Message will be sent by the ViewModel, which will trigger OnClipUpdated
-            // and update the clip title + refresh the grid
-        }
+        if (SelectedItem is { } clip)
+            SendFromThisList(new RenameClipRequestedEvent(clip.Id, clip.DisplayTitle));
     }
 
     /// <summary>
@@ -1049,7 +959,8 @@ public partial class ClipListControl
     private void ClipDataGrid_Loaded(object sender, RoutedEventArgs e)
     {
         // Set focus on the grid to enable keyboard shortcuts like period key
-        ClipDataGrid.Focus();
+        if (TakesFocusWhenLoaded)
+            ClipDataGrid.Focus();
     }
 
     /// <summary>
@@ -1149,25 +1060,25 @@ public partial class ClipListControl
     private void EncryptClips_Click(object sender, RoutedEventArgs e)
     {
         var clipIds = SelectedItems.Select(p => p.Id).ToList();
-        _messenger.Send(new EncryptClipsRequestedEvent(clipIds));
+        SendFromThisList(new EncryptClipsRequestedEvent(clipIds));
     }
 
     private void DecryptClips_Click(object sender, RoutedEventArgs e)
     {
         var clipIds = SelectedItems.Select(p => p.Id).ToList();
-        _messenger.Send(new DecryptClipsRequestedEvent(clipIds));
+        SendFromThisList(new DecryptClipsRequestedEvent(clipIds));
     }
 
     private void LockClips_Click(object sender, RoutedEventArgs e)
     {
         var clipIds = SelectedItems.Select(p => p.Id).ToList();
-        _messenger.Send(new LockClipsRequestedEvent(clipIds));
+        SendFromThisList(new LockClipsRequestedEvent(clipIds));
     }
 
     private void CopyToLocal_Click(object sender, RoutedEventArgs e)
     {
         var clipIds = SelectedItems.Select(p => p.Id).ToList();
-        _messenger.Send(new CopyToLocalRequestedEvent(clipIds, GetClipListViewModel()?.CurrentDatabaseKey));
+        SendFromThisList(new CopyToLocalRequestedEvent(clipIds, GetClipListViewModel()?.CurrentDatabaseKey));
     }
 
     /// <summary>

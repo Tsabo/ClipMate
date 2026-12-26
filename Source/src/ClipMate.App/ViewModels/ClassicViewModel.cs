@@ -42,11 +42,13 @@ public partial class ClassicViewModel : ObservableObject
 
     public ClassicViewModel(MainMenuViewModel mainMenu,
         QuickPasteToolbarViewModel quickPasteToolbarViewModel,
-        ClipListViewModel clipListViewModel)
+        ClipLists clipLists,
+        CollectionTreeViewModel collectionTree)
     {
         MainMenu = mainMenu ?? throw new ArgumentNullException(nameof(mainMenu));
         QuickPasteToolbarViewModel = quickPasteToolbarViewModel ?? throw new ArgumentNullException(nameof(quickPasteToolbarViewModel));
-        ClipListViewModel = clipListViewModel ?? throw new ArgumentNullException(nameof(clipListViewModel));
+        ClipLists = clipLists ?? throw new ArgumentNullException(nameof(clipLists));
+        CollectionTree = collectionTree ?? throw new ArgumentNullException(nameof(collectionTree));
 
         // Ensure database list is up-to-date for dynamic menus
         MainMenu.RefreshLoadedDatabases();
@@ -62,7 +64,31 @@ public partial class ClassicViewModel : ObservableObject
     /// </summary>
     public QuickPasteToolbarViewModel QuickPasteToolbarViewModel { get; }
 
-    public ClipListViewModel ClipListViewModel { get; }
+    /// <summary>
+    /// The clip lists, and which one is in use.
+    /// </summary>
+    public ClipLists ClipLists { get; }
+
+    /// <summary>
+    /// The list of the active collection.
+    /// </summary>
+    public ClipListViewModel ClipListViewModel => ClipLists.Main;
+
+    /// <summary>
+    /// The second list, tacked to a collection of its own.
+    /// </summary>
+    public TackedClipListViewModel? SecondClipList => ClipLists.Second as TackedClipListViewModel;
+
+    /// <summary>
+    /// The collections. The selected one is the active collection.
+    /// </summary>
+    public CollectionTreeViewModel CollectionTree { get; }
+
+    /// <summary>
+    /// Whether the second list shows.
+    /// </summary>
+    [ObservableProperty]
+    private bool _hasSecondList;
 
     /// <summary>
     /// Collection of available collections.

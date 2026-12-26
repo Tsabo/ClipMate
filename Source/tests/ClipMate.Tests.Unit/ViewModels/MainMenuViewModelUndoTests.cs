@@ -38,7 +38,7 @@ public class MainMenuViewModelUndoTests : TestFixtureBase
         _clipList.CurrentDatabaseKey = "db";
 
         _menu = new MainMenuViewModel(_messenger, _undo, A.Fake<IClipViewerWindowManager>(), A.Fake<IClipboardService>(), A.Fake<IAppendMode>(),
-            A.Fake<IPowerPaste>(), A.Fake<IQuickPasteService>(), A.Fake<IPasteTarget>(), A.Fake<IPasteTargetTracker>(), serviceProvider, new ClipLists(_clipList));
+            A.Fake<IPowerPaste>(), A.Fake<IQuickPasteService>(), A.Fake<IPasteTarget>(), A.Fake<IPasteTargetTracker>(), serviceProvider, new ClipLists(_clipList, _messenger));
     }
 
     [After(Test)]

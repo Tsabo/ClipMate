@@ -42,6 +42,9 @@ public partial class ClipListControl
     // The clips being dragged with the left button, so that dropping them on this list arranges them
     private ClipDragData? _leftDragClips;
 
+    // The clips being dragged with either button, to tell them from another list's
+    private ClipDragData? _dragClips;
+
     // Set once a drag with the left button ends, until the button goes down again: it is still down after Escape
     private bool _isLeftDragOver;
 
@@ -130,6 +133,7 @@ public partial class ClipListControl
         }
         finally
         {
+            _dragClips = null;
             if (IsDragging)
             {
                 IsDragging = false;
@@ -153,6 +157,7 @@ public partial class ClipListControl
         var orderedIds = GetDisplayedClips().Where(p => clipIds.Contains(p.Id)).Select(p => p.Id).ToList();
         var dragged = new ClipDragData(databaseKey, orderedIds, !viewModel.IsReadOnly, asksForAction);
         data.SetData(typeof(ClipDragData), dragged);
+        _dragClips = dragged;
         if (!asksForAction)
             _leftDragClips = dragged;
 

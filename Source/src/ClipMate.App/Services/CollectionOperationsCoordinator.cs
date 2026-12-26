@@ -301,6 +301,7 @@ public class CollectionOperationsCoordinator :
 
                 // Insert the newly created clip into the clip list
                 _messenger.Send(new ClipAddedEvent(resultClip, false, databaseKey!, resultClip.CollectionId, resultClip.FolderId));
+                clipList.SelectClipWithoutCopying(resultClip.Id);
 
                 // The appended clip becomes the Current Clip, ready to paste (manual: Lesson 3, Append)
                 await _currentClipWriter.MakeCurrentAsync(databaseKey!, resultClip.Id);
@@ -630,7 +631,10 @@ public class CollectionOperationsCoordinator :
             SendStatus($"Restored {selectedClips.Count} clip(s)");
 
             // The restored clips leave the Trash view
-            _messenger.Send(new ClipsDeletedEvent(selectedClips.Select(p => p.Id).ToList()));
+            _messenger.Send(new ClipsDeletedEvent(selectedClips.Select(p => p.Id).ToList(), sourceDatabaseKey));
+
+            // The other list may show the collection they went to
+            await _clipLists.RefreshOthersAsync(clipList);
         }
         catch (Exception ex)
         {
@@ -657,6 +661,7 @@ public class CollectionOperationsCoordinator :
     /// </summary>
     public async void Receive(SelectCollectionRequestedEvent message)
     {
+        var clipList = _clipLists.Current;
         try
         {
             var dialog = new CollectionPickerDialog(_serviceProvider)
@@ -670,10 +675,12 @@ public class CollectionOperationsCoordinator :
             if (dialog.ShowDialog() != true || dialog.SelectedCollectionId is not { } collectionId)
                 return;
 
-            if (FindCollectionNode(_collectionTreeViewModel.RootNodes, collectionId) is { } node)
-                _collectionTreeViewModel.SelectedNode = node;
-            else
+            if (FindCollectionNode(_collectionTreeViewModel.RootNodes, collectionId) is not { } node)
                 SendStatus("Collection not found in tree");
+            else if (message.ForListInUse && clipList is TackedClipListViewModel tacked)
+                await tacked.TackAsync(node);
+            else
+                _collectionTreeViewModel.SelectedNode = node;
         }
         catch (Exception ex)
         {

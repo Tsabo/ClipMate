@@ -36,4 +36,9 @@ public class ClipSelectedEvent
     /// following Power Paste), which does not copy it to the clipboard.
     /// </summary>
     public bool IsUserSelection { get; }
+
+    /// <summary>
+    /// Whether a locked clip stays locked rather than asking for its passphrase, because the user didn't pick it.
+    /// </summary>
+    public bool KeepsLocked { get; init; }
 }

@@ -101,7 +101,7 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
         // Clips dragged out of the clip list
         if (e.Data.GetData(typeof(ClipDragData)) is ClipDragData clips)
         {
-            e.Effects = GetClipDropEffect(clips, targetTreeNode, e.AllowedEffects);
+            e.Effects = ClipDrop.GetEffect(clips, targetTreeNode, e.AllowedEffects);
             e.Handled = true;
             return;
         }
@@ -151,7 +151,7 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
         // Clips dropped from the clip list
         if (e.Data.GetData(typeof(ClipDragData)) is ClipDragData clips)
         {
-            DropClips(clips, TreeView.GetNodeByRowHandle(e.TargetRowHandle)?.Content as TreeNodeBase);
+            ClipDrop.Drop(clips, TreeView.GetNodeByRowHandle(e.TargetRowHandle)?.Content as TreeNodeBase, _messenger, TreeView);
             e.Handled = true;
             return;
         }
@@ -191,79 +191,6 @@ public partial class CollectionTreeControl : IRecipient<ExpandAllNodesRequestedE
         {
             _logger.LogError(ex, "Drop failed");
         }
-    }
-
-    /// <summary>
-    /// What dropping <paramref name="clips" /> on <paramref name="node" /> does: moves them, or copies them when they
-    /// can't be moved from a Remote Database or were dragged with the right button, which asks.
-    /// </summary>
-    internal static DragDropEffects GetClipDropEffect(ClipDragData clips, TreeNodeBase? node, DragDropEffects allowedEffects)
-    {
-        if (GetClipDropTarget(node) == null || !(clips.CanMove || clips.AsksForAction || IsRemote(clips)))
-            return DragDropEffects.None;
-
-        return clips.CanMove && allowedEffects.HasFlag(DragDropEffects.Move)
-            ? DragDropEffects.Move
-            : DragDropEffects.Copy;
-    }
-
-    private static bool IsRemote(ClipDragData clips) => RemoteDatabaseKey.IsRemote(clips.DatabaseKey);
-
-    private void DropClips(ClipDragData clips, TreeNodeBase? node)
-    {
-        if (GetClipDropTarget(node) is not var (databaseKey, collectionId) || clips.ClipIds.Count == 0)
-            return;
-
-        if (!clips.AsksForAction)
-        {
-            DropClips(clips, databaseKey, collectionId, !clips.CanMove);
-            return;
-        }
-
-        var copy = new MenuItem { Header = "_Copy Here" };
-        copy.Click += (_, _) => DropClips(clips, databaseKey, collectionId, true);
-        var move = new MenuItem { Header = "_Move Here", IsEnabled = clips.CanMove };
-        move.Click += (_, _) => DropClips(clips, databaseKey, collectionId, false);
-        var menu = new ContextMenu { PlacementTarget = TreeView, Placement = PlacementMode.MousePoint };
-        menu.Items.Add(copy);
-        menu.Items.Add(move);
-        menu.Items.Add(new Separator());
-        menu.Items.Add(new MenuItem { Header = "Cancel" });
-
-        // Once the drag is over: until then, it has the mouse
-        _ = Dispatcher.BeginInvoke(() => menu.IsOpen = true, DispatcherPriority.Input);
-    }
-
-    private void DropClips(ClipDragData clips, string databaseKey, Guid collectionId, bool isCopy)
-    {
-        // Copying a Remote Database's clips is Copy to local
-        if (IsRemote(clips))
-            _messenger.Send(new CopyToLocalRequestedEvent(clips.ClipIds, clips.DatabaseKey, databaseKey, collectionId));
-        else
-            _messenger.Send(new DropClipsOnCollectionRequestedEvent(clips.DatabaseKey, clips.ClipIds, databaseKey, collectionId, isCopy));
-    }
-
-    /// <summary>
-    /// The local Database and collection that clips dropped on <paramref name="node" /> go to: a local, writable, non-virtual collection. <c>null</c> for anything else, including
-    /// every node of a Remote Database.
-    /// </summary>
-    private static (string DatabaseKey, Guid CollectionId)? GetClipDropTarget(TreeNodeBase? node)
-    {
-        if (node is not CollectionTreeNode { Collection: { ReadOnly: false, IsVirtual: false } collection })
-            return null;
-
-        for (var current = node.Parent; current != null; current = current.Parent)
-        {
-            if (current is DatabaseTreeNode databaseNode)
-            {
-                // Only local Databases have DatabaseTreeNodes; a Remote Database's node is a RemoteDatabaseTreeNode
-                return string.IsNullOrEmpty(databaseNode.DatabasePath)
-                    ? null
-                    : (databaseNode.DatabasePath, collection.Id);
-            }
-        }
-
-        return null;
     }
 
     /// <summary>

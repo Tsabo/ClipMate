@@ -403,7 +403,7 @@ public class ClipOperationsCoordinator :
 
         // Handle encrypted clip selection
         // Guard against re-entrant calls while decrypting (prevents infinite loop from context menu)
-        if (message.SelectedClip is not { Encrypted: true, IsDecrypted: false } || _isDecryptingClip)
+        if (message.KeepsLocked || message.SelectedClip is not { Encrypted: true, IsDecrypted: false } || _isDecryptingClip)
             return;
 
         _isDecryptingClip = true;
@@ -826,6 +826,7 @@ public class ClipOperationsCoordinator :
             SendStatus($"Created new clip: {createdClip.Title}");
 
             // Request clip list reload
+            _clipLists.Use(clipList);
             _messenger.Send(new ReloadClipsRequestedEvent());
 
             _logger.LogInformation("Created new clip {ClipId}", createdClip.Id);
@@ -957,7 +958,7 @@ public class ClipOperationsCoordinator :
             SendStatus($"Deleted {clipCount} clip(s)");
 
             // Notify UI to remove deleted clips from collection
-            _messenger.Send(new ClipsDeletedEvent(deletedIds));
+            _messenger.Send(new ClipsDeletedEvent(deletedIds, databaseKey));
 
             _logger.LogInformation("Deleted {Count} clip(s)", clipCount);
         }
@@ -1149,7 +1150,11 @@ public class ClipOperationsCoordinator :
         var collectionName = "Clips";
         Guid? collectionId = null;
 
-        if (_collectionTreeViewModel.SelectedNode is CollectionTreeNode collectionNode)
+        var node = clipList is TackedClipListViewModel tacked
+            ? tacked.Node
+            : _collectionTreeViewModel.SelectedNode;
+
+        if (node is CollectionTreeNode collectionNode)
         {
             collectionName = collectionNode.Collection.Title;
             collectionId = collectionNode.Collection.Id;

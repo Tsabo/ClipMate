@@ -37,7 +37,7 @@ public class CollectionOperationsCoordinatorNavigationTests : TestFixtureBase
             A.Fake<IDatabaseIdService>(), A.Fake<IRemoteDatabaseService>(), A.Fake<IDatabases>(), A.Fake<ISharedDatabaseService>(),
             A.Fake<IPeerDialogService>());
 
-        _coordinator = new CollectionOperationsCoordinator(A.Fake<IActiveWindowService>(), A.Fake<IAppendMode>(), new ClipLists(_clipList), _tree, _clipService,
+        _coordinator = new CollectionOperationsCoordinator(A.Fake<IActiveWindowService>(), A.Fake<IAppendMode>(), new ClipLists(_clipList, _messenger), _tree, _clipService,
             A.Fake<IClipAppendService>(), A.Fake<ICollectionService>(), A.Fake<IConfigurationService>(), A.Fake<ICurrentClipWriter>(),
             A.Fake<IDatabaseManager>(), _messenger, A.Fake<IServiceProvider>(), A.Fake<ILogger<CollectionOperationsCoordinator>>());
     }

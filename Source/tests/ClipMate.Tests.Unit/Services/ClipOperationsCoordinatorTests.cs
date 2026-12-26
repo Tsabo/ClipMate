@@ -98,7 +98,7 @@ public class ClipOperationsCoordinatorTests : TestFixtureBase
     private ClipOperationsCoordinator CreateCoordinator(IMessenger messenger) =>
         new(
             _mockActiveWindowService,
-            new ClipLists(_mockClipListViewModel),
+            new ClipLists(_mockClipListViewModel, messenger),
             _mockCollectionTreeViewModel,
             _mockClipService,
             _mockCollectionService,

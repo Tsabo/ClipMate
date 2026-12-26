@@ -93,6 +93,26 @@ public class PreferencesConfiguration
     public bool ClassicShowsEditorToolbar { get; set; }
 
     /// <summary>
+    /// Gets or sets whether Classic shows its second clip list.
+    /// </summary>
+    public bool ClassicSecondListIsOpen { get; set; }
+
+    /// <summary>
+    /// Gets or sets the key of the Database of the collection the second clip list is tacked to.
+    /// </summary>
+    public string ClassicSecondListDatabase { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the ID of the collection the second clip list is tacked to. Empty before the list was first opened.
+    /// </summary>
+    public string ClassicSecondListCollection { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets how much of the room for Classic's two clip lists the second one takes, from 0 to 1.
+    /// </summary>
+    public double ClassicSecondListShare { get; set; } = 0.5;
+
+    /// <summary>
     /// Gets or sets the saved window state for Explorer window.
     /// </summary>
     public WindowStateConfiguration ExplorerWindow { get; set; } = new();

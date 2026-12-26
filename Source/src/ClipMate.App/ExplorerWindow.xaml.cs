@@ -232,6 +232,9 @@ public partial class ExplorerWindow : IWindow,
         _activeWindowService.ActiveWindow = ActiveWindowType.Explorer;
         _activeWindowService.DialogOwner = this;
 
+        // Explorer has no second list, so its menus and keys must not act on Classic's
+        _serviceProvider.GetRequiredService<ClipLists>().Use(_viewModel.PrimaryClipList);
+
         // When main window is activated, bring any owned modal dialogs to front
         // This fixes the issue where dialogs can get hidden when switching between apps
         foreach (Window item in OwnedWindows)
