@@ -21,6 +21,12 @@ If you prefer the command line, open Terminal and run:
 winget install Tsabo.ClipMate
 ```
 
+To upgrade to the latest version later, exit ClipMate, run this command, and start ClipMate again:
+
+```powershell
+winget upgrade Tsabo.ClipMate
+```
+
 ## Next step
 
 The first time ClipMate starts, it asks a couple of questions. See [First-run setup](first-run.md).
