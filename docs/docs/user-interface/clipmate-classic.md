@@ -43,7 +43,7 @@ Classic can show a second ClipList below the first, so you can use the clips of 
 - The **top** list shows the active collection, as always.
 - The **bottom** list is tacked to a collection of its own (📌). It stays there when you change the active collection, and new clips don't go into it unless its collection is the active one.
 
-Each list has a title with its collection's name. Click the title to choose another collection. For the top list, that changes the active collection. For the bottom list, it doesn't.
+Each list has a title with its collection's name. Click the title to choose another collection. For the top list, that changes the active collection. For the bottom list, it doesn't, and you can also choose the Trashcan.
 
 ### The list in use
 

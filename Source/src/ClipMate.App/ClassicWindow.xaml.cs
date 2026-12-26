@@ -247,7 +247,7 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     private void FirstListTitle_Click(object sender, RoutedEventArgs e)
     {
         var tree = _viewModel.CollectionTree;
-        OpenCollectionMenu((ClipListTitle)sender, tree.SelectedNode, p => tree.SelectedNode = p);
+        OpenCollectionMenu((ClipListTitle)sender, tree.SelectedNode, p => tree.SelectedNode = p, false);
     }
 
     private void SecondListTitle_Click(object sender, RoutedEventArgs e)
@@ -265,13 +265,13 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
             {
                 _logger?.LogError(ex, "Failed to show another collection in the second clip list");
             }
-        });
+        }, true);
     }
 
-    private void OpenCollectionMenu(ClipListTitle title, TreeNodeBase? current, Action<TreeNodeBase> select)
+    private void OpenCollectionMenu(ClipListTitle title, TreeNodeBase? current, Action<TreeNodeBase> select, bool includesTrash)
     {
         var menu = new PopupMenu { PlacementTarget = title.Anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        SelectCollectionMenu.Populate(menu, _viewModel.CollectionTree, current, select);
+        SelectCollectionMenu.Populate(menu, _viewModel.CollectionTree, current, select, includesTrash);
         menu.ShowPopup(title.Anchor);
     }
 

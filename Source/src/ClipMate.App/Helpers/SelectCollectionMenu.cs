@@ -23,7 +23,8 @@ public static class SelectCollectionMenu
     /// <param name="tree">The collections.</param>
     /// <param name="current">The one to check.</param>
     /// <param name="select">Called with the one the user chooses.</param>
-    public static void Populate(PopupMenu menu, CollectionTreeViewModel tree, TreeNodeBase? current, Action<TreeNodeBase> select)
+    /// <param name="includesTrash">Whether each Database's Trashcan is listed too.</param>
+    public static void Populate(PopupMenu menu, CollectionTreeViewModel tree, TreeNodeBase? current, Action<TreeNodeBase> select, bool includesTrash = false)
     {
         var databases = tree.RootNodes.OfType<DatabaseTreeNode>().ToList();
         if (databases.Count == 0)
@@ -35,7 +36,8 @@ public static class SelectCollectionMenu
             if (databases.Count > 1)
                 menu.Items.Add(new BarButtonItem { Content = database.Name, IsEnabled = false });
 
-            foreach (var node in CollectionTreeNavigator.Flatten(database.Children).Where(p => CollectionTreeNavigator.GetCollection(p) != null))
+            foreach (var node in CollectionTreeNavigator.Flatten(database.Children)
+                         .Where(p => CollectionTreeNavigator.GetCollection(p) != null || (includesTrash && p is TrashcanVirtualCollectionNode)))
             {
                 var item = new BarCheckItem
                 {

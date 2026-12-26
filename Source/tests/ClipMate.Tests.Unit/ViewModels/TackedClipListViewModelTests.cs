@@ -122,6 +122,27 @@ public class TackedClipListViewModelTests : TestFixtureBase
     }
 
     [Test]
+    public async Task Tack_ToTheTrash_ShowsAndRemembersIt()
+    {
+        // Arrange
+        var deleted = NewClip("deleted");
+        _database.WithClips(new ClipListScope.Trash(), deleted);
+        var trash = new TrashcanVirtualCollectionNode(Key);
+        ShowTree(new CollectionTreeNode(_inbox), new CollectionTreeNode(_safe), trash);
+        await _list.OpenAsync();
+
+        // Act
+        await _list.TackAsync(trash);
+        _list.Close();
+        await _list.OpenAsync();
+
+        // Assert
+        await Assert.That(_list.Title).IsEqualTo("Trashcan");
+        await Assert.That(_list.Clips.Select(p => p.Id)).IsEquivalentTo([deleted.Id]);
+        await Assert.That(_list.ShowsTrash).IsTrue();
+    }
+
+    [Test]
     public async Task ActiveCollectionChanges_StaysOnItsOwn()
     {
         // Arrange

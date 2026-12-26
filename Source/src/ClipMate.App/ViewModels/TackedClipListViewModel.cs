@@ -94,7 +94,10 @@ public sealed partial class TackedClipListViewModel : ClipListViewModel, IRecipi
             return;
 
         var preferences = _configurationService.Configuration.Preferences;
-        var collectionId = CollectionTreeNavigator.GetCollection(node)?.Id;
+        var collectionId = node is FolderTreeNode
+            ? null
+            : GetId(node);
+
         if (collectionId != null && (preferences.ClassicSecondListDatabase != database.DatabasePath || preferences.ClassicSecondListCollection != collectionId.ToString()))
         {
             preferences.ClassicSecondListDatabase = database.DatabasePath;
@@ -209,14 +212,20 @@ public sealed partial class TackedClipListViewModel : ClipListViewModel, IRecipi
         return null;
     }
 
-    private static Guid? GetId(TreeNodeBase node) => node is FolderTreeNode folder
-        ? folder.Folder.Id
-        : CollectionTreeNavigator.GetCollection(node)?.Id;
+    private static Guid? GetId(TreeNodeBase node) => node switch
+    {
+        FolderTreeNode folder => folder.Folder.Id,
+        TrashcanVirtualCollectionNode trash => trash.VirtualId,
+        var _ => CollectionTreeNavigator.GetCollection(node)?.Id,
+    };
 
     // A collection moved into another one can become a folder of it
-    private static ClipListScope? GetScope(TreeNodeBase node) => node is FolderTreeNode folder
-        ? new ClipListScope.Folder(folder.Folder.CollectionId, folder.Folder.Id)
-        : CollectionTreeNavigator.GetCollection(node) is { } collection
+    private static ClipListScope? GetScope(TreeNodeBase node) => node switch
+    {
+        FolderTreeNode folder => new ClipListScope.Folder(folder.Folder.CollectionId, folder.Folder.Id),
+        TrashcanVirtualCollectionNode => new ClipListScope.Trash(),
+        var _ => CollectionTreeNavigator.GetCollection(node) is { } collection
             ? new ClipListScope.Collection(collection.Id)
-            : null;
+            : null,
+    };
 }
