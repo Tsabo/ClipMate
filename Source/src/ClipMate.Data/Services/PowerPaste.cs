@@ -125,8 +125,8 @@ public sealed class PowerPaste : IPowerPaste, IDisposable
             _pasteCount = 0;
             _loadContent = loadContent;
 
-            // A sequence of one clip pastes once, or its Fragments once, and stops, even with Loop on (ClipMate 7's
-            // AdvanceNextItem 0x8669d8 ends a one-clip list before looking at Loop)
+            // A sequence of one clip pastes once, or its Fragments once, and stops, even with Loop on, as in
+            // ClipMate 7
             _isSingleClip = clips.Count == 1;
 
             Direction = direction;
@@ -245,8 +245,8 @@ public sealed class PowerPaste : IPowerPaste, IDisposable
                 ? _sequence.FindIndex(p => p.Clip.Id == clipId)
                 : _sequence.FindLastIndex(p => p.Clip.Id == clipId);
 
-            // A clip outside the sequence cancels it, as ClipMate 7's clip list does (0x861f44). The picked clip is copied
-            // as any pick is, so the waiting clip isn't put back first.
+            // A clip outside the sequence cancels it, as in ClipMate 7. The picked clip is copied as any pick is, so
+            // the waiting clip isn't put back first.
             if (position < 0)
             {
                 _logger.LogInformation("PowerPaste cancelled: clip {ClipId} is outside its sequence", clipId);
@@ -626,8 +626,7 @@ public sealed class PowerPaste : IPowerPaste, IDisposable
     /// With PowerPaste Shield on, a read is a paste when the window that read belongs to the program in the foreground,
     /// when it read without a window (browsers, Electron programs, Windows Terminal), or when a Store app is in the
     /// foreground, whose reads come from a Windows service. Reads while ClipMate is in the foreground, and reads by named
-    /// programs in the background, are not. With Shield off every read but ClipMate's is a paste, as in ClipMate 7, whose
-    /// ClipViewRenderFormat does not look at who reads.
+    /// programs in the background, are not. With Shield off every read but ClipMate's is a paste, as in ClipMate 7.
     /// </summary>
     private static bool IsPaste(PowerPasteClipboardReadEventArgs read, bool isShielded)
     {

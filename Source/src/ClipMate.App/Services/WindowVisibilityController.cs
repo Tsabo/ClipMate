@@ -211,7 +211,7 @@ public sealed partial class WindowVisibilityController : ObservableObject
         }
     }
 
-    // Transparency as ClipMate 7's AlphaBlend: a layered window while ClipMate doesn't have focus, a plain one otherwise
+    // Transparency, as in ClipMate 7: a layered window while ClipMate doesn't have focus, a plain one otherwise
     private void MakeTransparent(int alpha)
     {
         var hwnd = new WindowInteropHelper(_window).Handle;

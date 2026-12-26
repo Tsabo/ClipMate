@@ -2,17 +2,17 @@ namespace ClipMate.Core.Models.Configuration;
 
 /// <summary>
 /// How pictures at or over <see cref="PrintConfiguration.LargePictureThreshold" /> are laid out on the printed page,
-/// one to a page (ClipMate 7's <c>RptPageLargeBitmap</c> reports).
+/// one to a page, as in ClipMate 7.
 /// </summary>
 public enum LargePictureReportLayout
 {
     /// <summary>
-    /// Landscape, one picture to a page (ClipMate 7's <c>gbImageL1</c>, the default).
+    /// Landscape, one picture to a page (the default, as in ClipMate 7).
     /// </summary>
     LandscapeOnePerPage,
 
     /// <summary>
-    /// Portrait, one picture to a page (<c>gbImageP1</c>).
+    /// Portrait, one picture to a page.
     /// </summary>
     PortraitOnePerPage,
 }

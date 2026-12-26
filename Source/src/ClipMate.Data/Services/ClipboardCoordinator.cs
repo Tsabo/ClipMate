@@ -278,8 +278,7 @@ public class ClipboardCoordinator : IHostedService,
     }
 
     /// <summary>
-    /// Handles ScreenCaptureTakenEvent: saves a screen capture, as ClipMate 7's <c>CaptureTheClip</c> saves it with only
-    /// its BITMAP Format.
+    /// Handles ScreenCaptureTakenEvent: saves a screen capture with only its BITMAP Format, as ClipMate 7 does.
     /// </summary>
     public async void Receive(ScreenCaptureTakenEvent message)
     {

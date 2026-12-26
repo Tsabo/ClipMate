@@ -90,7 +90,7 @@ public class ClipListViewModelTests
     [Arguments(PowerPasteDirection.Up, "a,b")]
     public async Task GetClipsForPowerPaste_OneClipSelected_RunsToTheEndOfTheListInThatDirection(PowerPasteDirection direction, string expected)
     {
-        // Arrange - ClipMate 7's list builder 0x874610 walks every row when the selected count is 1, and the manual says
+        // Arrange - with one clip selected, the sequence runs, in the words of ClipMate 7's manual,
         // "from the selected clip to the end of the collection"
         var viewModel = CreateViewModel();
         var clips = new[] { "a", "b", "c", "d" }.Select(p => new Clip { Id = Guid.NewGuid(), Title = p }).ToArray();
@@ -142,7 +142,7 @@ public class ClipListViewModelTests
     [Test]
     public async Task SelectClipWithoutCopying_WithOneRowSelected_MovesTheHighlightedRow()
     {
-        // Arrange - ClipMate 7's AdvanceNextItem selects each next row ("AdvancePP")
+        // Arrange - Power Paste selects each clip as it reaches it, as in ClipMate 7
         var viewModel = CreateViewModel();
         var first = new Clip { Id = Guid.NewGuid() };
         var second = new Clip { Id = Guid.NewGuid() };

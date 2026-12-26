@@ -39,7 +39,7 @@ public class TrayTooltipViewModelTests
     [Category("PowerPasteFragment")]
     public async Task Text_FragmentWaiting_ShowsTheFragmentWhateverTheHint()
     {
-        // Arrange - ClipMate 7's UpdateFragmentTitle 0x866c68 puts "Fragment [%s]" in the tray hint
+        // Arrange - the tray hint shows "Fragment [text]", as in ClipMate 7
         _configuration.Appearance.SystemTrayHint = SystemTrayHint.Collection;
         SetCurrentClip(new Clip { Title = "Meeting notes" });
 

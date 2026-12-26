@@ -8,8 +8,7 @@ namespace ClipMate.App.Services;
 
 /// <summary>
 /// Passive Outbound Filtering: when ClipMate loses focus, a copy captured from another program is put back on the
-/// clipboard filtered, as ClipMate 7 does from <c>Application.OnDeactivate</c> (manual: Pasting Options, "Filter Outbound
-/// Clips").
+/// clipboard filtered, as ClipMate 7 does (manual: Pasting Options, "Filter Outbound Clips").
 /// </summary>
 public sealed class PassiveOutboundFilter : IHostedService
 {

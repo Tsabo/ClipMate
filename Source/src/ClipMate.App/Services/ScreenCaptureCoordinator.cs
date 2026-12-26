@@ -16,10 +16,10 @@ using Application = System.Windows.Application;
 namespace ClipMate.App.Services;
 
 /// <summary>
-/// Screen capture, as ClipMate 7 does it (<c>act_ScrnCap*Execute</c> and <c>ASGScreenCapture1Capture</c>): hide
-/// ClipMate's windows, take the picture (for Area and Object, from a frozen picture of the screen the user picks on),
-/// show the windows again, put the picture on the clipboard and save it as a clip with only its image, whatever the
-/// Application Profiles say. Optionally prints it ("Automatically print screen shots?").
+/// Screen capture, as ClipMate 7 does it: hide ClipMate's windows, take the picture (for Area and Object, from a
+/// frozen picture of the screen the user picks on), show the windows again, put the picture on the clipboard and save
+/// it as a clip with only its image, whatever the Application Profiles say. Optionally prints it ("Automatically print
+/// screen shots?").
 /// </summary>
 public sealed class ScreenCaptureCoordinator : IRecipient<ScreenCaptureRequestedEvent>, IRecipient<ClipAddedEvent>
 {
@@ -64,7 +64,7 @@ public sealed class ScreenCaptureCoordinator : IRecipient<ScreenCaptureRequested
 
     /// <summary>
     /// Prints a captured screen shot when "Automatically print screen shots?" is on: ClipMate's own screen captures,
-    /// and, as ClipMate 7 does in <c>CaptureTheClip</c>, a picture from no program (the PrintScreen key).
+    /// and, as ClipMate 7 does, a picture from no program (the PrintScreen key).
     /// </summary>
     public async void Receive(ClipAddedEvent message)
     {

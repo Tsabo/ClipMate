@@ -11,8 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace ClipMate.Data.Services;
 
 /// <summary>
-/// Every clipboard write goes through here (ADR-0004), as every write in ClipMate 7 went through <c>ClipObj.Copy</c>:
-/// a stored clip is loaded and templated, the Outbound Filter is applied, and the clip becomes the Current Clip.
+/// Every clipboard write goes through here (ADR-0004), so all of them follow the same rules: a stored clip is loaded
+/// and templated, the Outbound Filter is applied, and the clip becomes the Current Clip.
 /// </summary>
 public sealed class CurrentClipWriter : ICurrentClipWriter
 {
@@ -132,7 +132,7 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
 
         SetCurrentClip(new CurrentClip(clip, databaseKey), true);
 
-        // Active filtering, as at the end of ClipMate 7's ClipViewCBChange: a Duplicate is filtered too
+        // Active filtering, once the capture is done, as in ClipMate 7: a Duplicate is filtered too
         if (Preferences is { OutboundFilter: true, OutboundFilterMode: OutboundFilterMode.Active })
             await PutBackFilteredAsync(cancellationToken);
     }
@@ -145,7 +145,7 @@ public sealed class CurrentClipWriter : ICurrentClipWriter
 
     /// <summary>
     /// Puts the captured Current Clip back on the clipboard filtered, with the Filter sound, when the filter drops one of
-    /// its Formats. The active template is applied, as ClipMate 7's ClipObj.Copy applies it to every write.
+    /// its Formats. The active template is applied, as ClipMate 7 applies it to every write.
     /// </summary>
     private async Task<bool> PutBackFilteredAsync(CancellationToken cancellationToken)
     {

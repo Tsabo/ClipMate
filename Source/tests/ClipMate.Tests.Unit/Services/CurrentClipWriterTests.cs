@@ -230,7 +230,7 @@ public class CurrentClipWriterTests
     [Test]
     public async Task ReportCapturedAsync_ActiveFilterWithATemplate_PutsTheCopyBackTemplated()
     {
-        // Arrange: as ClipMate 7's ClipObj.Copy, which applies the template to every write
+        // Arrange: as in ClipMate 7, which applies the template to every write
         _preferences.OutboundFilter = true;
         _preferences.OutboundFilterMode = OutboundFilterMode.Active;
         A.CallTo(() => _templateService.TryApplyTemplate(A<Clip>._))

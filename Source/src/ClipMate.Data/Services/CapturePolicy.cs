@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace ClipMate.Data.Services;
 
 /// <summary>
-/// Every capture decision, in ClipMate 7's order (<c>ClipViewCBChange</c> and <c>CaptureTheClip</c>; ADR-0005):
+/// Every capture decision, in ClipMate 7's order (ADR-0005):
 /// Auto-Append first, then the Application Profile's result, the target collection and the small-graphic rule. The
 /// clip store applies Duplicate to the verdict. It reads state and returns a verdict; it plays, saves and logs nothing
 /// the user sees.

@@ -3,8 +3,8 @@ using ClipMate.Core.Models;
 namespace ClipMate.Tests.Unit.Models;
 
 /// <summary>
-/// A collection's SortColumn as ClipMate 7 stores it: a column's position in the clip list, negative to sort descending
-/// (lvClipsColumnClick and lvClipsCompare, and -2 for a new collection).
+/// A collection's SortColumn as ClipMate 7 stores it: a column's position in the clip list, negative to sort
+/// descending, and -2 for a new collection.
 /// </summary>
 public class ClipListSortTests
 {

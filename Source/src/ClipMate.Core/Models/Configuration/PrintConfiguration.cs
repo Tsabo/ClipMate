@@ -56,19 +56,17 @@ public sealed class PrintConfiguration
 
     // Reports
     /// <summary>
-    /// Gets or sets the layout of text clips (ClipMate 7's <c>RptPageText</c>).
+    /// Gets or sets the layout of text clips.
     /// </summary>
     public TextReportLayout TextReport { get; set; } = TextReportLayout.PortraitMultiplePerPage;
 
     /// <summary>
-    /// Gets or sets the layout of pictures smaller than <see cref="LargePictureThreshold" /> on both sides (ClipMate 7's
-    /// <c>RptPageBitmap</c>).
+    /// Gets or sets the layout of pictures smaller than <see cref="LargePictureThreshold" /> on both sides.
     /// </summary>
     public SmallPictureReportLayout SmallPictureReport { get; set; } = SmallPictureReportLayout.PortraitSixPerPage;
 
     /// <summary>
-    /// Gets or sets the layout of pictures at least <see cref="LargePictureThreshold" /> pixels wide or high (ClipMate 7's
-    /// <c>RptPageLargeBitmap</c>).
+    /// Gets or sets the layout of pictures at least <see cref="LargePictureThreshold" /> pixels wide or high.
     /// </summary>
     public LargePictureReportLayout LargePictureReport { get; set; } = LargePictureReportLayout.LandscapeOnePerPage;
 
