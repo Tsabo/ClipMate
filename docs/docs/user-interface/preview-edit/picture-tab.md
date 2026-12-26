@@ -5,26 +5,9 @@ title: Picture Tab
 
 # Picture Tab
 
-The Picture Tab displays Picture (Metafile) image clips. Metafiles contain vector graphics rather than pixel-based bitmap data.
+The Picture Tab displays the picture in a clip, such as a screenshot, a photo or an image copied from a web page.
 
-## What Is Picture/Metafile Data?
-
-Picture data is typically used for:
-- Mechanical drawings
-- Clip art
-- Diagrams and charts
-- Other vector graphics
-
-Vector graphics look good when stretched or resized because they're defined mathematically rather than as pixels.
-
-## When to Use
-
-Picture format is **not suitable** for:
-- Photographs
-- Screenshots
-- Real-life images
-
-These are better represented as Bitmap data.
+ClipMate doesn't capture metafiles (WMF and EMF), a format some programs use for drawings and charts. If the program also offers a normal picture or text, ClipMate captures that instead. If it offers nothing else ClipMate can keep, nothing is saved.
 
 ## Viewing
 
@@ -33,4 +16,4 @@ Like the [Bitmap Tab](bitmap-tab.md#viewing-options), the Picture Tab has **Scal
 ## See Also
 
 - [Preview/Edit Window](index.md)
-- [Bitmap Tab](bitmap-tab.md) - For pixel-based images
+- [Bitmap Tab](bitmap-tab.md) - For images stored as plain bitmaps

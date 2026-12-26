@@ -763,7 +763,7 @@
                             </dxg:GridColumn.CellTemplate>
                         </dxg:GridColumn>
 
-                        <!-- Picture/Metafile Format Indicator -->
+                        <!-- Picture Format Indicator -->
                         <dxg:GridColumn FieldName="HasPicture"
                                         Header="🎨"
                                         Width="24"
@@ -783,7 +783,7 @@
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         Foreground="#00BCD4"
-                                        ToolTip="Picture/Metafile" />
+                                        ToolTip="Picture" />
                                 </DataTemplate>
                             </dxg:GridColumn.CellTemplate>
                         </dxg:GridColumn>

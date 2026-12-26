@@ -25,8 +25,7 @@ ClipMate can capture and store many different data formats:
 | Format | Description |
 |--------|-------------|
 | TEXT | Plain text data |
-| Bitmap | Pixel-based images (BMP, PNG, JPG) |
-| Picture | Vector/metafile images |
+| Bitmap | Pictures, such as screenshots and photos |
 | RTF | Rich Text Format with formatting |
 | HTML | Web page content |
 | HDROP | File lists from Windows Explorer |

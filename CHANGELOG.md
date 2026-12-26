@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **What's Different From ClipMate 7** - The user guide now says that ClipMate doesn't capture metafiles (WMF and EMF drawings), what it saves instead, and that ClipMate 7 Import leaves them behind. The Picture tab's page wrongly said it showed them. The page for people coming from ClipMate 7 also lists more of what is gone, different or not available yet.
+
 ## [1.6.0-beta] - 2026-12-24
 
 ### Added

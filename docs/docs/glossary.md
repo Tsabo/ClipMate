@@ -70,9 +70,9 @@ The application window a clip is pasted into. Unless you lock one, QuickPaste us
 
 Another of your Devices that you've paired with this one. See [Peers](options/devices.md#peers).
 
-## Picture (Metafile)
+## Picture
 
-A vector-based image format used for drawings, clip art, and diagrams. Unlike bitmaps, pictures scale without quality loss. See [Picture Tab](user-interface/preview-edit/picture-tab.md).
+An image in a clip, such as a screenshot or a photo. ClipMate doesn't capture metafiles, a format some programs use for drawings. See [Picture Tab](user-interface/preview-edit/picture-tab.md).
 
 ## PowerPaste
 
