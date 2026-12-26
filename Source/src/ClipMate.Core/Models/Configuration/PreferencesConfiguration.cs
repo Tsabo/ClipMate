@@ -441,8 +441,10 @@ public class PreferencesConfiguration
     /// <summary>
     /// Gets or sets whether to strip trailing line breaks when appending clips.
     /// When true, removes \r\n, \n, or \r from the end of each clip before appending.
+    /// On for new installations (see <see cref="CreateForNewInstallation" />). It is off here, so that a settings file
+    /// from before this setting existed keeps appending as it did.
     /// </summary>
-    public bool StripTrailingLineBreak { get; set; } = false;
+    public bool StripTrailingLineBreak { get; set; }
 
     // ==================== Editor Tab Settings ====================
 
@@ -663,4 +665,9 @@ public class PreferencesConfiguration
     /// Gets or sets whether the Markdown viewer shows the rendered preview instead of the source.
     /// </summary>
     public bool MarkdownShowPreview { get; set; } = false;
+
+    /// <summary>
+    /// The preferences ClipMate starts with when there are no saved settings.
+    /// </summary>
+    public static PreferencesConfiguration CreateForNewInstallation() => new() { StripTrailingLineBreak = true };
 }

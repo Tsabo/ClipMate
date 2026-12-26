@@ -257,4 +257,29 @@ public class ConfigurationServiceTests
         // Should still parse correctly (integer 2 should map to Information, which has value 2)
         await Assert.That(config2.Preferences.LogLevel).IsEqualTo(LogLevel.Information);
     }
+
+    [Test]
+    public async Task NewInstallation_StripsTrailingLineBreaksWhenAppending()
+    {
+        // Act: as the setup wizard does, before there are any saved settings
+        var service = new ConfigurationService(_testConfigDirectory, _logger);
+
+        // Assert
+        await Assert.That(service.Configuration.Preferences.StripTrailingLineBreak).IsTrue();
+    }
+
+    [Test]
+    [Arguments("")]
+    [Arguments("strip_trailing_line_break = false")]
+    public async Task LoadAsync_SavedSettings_KeepAppendingAsTheyDid(string line)
+    {
+        Directory.CreateDirectory(_testConfigDirectory);
+        await File.WriteAllTextAsync(Path.Combine(_testConfigDirectory, "clipmate.toml"), 
+            $"version = 5\ndefault_database = \"MyClips\"\n[preferences]\n{line}\n[databases.MyClips]\nname = \"My Clips\"\nfile_path = \"clipmate.db\"\n");
+        var service = new ConfigurationService(_testConfigDirectory, _logger);
+
+        await service.LoadAsync();
+
+        await Assert.That(service.Configuration.Preferences.StripTrailingLineBreak).IsFalse();
+    }
 }

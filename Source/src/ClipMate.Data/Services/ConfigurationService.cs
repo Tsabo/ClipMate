@@ -226,7 +226,7 @@ public class ConfigurationService : IConfigurationService
         var config = new ClipMateConfiguration
         {
             Version = ConfigurationUpgrader.CurrentVersion,
-            Preferences = new PreferencesConfiguration(),
+            Preferences = PreferencesConfiguration.CreateForNewInstallation(),
             Hotkeys = new HotkeyConfiguration(),
             MonacoEditor = new MonacoEditorConfiguration(),
             /*

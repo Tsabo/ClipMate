@@ -81,5 +81,6 @@ public static class SettingsReset
             DefaultDatabase = configuration.DefaultDatabase,
             SavedSearchQueries = configuration.SavedSearchQueries,
             Peers = configuration.Peers,
+            Preferences = PreferencesConfiguration.CreateForNewInstallation(),
         };
 }

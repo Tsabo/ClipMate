@@ -69,7 +69,7 @@ Default is a line feed, but you can use:
 
 ### Strip Trailing Line Feed
 
-When enabled, ClipMate removes trailing line feeds from the preceding clip before appending (these are common in copied text).
+When enabled, ClipMate removes trailing line feeds from the preceding clip before appending (these are common in copied text). It is on for new installations. If you used ClipMate before, it stays as you had it.
 
 ## See Also
 

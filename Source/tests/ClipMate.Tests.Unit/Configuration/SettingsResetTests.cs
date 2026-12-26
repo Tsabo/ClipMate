@@ -149,6 +149,7 @@ public class SettingsResetTests
             Databases = configuration.Databases,
             SavedSearchQueries = configuration.SavedSearchQueries,
             Peers = configuration.Peers,
+            Preferences = PreferencesConfiguration.CreateForNewInstallation(),
         };
 
         SettingsReset.Request(configuration, PendingSettingsReset.Everything);
