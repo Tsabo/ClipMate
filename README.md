@@ -25,12 +25,6 @@ A modern recreation of the classic ClipMate clipboard manager built with .NET 10
 winget install Tsabo.ClipMate
 ```
 
-To upgrade to the latest version, exit ClipMate, run this, and start ClipMate again:
-
-```
-winget upgrade Tsabo.ClipMate
-```
-
 ## Download
 
 [![Total downloads](https://img.shields.io/github/downloads/tsabo/clipmate/total?style=for-the-badge&logo=github&logoColor=white&label=total%20downloads)](https://github.com/Tsabo/ClipMate/releases)
