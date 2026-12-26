@@ -68,7 +68,7 @@ public static class WindowVisibilityInterop
         var style = PInvoke.GetWindowLong(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
         if (alpha is not { } value)
         {
-            // A plain window again, as ClipMate 7 turns AlphaBlend off, rather than a layered one at full alpha
+            // A plain window again, as in ClipMate 7, rather than a layered one at full alpha
             _ = PInvoke.SetWindowLong(hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, style & ~_wsExLayered);
 
             return true;

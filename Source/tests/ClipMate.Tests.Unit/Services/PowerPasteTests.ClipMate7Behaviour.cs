@@ -99,7 +99,7 @@ public partial class PowerPasteTests
     [Category("SingleClip")]
     public async Task Paste_SingleExplodedClipWithLoopOn_StopsAfterItsLastFragment()
     {
-        // Arrange - AdvanceNextItem 0x8669d8 ends a one-clip list before it looks at Loop, Explode included
+        // Arrange - a single clip ends the sequence even with Loop on, Explode included
         UseConfiguration(new PreferencesConfiguration { PowerPasteLoop = true, PowerPasteDelimiter = ",", PowerPasteTrim = true });
         var service = CreateService();
         UseExplode();
@@ -188,7 +188,8 @@ public partial class PowerPasteTests
     [Category("MoveTo")]
     public async Task MoveTo_ClipOutsideSequence_StopsWithoutPuttingTheWaitingClipBack()
     {
-        // Arrange - the clip list's pick handler 0x861f44 cancels: "Cancelled - Clip Outside of Original PowerPaste Range."
+        // Arrange - picking a clip outside the sequence cancels it, with ClipMate 7's message: "Cancelled - Clip
+        // Outside of Original PowerPaste Range."
         var service = CreateService();
         await service.StartAsync([CreateTestClip("First"), CreateTestClip("Second"), CreateTestClip("Third")], PowerPasteDirection.Down);
         await PasteAsync();
@@ -245,7 +246,7 @@ public partial class PowerPasteTests
     [Category("ExplodeMode")]
     public async Task Up_WithExplode_PastesEachClipsPiecesInReadingOrder()
     {
-        // Arrange: AdvanceNextItem 0x8669d8 walks fragment index +0x960 upward in either direction
+        // Arrange: a clip's Fragments are pasted from first to last in either direction
         UseConfiguration(new PreferencesConfiguration { PowerPasteDelimiter = ",", PowerPasteTrim = true });
         var service = CreateService();
         UseExplode();

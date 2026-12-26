@@ -412,7 +412,7 @@ public partial class PowerPasteTests
     [Category("Toggle")]
     public async Task Toggle_FirstUse_StartsGoingUp()
     {
-        // Arrange: act_PPExecute 0x866228 starts Up unless the direction field 0x931 holds Down, and it starts at 0
+        // Arrange: Power Paste goes Up the first time, as in ClipMate 7
         var service = CreateService();
 
         // Act
@@ -428,7 +428,7 @@ public partial class PowerPasteTests
     [Category("Toggle")]
     public async Task Toggle_StoppedWithoutAPaste_GoesTheOtherWayNextTime()
     {
-        // Arrange: PPStop 0x866ecc flips the direction when the paste count is 0
+        // Arrange: stopping before anything was pasted reverses the direction, as in ClipMate 7
         var service = CreateService();
         IReadOnlyList<Clip> clips = [CreateTestClip("First"), CreateTestClip("Second")];
         await service.ToggleAsync(_ => clips);
@@ -516,7 +516,7 @@ public partial class PowerPasteTests
     [Category("Shield")]
     public async Task ShieldOff_ReadByABackgroundProgram_IsAPaste()
     {
-        // Arrange: ClipMate 7's ClipViewRenderFormat 0x8666e4 does not look at who reads
+        // Arrange: with Shield off, a read by any program counts as a paste, as in ClipMate 7
         UseConfiguration(new PreferencesConfiguration { PowerPasteShield = false, PowerPasteDelay = 0 });
         var service = CreateService();
         await service.StartAsync([CreateTestClip("First"), CreateTestClip("Second")], PowerPasteDirection.Down);

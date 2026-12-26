@@ -10,7 +10,7 @@ namespace ClipMate.App.ViewModels;
 
 /// <summary>
 /// The tray icon's tooltip (ClipMate 7's System Tray Hint): the Current Clip's title, or the current collection. While
-/// Power Paste has a Fragment waiting, the Fragment, as ClipMate 7's UpdateFragmentTitle shows it.
+/// Power Paste has a Fragment waiting, the Fragment, as in ClipMate 7.
 /// </summary>
 public sealed class TrayTooltipViewModel : ObservableObject, IRecipient<CurrentClipChangedEvent>,
     IRecipient<CurrentCollectionChangedEvent>, IRecipient<PreferencesChangedEvent>, IRecipient<PowerPasteFragmentChangedEvent>, IDisposable

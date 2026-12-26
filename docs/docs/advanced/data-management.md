@@ -54,7 +54,9 @@ You can intervene at any point to move clips to **Safe** or custom collections.
 
 ## Managing the Trashcan
 
-To empty the trashcan immediately: **File** > **Empty Trash**
+To empty the trashcan immediately: **File** > **Database Maintenance** > **Empty Trash...**
+
+You can't delete single clips from the trashcan. They stay until you empty it or their retention period ends.
 
 :::note
 This is optional—ClipMate's default handling means you rarely need to empty trash manually.

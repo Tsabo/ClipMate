@@ -906,7 +906,14 @@ public class ClipOperationsCoordinator :
     }
 
     /// <summary>
+    /// Shows why a request was refused, given the text and the title. Tests replace it.
+    /// </summary>
+    internal Action<string, string> ShowRefusal { get; set; } = (text, title) =>
+        DXMessageBox.Show(text, title, MessageBoxButton.OK, MessageBoxImage.Information);
+
+    /// <summary>
     /// Handles DeleteClipsRequestedEvent to send the selected clips to the Trashcan, asking first for clips in a safe collection.
+    /// Clips already in the Trashcan stay there until it is emptied or purged, as in ClipMate 7.
     /// </summary>
     public async void Receive(DeleteClipsRequestedEvent message)
     {
@@ -920,6 +927,14 @@ public class ClipOperationsCoordinator :
         if (selectedClips.Count == 0)
         {
             SendStatus("No clips selected");
+            return;
+        }
+
+        if (clipList.ShowsTrash)
+        {
+            ShowRefusal("You can't delete clips from the Trashcan. To remove all of them for good, use File > Database Maintenance > Empty Trash instead.",
+                "Delete");
+
             return;
         }
 

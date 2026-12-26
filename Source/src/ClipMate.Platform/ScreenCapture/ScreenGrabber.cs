@@ -12,9 +12,9 @@ using Point = System.Drawing.Point;
 namespace ClipMate.Platform.ScreenCapture;
 
 /// <summary>
-/// <see cref="IScreenGrabber" /> using GDI, as ClipMate 7's screen capture component does: <c>BitBlt</c> from the
-/// screen, the pointer drawn from <c>GetCursorInfo</c>, the window under a point as <c>WindowFromPoint</c> finds it. Every
-/// measurement is taken per-monitor DPI aware.
+/// <see cref="IScreenGrabber" /> using GDI: <c>BitBlt</c> from the screen, the pointer drawn from
+/// <c>GetCursorInfo</c>, the window under a point as <c>WindowFromPoint</c> finds it. Every measurement is taken
+/// per-monitor DPI aware.
 /// </summary>
 public sealed class ScreenGrabber : IScreenGrabber
 {

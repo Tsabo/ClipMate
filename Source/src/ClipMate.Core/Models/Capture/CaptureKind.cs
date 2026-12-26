@@ -1,7 +1,7 @@
 namespace ClipMate.Core.Models.Capture;
 
 /// <summary>
-/// How a capture was made, which decides the rules it skips (ClipMate 7's capture handler).
+/// How a capture was made, which decides the rules it skips, as in ClipMate 7.
 /// </summary>
 public enum CaptureKind
 {

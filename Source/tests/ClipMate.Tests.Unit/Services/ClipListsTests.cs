@@ -29,6 +29,7 @@ public class ClipListsTests : TestFixtureBase
     private readonly IPowerPaste _powerPaste = A.Fake<IPowerPaste>();
     private readonly IQuickPasteService _quickPaste = A.Fake<IQuickPasteService>();
     private readonly Clip _secondClip = NewClip("second");
+    private readonly FakeDatabases _databases = new();
     private ClipOperationsCoordinator _clipOperations = null!;
     private CollectionOperationsCoordinator _collectionOperations = null!;
     private ClipLists _lists = null!;
@@ -37,6 +38,8 @@ public class ClipListsTests : TestFixtureBase
     [Before(Test)]
     public void Setup()
     {
+        _databases.AddLocal(MainKey, "Main").WithClips(new ClipListScope.Trash(), _mainClip);
+        _databases.AddLocal(SecondKey, "Second").WithClips(new ClipListScope.Trash(), _secondClip);
         _lists = new ClipLists(CreateList(MainKey, _mainClip), _messenger, CreateList(SecondKey, _secondClip));
 
         var configuration = A.Fake<IConfigurationService>();
@@ -115,6 +118,71 @@ public class ClipListsTests : TestFixtureBase
         _messenger.Send(new DeleteClipsRequestedEvent([]));
 
         await AssertOnlyCallAsync(nameof(IClipService.DeleteAsync), key, clip.Id);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Delete_InTheTrash_IsRefusedAndKeepsTheClip(bool useSecond)
+    {
+        // Arrange
+        var (key, clip) = UseList(useSecond);
+        await _lists.Current.LoadAsync(key, new ClipListScope.Trash());
+        _lists.Current.SelectedClips.Clear();
+        _lists.Current.SelectedClips.Add(clip);
+        var refusals = new List<string>();
+        _clipOperations.ShowRefusal = (text, _) => refusals.Add(text);
+
+        // Act
+        _messenger.Send(new DeleteClipsRequestedEvent([]));
+
+        // Assert
+        A.CallTo(() => _clips.DeleteAsync(A<string>._, A<Guid>._, A<CancellationToken>._)).MustNotHaveHappened();
+        await Assert.That(refusals.Count).IsEqualTo(1);
+        await Assert.That(refusals[0]).Contains("Empty Trash");
+        await Assert.That(_lists.Current.Clips).Contains(clip);
+    }
+
+    [Test]
+    public async Task Delete_WhenOnlyTheOtherListShowsTheTrash_DeletesTheClip()
+    {
+        // Arrange
+        await _lists.Second!.LoadAsync(SecondKey, new ClipListScope.Trash());
+
+        // Act
+        _messenger.Send(new DeleteClipsRequestedEvent([]));
+
+        // Assert
+        await AssertOnlyCallAsync(nameof(IClipService.DeleteAsync), MainKey, _mainClip.Id);
+    }
+
+    [Test]
+    public async Task TrashPurged_ListsShowingTheTrash_LoadItAgain()
+    {
+        // Arrange
+        await _lists.Main.LoadAsync(MainKey, new ClipListScope.Trash());
+        await _lists.Second!.LoadAsync(SecondKey, new ClipListScope.Trash());
+        ((FakeDatabase)_databases.Get(MainKey)).WithClips(new ClipListScope.Trash());
+        ((FakeDatabase)_databases.Get(SecondKey)).WithClips(new ClipListScope.Trash());
+
+        // Act
+        _messenger.Send(new TrashPurgedEvent());
+
+        // Assert
+        await Assert.That(_lists.Main.Clips).IsEmpty();
+        await Assert.That(_lists.Second.Clips).IsEmpty();
+        await Assert.That(_lists.Main.SelectedClip).IsNull();
+    }
+
+    [Test]
+    public async Task TrashPurged_ListShowingACollection_IsLeftAlone()
+    {
+        // Act
+        _messenger.Send(new TrashPurgedEvent());
+
+        // Assert
+        await Assert.That(_lists.Main.Clips).IsEquivalentTo([_mainClip]);
+        await Assert.That(_lists.Main.SelectedClip).IsEqualTo(_mainClip);
     }
 
     [Test]
@@ -276,7 +344,7 @@ public class ClipListsTests : TestFixtureBase
     private ClipListViewModel CreateList(string databaseKey, Clip clip)
     {
         var list = new ClipListViewModel(A.Fake<ICollectionService>(), A.Fake<IFolderService>(), _clips, A.Fake<ICurrentClipWriter>(), _quickPaste,
-            new PowerPasteStatus(), A.Fake<IDatabases>(), A.Fake<IRemoteDatabaseService>(), _messenger, A.Fake<ILogger<ClipListViewModel>>())
+            new PowerPasteStatus(), _databases, A.Fake<IRemoteDatabaseService>(), _messenger, A.Fake<ILogger<ClipListViewModel>>())
         {
             CurrentDatabaseKey = databaseKey,
         };

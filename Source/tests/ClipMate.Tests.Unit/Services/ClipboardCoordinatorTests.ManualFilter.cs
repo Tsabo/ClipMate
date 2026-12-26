@@ -10,8 +10,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace ClipMate.Tests.Unit.Services;
 
 /// <summary>
-/// Manual Filter puts the Current Clip back with only its plain text or image, as ClipMate 7's does
-/// (<c>act_FilterThisClipExecute</c>), rather than filtering whatever is on the clipboard.
+/// Manual Filter puts the Current Clip back with only its plain text or image, as ClipMate 7's does, rather than
+/// filtering whatever is on the clipboard.
 /// </summary>
 public partial class ClipboardCoordinatorTests
 {

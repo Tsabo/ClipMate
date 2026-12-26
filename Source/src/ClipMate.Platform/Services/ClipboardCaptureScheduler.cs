@@ -29,7 +29,7 @@ internal readonly record struct ClipboardCaptureResult(ClipboardCaptureOutcome O
 internal readonly record struct ClipboardCaptureTrace(int Notifications, bool TimerFired, string? Owner, ClipboardCaptureOutcome Outcome);
 
 /// <summary>
-/// Decides when a clipboard change is read, as ClipMate 7 does: each change notification restarts one timer, so a
+/// Decides when a clipboard change is read, as in ClipMate 7: each change notification restarts one timer, so a
 /// source that adds its formats one at a time is captured once, after its last update; a capture starting within the
 /// settle time of the previous one is dropped, and after <see cref="MaxSettleGapDrops" /> such drops nothing more is
 /// captured until ClipMate restarts (ClipMate 7's guard against two clipboard tools copying back and forth). Every

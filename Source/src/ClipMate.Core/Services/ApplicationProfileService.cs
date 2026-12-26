@@ -18,7 +18,7 @@ public class ApplicationProfileService : IApplicationProfileService
     private const string _html = "HTML Format";
     private const string _rtf = "Rich Text Format";
 
-    // ClipMate 7's profiles for programs it knows (0x8bf228); a name is matched exactly or, with Contains, anywhere
+    // ClipMate 7's profiles for programs it knows; a name is matched exactly or, with Contains, anywhere
     private static readonly (string Name, bool Contains, (string Format, bool On)[] Formats)[] _presets =
     [
         ("EXPLORER", false, [(_text, true), (_files, true), (_fileName, true), (_image, true), (_html, true), (_rtf, false)]),

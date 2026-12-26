@@ -282,7 +282,10 @@ public class ClipRepository : IClipRepository
             return false;
 
         // Soft delete (ClipMate style): the clip keeps its content in the Trash, so restoring it gives it back intact;
-        // Empty Trash removes the content with the clip
+        // Empty Trash removes the content with the clip. One already there keeps the date its retention counts from.
+        if (clip.Del && clip.DelDate != null)
+            return true;
+
         clip.Del = true;
         clip.DelDate = DateTimeOffset.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);

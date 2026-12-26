@@ -1,10 +1,12 @@
 using System.IO.Compression;
+using ClipMate.Core.Events;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data;
 using ClipMate.Data.Repositories;
 using ClipMate.Data.Services;
+using CommunityToolkit.Mvvm.Messaging;
 using FakeItEasy;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -361,6 +363,83 @@ public class DatabaseMaintenanceServiceTests
             await Assert.That(await context.ClipData.CountAsync(p => p.ClipId == clip.Id)).IsEqualTo(0);
             await Assert.That(await context.BlobTxt.CountAsync(p => p.ClipId == clip.Id)).IsEqualTo(0);
         }
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task RemovingClipsFromTheTrash_IsAnnouncedOnce(bool emptiesTrash)
+    {
+        // Arrange
+        var config = new DatabaseConfiguration
+        {
+            Name = "test",
+            FilePath = Path.Combine(_testDirectory, "test.db"),
+            PurgeDays = 7,
+        };
+
+        await using (var context = await _contextFactory.CreateDbContextAsync())
+        {
+            context.Clips.Add(new Clip
+            {
+                Title = "Old",
+                CapturedAt = DateTimeOffset.UtcNow.AddDays(-30),
+                Del = true,
+                DelDate = DateTimeOffset.UtcNow.AddDays(-30),
+                ContentHash = "old",
+                Type = ClipType.Text,
+            });
+
+            await context.SaveChangesAsync();
+        }
+
+        var messenger = new StrongReferenceMessenger();
+        var purges = 0;
+        messenger.Register<TrashPurgedEvent>(this, (_, _) => purges++);
+        var service = new DatabaseMaintenanceService(A.Fake<ILogger<DatabaseMaintenanceService>>(), messenger: messenger);
+
+        // Act: the second time there is nothing left to remove
+        for (var i = 0; i < 2; i++)
+        {
+            if (emptiesTrash)
+                await service.EmptyTrashAsync(config);
+            else
+                await service.RunCleanupAsync(config);
+        }
+
+        // Assert
+        await Assert.That(purges).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task DeletingAClipInTheTrashAgain_KeepsTheDateItWasDeleted()
+    {
+        // Arrange
+        var deleted = DateTimeOffset.UtcNow.AddDays(-5);
+        var clip = new Clip
+        {
+            Id = Guid.NewGuid(),
+            Title = "In the Trash",
+            CapturedAt = deleted,
+            Del = true,
+            DelDate = deleted,
+            ContentHash = "trash",
+            Type = ClipType.Text,
+        };
+
+        await using (var context = await _contextFactory.CreateDbContextAsync())
+        {
+            context.Clips.Add(clip);
+            await context.SaveChangesAsync();
+        }
+
+        // Act
+        await using (var context = await _contextFactory.CreateDbContextAsync())
+            await new ClipRepository(context, A.Fake<ILogger<ClipRepository>>()).DeleteAsync(clip.Id);
+
+        // Assert
+        await using (var context = await _contextFactory.CreateDbContextAsync())
+            await Assert.That((await context.Clips.SingleAsync()).DelDate).IsEqualTo(deleted);
     }
 
     [Test]

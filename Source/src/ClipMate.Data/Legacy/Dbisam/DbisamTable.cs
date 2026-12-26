@@ -9,7 +9,7 @@ namespace ClipMate.Data.Legacy.Dbisam;
 /// <c>name.blb</c> (chained blocks). Indexes (<c>.idx</c>) are not needed for a full sequential read.
 /// </summary>
 /// <remarks>
-/// Layout (reverse-engineered from ClipMate 7 databases):
+/// Layout, as found in ClipMate 7 databases:
 /// <list type="bullet">
 /// <item>.dat header: signature at 0x08 (16 bytes), active record count (int32) at 0x29, record size (uint16)
 /// at 0x2D, field count (uint16) at 0x2F, BLOB block size (uint16) at 0x33. Field descriptors start at 0x200,
