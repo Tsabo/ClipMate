@@ -880,29 +880,15 @@ public partial class MainMenuViewModel : ObservableObject,
         else if (classicWindow?.IsVisible == true)
         {
             classicWindow.Close();
-            if (explorerWindow == null)
-                _ = _serviceProvider.GetRequiredService<ExplorerWindow>();
-
             _messenger.Send(new ShowExplorerWindowEvent());
         }
         // If neither is visible, default to showing Explorer
         else
-        {
-            if (explorerWindow == null)
-                _ = _serviceProvider.GetRequiredService<ExplorerWindow>();
-
             _messenger.Send(new ShowExplorerWindowEvent());
-        }
     }
 
     [RelayCommand]
-    private void OpenExplorer()
-    {
-        if (!Application.Current.Windows.OfType<ExplorerWindow>().Any())
-            _ = _serviceProvider.GetRequiredService<ExplorerWindow>();
-
-        _messenger.Send(new ShowExplorerWindowEvent());
-    }
+    private void OpenExplorer() => _messenger.Send(new ShowExplorerWindowEvent());
 
     [RelayCommand]
     private void OpenClassic()

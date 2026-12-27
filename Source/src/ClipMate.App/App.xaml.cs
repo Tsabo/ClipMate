@@ -13,6 +13,7 @@ using ClipMate.Data.DependencyInjection;
 using ClipMate.Data.Services;
 using ClipMate.Networking.DependencyInjection;
 using ClipMate.Platform.DependencyInjection;
+using ClipMate.Platform.Helpers;
 using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Core;
 using Microsoft.Extensions.Configuration;
@@ -60,6 +61,9 @@ public partial class App
         // --data-dir moves settings, databases and logs to another folder; it must apply before anything reads them
         ClipMatePaths.ApplyCommandLine(e.Args);
         StartupCaptureSwitch.ApplyCommandLine(e.Args);
+
+        // Until startup is done: it may well end with only the tray icon, so Windows would slow it down
+        using var fullSpeed = FullSpeed.Begin();
 
         // Enforce single instance - check if another instance is already running
         using var singleInstanceLoggerFactory = LoggerFactory.Create(builder => builder.AddDebug());

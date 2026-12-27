@@ -141,12 +141,6 @@ public partial class TrayIconWindow : IRecipient<ShowTrayIconChangedEvent>, IRec
         }
         else
         {
-            if (!Application.Current.Windows.OfType<ExplorerWindow>().Any())
-            {
-                _ = _serviceProvider.GetRequiredService<ExplorerWindow>();
-                _logger.LogDebug("Created Explorer window");
-            }
-
             // Send event to show main window (default behavior)
             _messenger.Send(new ShowExplorerWindowEvent());
         }

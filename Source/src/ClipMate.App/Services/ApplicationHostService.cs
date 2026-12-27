@@ -58,21 +58,6 @@ internal class ApplicationHostService : IHostedService
         {
             try
             {
-                // Pre-load Explorer window if configured (creates but may not show)
-                ExplorerWindow? explorerWindow = null;
-                if (config.LoadExplorerAtStartup)
-                {
-                    if (!Application.Current.Windows.OfType<ExplorerWindow>().Any())
-                    {
-                        explorerWindow = _serviceProvider.GetRequiredService<ExplorerWindow>();
-                        _logger.LogDebug("Explorer window pre-loaded");
-                    }
-                    else
-                    {
-                        explorerWindow = Application.Current.Windows.OfType<ExplorerWindow>().First();
-                    }
-                }
-
                 // Pre-load Classic window if configured (creates but may not show)
                 // ClassicWindow is managed by ClassicWindowCoordinator, we just trigger creation
                 if (config.LoadClassicAtStartup)
@@ -87,12 +72,8 @@ internal class ApplicationHostService : IHostedService
                 switch (config.InitialShowMode)
                 {
                     case InitialShowMode.Explorer:
-                        // Create explorer window if not already pre-loaded
-                        if (explorerWindow == null && !Application.Current.Windows.OfType<ExplorerWindow>().Any())
-                            explorerWindow = _serviceProvider.GetRequiredService<ExplorerWindow>();
-
-                        explorerWindow?.Show();
-                        _logger.LogInformation("Explorer window shown at startup");
+                        // Shown by the ExplorerWindowCoordinator below
+                        _logger.LogInformation("Explorer window is shown at startup");
                         break;
 
                     case InitialShowMode.Classic:
@@ -106,6 +87,11 @@ internal class ApplicationHostService : IHostedService
                         _logger.LogInformation("No window shown at startup (minimized to tray)");
                         break;
                 }
+
+                // Explorer opens if it is the initial window, or if a hotkey or the tray icon already asked for it.
+                // Otherwise it is prepared in the background, unless the user turned that off to save memory.
+                _serviceProvider.GetRequiredService<ExplorerWindowCoordinator>()
+                    .Start(config.InitialShowMode == InitialShowMode.Explorer, config.LoadExplorerAtStartup);
             }
             catch (Exception ex)
             {

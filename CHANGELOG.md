@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Load Explorer at Startup** - With this option on, ClipMate now gets Explorer ready in the background, so it opens at once. Turn it off to use less memory. **Reset to Defaults** on the General tab now turns it on, as in a new installation.
+
+### Fixed
+- **Show ClipMate Window Hotkey** - The hotkey (Ctrl+Alt+C) now works right after ClipMate starts. If ClipMate started in the notification area with **Load Explorer at startup** off, the hotkey did nothing until you had opened Explorer another way. Clicking the pop-up of the Scroll hotkeys had the same problem.
+- **Slow First Opening** - Explorer opens much faster the first time you click ClipMate's icon in the notification area or press the hotkey. It could take several seconds.
+
 ## [1.7.0-beta] - 2026-12-26
 
 We hope this release brings ClipMate up to parity with the original ClipMate 7, and that it is the last beta before the full release. Some ClipMate 7 features were left out on purpose. [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) lists them.

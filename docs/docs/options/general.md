@@ -13,11 +13,11 @@ The General tab in the Options dialog controls startup behavior and other genera
 
 ### Load at Startup
 
-ClipMate can run with Explorer and Classic loaded in any combination. This is a trade-off between startup time and responsiveness:
+ClipMate can run with Explorer and Classic loaded in any combination. This is a trade-off between memory use and how fast a window opens:
 
 | Option | Effect |
 |--------|--------|
-| **Load Explorer at Startup** | Pre-loads Explorer window in background |
+| **Load Explorer at Startup** | Gets Explorer ready in the background after ClipMate starts, so it opens at once from the notification area or with its hotkey |
 | **Load Classic at Startup** | Pre-loads Classic window in background |
 
 ### Initially Show
@@ -27,7 +27,7 @@ Determines which window to display when ClipMate first starts:
 - **Classic** - Show ClipMate Classic
 - **Nothing** - Load in background only
 
-If the selected window isn't pre-loaded, it won't load until you activate ClipMate.
+With **Load Explorer at Startup** off, ClipMate uses less memory until you first open Explorer, which then takes a few seconds. After that it opens at once.
 
 ### Start with Windows
 

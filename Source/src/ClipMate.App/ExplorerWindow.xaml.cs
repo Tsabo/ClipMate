@@ -30,7 +30,7 @@ namespace ClipMate.App;
 /// All business logic is in ExplorerWindowViewModel.
 /// </summary>
 public partial class ExplorerWindow : IWindow,
-    IRecipient<ShowExplorerWindowEvent>,
+    IExplorerWindow,
     IRecipient<ShowTaskbarIconChangedEvent>,
     IRecipient<PreferencesChangedEvent>
 {
@@ -90,8 +90,7 @@ public partial class ExplorerWindow : IWindow,
 
         ApplyLayout();
 
-        // Register for hotkey events and configuration changes
-        _messenger.Register<ShowExplorerWindowEvent>(this);
+        // Register for configuration changes
         _messenger.Register<ShowTaskbarIconChangedEvent>(this);
         _messenger.Register<PreferencesChangedEvent>(this);
 
@@ -106,19 +105,6 @@ public partial class ExplorerWindow : IWindow,
         _messenger.Register<OpenOptionsDialogEvent>(this, (_, message) => ShowOptions(message.TabName));
         _messenger.Register<OpenTextToolsDialogEvent>(this, (_, _) => ShowTextTools());
         _messenger.Register<ExitApplicationEvent>(this, (_, _) => ExitApplication());
-    }
-
-    /// <summary>
-    /// Handles ShowExplorerWindowEvent from hotkey.
-    /// </summary>
-    public void Receive(ShowExplorerWindowEvent message)
-    {
-        // Ensure we're on the UI thread
-        Dispatcher.InvokeAsync(() =>
-        {
-            ShowAsBefore();
-            _logger?.LogDebug("ExplorerWindow shown from hotkey");
-        });
     }
 
     /// <summary>
@@ -171,10 +157,22 @@ public partial class ExplorerWindow : IWindow,
         }
     }
 
-    /// <summary>
-    /// Shows Explorer as it was before it went to the tray, maximized if it was.
-    /// </summary>
-    private void ShowAsBefore()
+    /// <inheritdoc />
+    public void Prepare()
+    {
+        if (IsLoaded || Content is not FrameworkElement content)
+            return;
+
+        // Creating the controls from their templates and laying them out takes most of the time. It needs no window on
+        // screen, so there is nothing to see, activate or list in the taskbar.
+        var size = new System.Windows.Size(Width, Height);
+        content.Measure(size);
+        content.Arrange(new Rect(size));
+        content.UpdateLayout();
+    }
+
+    /// <inheritdoc />
+    public void ShowAsBefore()
     {
         Show();
         if (WindowState == WindowState.Minimized)

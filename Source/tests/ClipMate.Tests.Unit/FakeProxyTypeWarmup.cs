@@ -52,6 +52,7 @@ public static class FakeProxyTypeWarmup
         typeof(ICaptureTargetResolver),
         typeof(IClipViewerWindowManager),
         typeof(IClipPopupNotifications),
+        typeof(IExplorerWindow),
         typeof(DevExpress.Mvvm.INotification),
         typeof(IClipboardFormatEnumerator),
         typeof(IClipboardService),

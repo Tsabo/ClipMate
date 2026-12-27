@@ -26,7 +26,7 @@
                     <!-- Load Explorer at Startup -->
                     <dxe:CheckEdit Content="Load Explorer (main window) at startup"
                                    IsChecked="{Binding LoadExplorerAtStartup}"
-                                   ToolTip="Automatically open the main window when application starts" />
+                                   ToolTip="Prepare Explorer in the background when ClipMate starts, so it opens at once. Turn off to use less memory." />
                 </StackPanel>
             </dxlc:LayoutItem>
 
