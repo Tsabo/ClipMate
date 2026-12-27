@@ -11,6 +11,7 @@
         Height="0"
         WindowStyle="None"
         ShowInTaskbar="False"
+        ShowActivated="False"
         Visibility="Hidden"
         AllowsTransparency="True"
         Background="Transparent">

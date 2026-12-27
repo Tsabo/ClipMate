@@ -47,9 +47,8 @@ public partial class ShowExplorerTests(AppFixture appFixture)
                 var windows = VisibleWindows();
                 seen.UnionWith(windows.Select(p => p.Title));
 
-                // The tray icon's own window can take the focus as startup ends, whether or not Explorer is prepared
                 var foreground = GetForegroundWindow();
-                tookFocus |= windows.Any(p => p.Handle == foreground && p.Title != "TrayIconWindow");
+                tookFocus |= windows.Any(p => p.Handle == foreground);
                 return appFixture.ReadLog().Contains("Explorer prepared", StringComparison.Ordinal);
             }, "Explorer to be prepared");
 

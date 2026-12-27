@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Locking Clips With the Screen** - **Lock when screen is locked** now works from the moment ClipMate starts. Until you had opened Explorer, locking Windows left your encrypted clips unlocked.
 - **Closing Explorer With Shift** - Holding **Shift** while closing Explorer now exits ClipMate. ClipMate kept running instead, and Explorer couldn't be opened again until you restarted it.
 - **Empty Editor in Explorer** - If ClipMate starts in the notification area, the editor now shows the selected clip when you first open Explorer. It stayed empty until you selected another clip.
+- **Focus at Startup** - ClipMate no longer takes the keyboard from the program you're working in when its icon appears in the notification area.
 
 ## [1.7.0-beta] - 2026-12-26
 
