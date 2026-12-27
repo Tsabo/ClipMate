@@ -756,7 +756,7 @@ public partial class ExplorerWindow : IWindow,
 
     /// <summary>
     /// Handles the Closing event to minimize to tray instead of exiting.
-    /// Hold Shift while closing to force exit.
+    /// Hold Shift while closing to exit ClipMate.
     /// </summary>
     private void ExplorerWindow_Closing(object? sender, CancelEventArgs e)
     {
@@ -764,35 +764,25 @@ public partial class ExplorerWindow : IWindow,
         if (IsVisible)
             SavePlacement();
 
-        // If already exiting (from File→Exit or tray menu), allow it
         if (_isExiting)
         {
-            // Dispose ViewModels to unregister from messenger
             _viewModel.Dispose();
-
-            // Unregister this window from messenger
             _messenger.UnregisterAll(this);
-
             _logger?.LogInformation("ExplorerWindow closing - application is exiting");
             return;
         }
 
-        // Check if Shift key is held - if so, allow actual exit
+        e.Cancel = true;
         if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
         {
-            // Dispose ViewModels to unregister from messenger
-            _viewModel.Dispose();
+            _logger?.LogInformation("ExplorerWindow closed with Shift held - exiting");
 
-            // Unregister this window from messenger
-            _messenger.UnregisterAll(this);
-
-            _logger?.LogInformation("ExplorerWindow closing with Shift key - allowing exit");
-            _isExiting = true;
+            // Once this window is done closing, since exiting closes it too
+            UiThread.Queue(() => _messenger.Send(new ExitApplicationEvent()));
             return;
         }
 
-        // Cancel the close and hide the window instead
-        e.Cancel = true;
+        // Hide the window instead
         Hide();
         _logger?.LogInformation("ExplorerWindow minimized to system tray");
     }
