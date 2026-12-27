@@ -80,6 +80,26 @@ public partial class ShowExplorerTests(AppFixture appFixture)
         await Assert.That(IsZoomed(GetForegroundWindow())).IsTrue();
     }
 
+    [Test]
+    [Arguments("true")]
+    [Arguments("false")]
+    public async Task ShowWindowHotkey_ClipSelectedBeforeExplorerExisted_LoadsItInTheEditor(string loadAtStartup)
+    {
+        // Arrange - the selection is announced once it has settled for 400 ms, with no editor there yet
+        await StartInTrayAsync(loadAtStartup);
+#pragma warning disable RS0030
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+#pragma warning restore RS0030
+
+        // Act
+        Foreground.PressKeys(_hotkey);
+        await Poll.UntilAsync(IsExplorerInForeground, "Explorer to open");
+
+        // Assert - the editor is a web page, which UI Automation doesn't read, so this goes by the log
+        await Poll.UntilAsync(() => appFixture.ReadLog().Contains("[ClipViewer] Default tab selected and load complete", StringComparison.Ordinal),
+            "the selected clip to be loaded in the editor", TimeSpan.FromSeconds(10));
+    }
+
     private Task StartInTrayAsync(string loadAtStartup, params string[] settings) => appFixture.StartAppAsync(InTray(loadAtStartup, settings));
 
     private static AppStartOptions InTray(string loadAtStartup, params string[] settings) => new()

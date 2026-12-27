@@ -250,11 +250,23 @@ public partial class ExplorerWindow : IWindow,
 
             // Notify ViewModels to refresh their service-derived state now that everything is loaded
             _messenger.Send(new StateRefreshRequestedEvent());
+
+            ShowSelectedClip();
         }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Failed to initialize ExplorerWindow");
         }
+    }
+
+    /// <summary>
+    /// The clips are loaded, and the first one selected, before Explorer exists, so its editor never heard of it.
+    /// </summary>
+    private void ShowSelectedClip()
+    {
+        var clips = _viewModel.PrimaryClipList;
+        if (DockedClipViewer.ClipId == null && clips.SelectedClip is { } clip)
+            DockedClipViewer.Receive(new ClipSelectedEvent(clip, clips.CurrentDatabaseKey, false));
     }
 
     private void CustomizeToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Customize();
