@@ -66,6 +66,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWindow, ExplorerWindow>(p => p.GetRequiredService<ExplorerWindow>());
         services.AddSingleton<Func<IExplorerWindow>>(p => p.GetRequiredService<ExplorerWindow>);
         services.AddSingleton<ExplorerWindowCoordinator>();
+        services.AddSingleton<ApplicationCommandCoordinator>();
 
         // Register TrayIconWindow (system tray icon)
         services.AddTransient<TrayIconWindow>();

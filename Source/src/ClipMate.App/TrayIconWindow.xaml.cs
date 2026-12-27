@@ -146,9 +146,5 @@ public partial class TrayIconWindow : IRecipient<ShowTrayIconChangedEvent>, IRec
         }
     }
 
-    private void ExitApplicationExecute()
-    {
-        ClipEditsAtExit.Save(_messenger);
-        Application.Current.Shutdown();
-    }
+    private void ExitApplicationExecute() => _messenger.Send(new ExitApplicationEvent());
 }

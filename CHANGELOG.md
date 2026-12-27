@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Show ClipMate Window Hotkey** - The hotkey (Ctrl+Alt+C) now works right after ClipMate starts. If ClipMate started in the notification area with **Load Explorer at startup** off, the hotkey did nothing until you had opened Explorer another way. Clicking the pop-up of the Scroll hotkeys had the same problem.
 - **Slow First Opening** - Explorer opens much faster the first time you click ClipMate's icon in the notification area or press the hotkey. It could take several seconds.
+- **Options and Exit Without Explorer** - With **Load Explorer at Startup** off, **Options** in the notification area menu, and **Options** and **Exit Program** in Classic, did nothing until you had opened Explorer.
 
 ## [1.7.0-beta] - 2026-12-26
 

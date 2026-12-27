@@ -6,7 +6,6 @@ using ClipMate.App.Helpers;
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
-using ClipMate.App.Views.Dialogs;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
@@ -17,7 +16,6 @@ using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using ModifierKeys = System.Windows.Input.ModifierKeys;
@@ -101,10 +99,8 @@ public partial class ExplorerWindow : IWindow,
         KeyDown += ExplorerWindow_KeyDown;
         Activated += ExplorerWindow_Activated;
 
-        // Subscribe to events
-        _messenger.Register<OpenOptionsDialogEvent>(this, (_, message) => ShowOptions(message.TabName));
-        _messenger.Register<OpenTextToolsDialogEvent>(this, (_, _) => ShowTextTools());
-        _messenger.Register<ExitApplicationEvent>(this, (_, _) => ExitApplication());
+        // Closing goes to the tray, except on the way out
+        _messenger.Register<ExitApplicationEvent>(this, (_, _) => _isExiting = true);
     }
 
     /// <summary>
@@ -213,7 +209,7 @@ public partial class ExplorerWindow : IWindow,
         if (e.Key != Key.T || (Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
             return;
 
-        ShowTextTools();
+        _messenger.Send(new OpenTextToolsDialogEvent());
         e.Handled = true;
     }
 
@@ -244,51 +240,6 @@ public partial class ExplorerWindow : IWindow,
             item.Topmost = true;
             item.Topmost = false; // Flash to bring to front
             break; // Only activate the top-most owned dialog
-        }
-    }
-
-    private void TextTools_Click(object sender, RoutedEventArgs e) => ShowTextTools();
-
-    private void ShowTextTools()
-    {
-        try
-        {
-            if (_serviceProvider.GetService(typeof(TextToolsDialog)) is not TextToolsDialog textToolsDialog)
-                return;
-
-            textToolsDialog.CenterOnOwnerOrScreen(_activeWindowService.DialogOwner);
-            textToolsDialog.ShowDialog();
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to show Text Tools dialog");
-            MessageBox.Show($"Failed to open Text Tools: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private void Options_Click(object sender, RoutedEventArgs e) => ShowOptions();
-
-    private void ShowOptions(string? selectedTab = null)
-    {
-        try
-        {
-            if (_serviceProvider.GetService(typeof(OptionsDialog)) is not OptionsDialog optionsDialog)
-                return;
-
-            // Set the selected tab if specified
-            if (!string.IsNullOrEmpty(selectedTab) && optionsDialog.DataContext is OptionsViewModel viewModel)
-                viewModel.SelectTab(selectedTab);
-
-            optionsDialog.CenterOnOwnerOrScreen(_activeWindowService.DialogOwner);
-            var result = optionsDialog.ShowDialog();
-
-            if (result == true)
-                _logger?.LogInformation("Options saved successfully");
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to show Options dialog");
-            MessageBox.Show($"Failed to open Options: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -855,25 +806,6 @@ public partial class ExplorerWindow : IWindow,
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Handles File → Exit menu click
-    /// </summary>
-    private void Exit_Click(object sender, RoutedEventArgs e) => ExitApplication();
-
-    /// <summary>
-    /// Exits the application (called from menu or event).
-    /// </summary>
-    private void ExitApplication()
-    {
-        _logger?.LogInformation("Exit - shutting down application");
-        if (IsVisible)
-            SavePlacement();
-
-        ClipEditsAtExit.Save(_messenger);
-        _isExiting = true;
-        Application.Current.Shutdown();
     }
 
     /// <summary>
