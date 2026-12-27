@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Automation;
 using ClipMate.UITests.Fixtures;
 using ClipMate.UITests.PageObjects;
@@ -10,8 +11,11 @@ namespace ClipMate.UITests.Tests;
 /// </summary>
 [NotInParallel(SystemClipboard.ParallelKey)]
 [ClassDataSource<AppFixture>(Shared = SharedType.None)]
-public class ClassicWithoutExplorerTests(AppFixture appFixture)
+public partial class ClassicWithoutExplorerTests(AppFixture appFixture)
 {
+    private const uint _wmWtsSessionChange = 0x02B1;
+    private const nint _wtsSessionLock = 7;
+
     [Test]
     public async Task Options_ExplorerNeverOpened_OpensTheDialog()
     {
@@ -39,6 +43,21 @@ public class ClassicWithoutExplorerTests(AppFixture appFixture)
         await Assert.That(appFixture.Process.ExitCode).IsEqualTo(0);
     }
 
+    [Test]
+    public async Task ScreenLock_ExplorerNeverOpened_IsNoticed()
+    {
+        // Arrange
+        await StartClassicAsync();
+        await Poll.UntilAsync(() => appFixture.ReadLog().Contains("Session monitoring started", StringComparison.Ordinal),
+            "ClipMate to ask Windows to be told", TimeSpan.FromSeconds(3));
+
+        // Act - locking the computer can't be part of a test, so ClipMate's windows get the message Windows would send
+        PostToAllWindows(_wmWtsSessionChange, _wtsSessionLock);
+
+        // Assert
+        await Poll.UntilAsync(() => appFixture.ReadLog().Contains("Session locked", StringComparison.Ordinal), "ClipMate to notice", TimeSpan.FromSeconds(5));
+    }
+
     private async Task<ClipListPage> StartClassicAsync()
     {
         await appFixture.StartAppAsync(new AppStartOptions
@@ -58,4 +77,25 @@ public class ClassicWithoutExplorerTests(AppFixture appFixture)
         new PropertyCondition(AutomationElement.ProcessIdProperty, appFixture.Process.Id),
         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window),
         new PropertyCondition(AutomationElement.NameProperty, title)));
+
+    private void PostToAllWindows(uint message, nint wParam)
+    {
+        nint window = 0;
+        while ((window = FindWindowExW(0, window, null, null)) != 0)
+        {
+            _ = GetWindowThreadProcessId(window, out var processId);
+            if (processId == appFixture.Process.Id)
+                PostMessageW(window, message, wParam, 0);
+        }
+    }
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint FindWindowExW(nint parent, nint childAfter, string? className, string? title);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint window, out int processId);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessageW(nint window, uint message, nint wParam, nint lParam);
 }
