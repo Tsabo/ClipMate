@@ -104,7 +104,7 @@ public class ClipMate7EncryptionTests
     public async Task TryDecryptTitle_CapturedTitle_ReturnsTitle()
     {
         // Act
-        var title = new ClipMate7Encryption(_key).TryDecryptTitle(_storedTitle, Stored("55.125"));
+        var title = new ClipMate7Encryption(_key).TryDecryptTitle(_storedTitle, Stored("55.125"), Encoding.ASCII);
 
         // Assert
         await Assert.That(title).IsEqualTo(_plainText);
@@ -117,7 +117,7 @@ public class ClipMate7EncryptionTests
         var truncated = _storedTitle[..10];
 
         // Act
-        var title = new ClipMate7Encryption(_key).TryDecryptTitle(truncated, Stored("55.125"));
+        var title = new ClipMate7Encryption(_key).TryDecryptTitle(truncated, Stored("55.125"), Encoding.ASCII);
 
         // Assert: two complete Base64 groups = 6 bytes
         await Assert.That(title).IsEqualTo(_plainText[..6]);
@@ -127,7 +127,7 @@ public class ClipMate7EncryptionTests
     public async Task TryDecryptTitle_WrongKey_ReturnsNullOrDifferentTitle()
     {
         // Act
-        var title = new ClipMate7Encryption("test2").TryDecryptTitle(_storedTitle, Stored("55.125"));
+        var title = new ClipMate7Encryption("test2").TryDecryptTitle(_storedTitle, Stored("55.125"), Encoding.ASCII);
 
         // Assert
         await Assert.That(title).IsNotEqualTo(_plainText);

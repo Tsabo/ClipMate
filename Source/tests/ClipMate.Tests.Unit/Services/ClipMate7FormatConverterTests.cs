@@ -17,7 +17,7 @@ public class ClipMate7FormatConverterTests
     private static Clip Convert(out int unsupported, params ClipMate7Format[] formats)
     {
         var clip = new Clip { Id = Guid.NewGuid() };
-        unsupported = ClipMate7FormatConverter.Apply(clip, formats);
+        unsupported = ClipMate7FormatConverter.Apply(clip, formats, CodePagesEncodingProvider.Instance.GetEncoding(1252)!);
         return clip;
     }
 

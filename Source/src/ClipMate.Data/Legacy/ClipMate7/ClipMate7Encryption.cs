@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using ClipMate.Data.Legacy.Dbisam;
 
 namespace ClipMate.Data.Legacy.ClipMate7;
@@ -71,12 +72,15 @@ internal sealed class ClipMate7Encryption
     /// <summary>
     /// Decrypts a title that ClipMate 7 encrypted along with the clip (only titles that are not custom are).
     /// </summary>
+    /// <param name="title">CLIP.TITLE as stored.</param>
+    /// <param name="salt">The salt from <see cref="TryDecryptText" />.</param>
+    /// <param name="ansi">The encoding of the decrypted title.</param>
     /// <returns>The title, or null if it cannot be decrypted.</returns>
     /// <remarks>
     /// The Base64 is truncated to the TITLE field's width when the title is long; as RC4 is a stream cipher, the
     /// complete 4-character groups still decrypt to the start of the title.
     /// </remarks>
-    public string? TryDecryptTitle(string title, byte[] salt)
+    public string? TryDecryptTitle(string title, byte[] salt, Encoding ansi)
     {
         var base64 = DbisamTable.Ansi.GetBytes(title.TrimEnd());
         if (base64.Length < 4 || !TryFromBase64(base64.AsSpan(0, base64.Length / 4 * 4), out var cipher))
@@ -85,7 +89,7 @@ internal sealed class ClipMate7Encryption
         var plain = new Rc4(CreateKey(salt)).Transform(cipher);
         return plain.Any(p => p < 0x20 && p != '\t')
             ? null
-            : DbisamTable.Ansi.GetString(plain);
+            : DbisamRecord.DecodeString(plain, ansi);
     }
 
     /// <summary>
