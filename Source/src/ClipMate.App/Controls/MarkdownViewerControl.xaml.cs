@@ -56,6 +56,11 @@ public partial class MarkdownViewerControl
     public MarkdownViewerViewModel ViewModel { get; }
 
     /// <summary>
+    /// Closes the editor for good, with the window.
+    /// </summary>
+    public void CloseEditor() => MarkdownEditor.Dispose();
+
+    /// <summary>
     /// Re-applies Monaco editor options (e.g. theme) after preferences change.
     /// </summary>
     public async Task ApplyEditorSettingsAsync()

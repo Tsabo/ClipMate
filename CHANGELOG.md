@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Focus at Startup** - ClipMate no longer takes the keyboard from the program you're working in when its icon appears in the notification area.
 - **Switching From Classic to Explorer** - Classic now closes when you switch from it to Explorer. After you had switched the other way, it could stay open.
 - **Repeated Search Windows** - Search now opens one search window. If you had opened Classic, another one appeared each time you closed it or ran a search, and there were more the more often Classic had been opened.
+- **Memory Use of Classic** - Closing Classic now frees the memory it used, including its text editor's. Each time you opened and closed Classic, ClipMate kept more memory until you exited it.
 
 ## [1.7.0-beta] - 2026-12-26
 

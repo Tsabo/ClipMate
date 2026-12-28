@@ -469,6 +469,8 @@ public partial class ClassicWindow : IWindow
         _ = _configurationService.SaveAsync();
     }
 
+    private void Window_Closed(object? sender, EventArgs e) => _ = _preview?.CloseEditorsAsync();
+
     /// <summary>
     /// Fills Edit > QuickPaste > Select Formatting String with the formatting strings as they are now.
     /// </summary>

@@ -69,6 +69,11 @@ public class ClipListPage(Process app, string windowTitle = ClipListPage.Explore
         FindRow(text) is { } row && ((SelectionItemPattern)row.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
 
     /// <summary>
+    /// Closes the main window, as its close button does.
+    /// </summary>
+    public void Close() => ((WindowPattern)MainWindow()!.GetCurrentPattern(WindowPattern.Pattern)).Close();
+
+    /// <summary>
     /// The main window's caption, or null when it isn't open.
     /// </summary>
     public string? Title => MainWindow()?.Current.Name;

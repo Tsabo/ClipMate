@@ -30,6 +30,7 @@ namespace WpfHexaEditor.Core
         private double _caretHeight = 18;
         private double _caretWidth = 9;
         private bool _hide;
+        private bool _isStopped;
         private CaretMode _caretMode = CaretMode.Overwrite;
         #endregion
 
@@ -41,7 +42,7 @@ namespace WpfHexaEditor.Core
             _pen.Freeze();
             _brush.Opacity = .5;
             IsHitTestVisible = false;
-            InitializeTimer();
+            FollowLoading();
             Hide();
         }
 
@@ -53,7 +54,7 @@ namespace WpfHexaEditor.Core
             _pen.Freeze();
             _brush.Opacity = .5;
             IsHitTestVisible = false;
-            InitializeTimer();
+            FollowLoading();
             Hide();
         }
         #endregion
@@ -67,7 +68,7 @@ namespace WpfHexaEditor.Core
         /// <summary>
         /// Get is caret is running
         /// </summary>
-        public bool IsEnable => _timer is not null;
+        public bool IsEnable => !_isStopped;
 
         /// <summary>
         /// Propertie used when caret is blinking
@@ -218,7 +219,24 @@ namespace WpfHexaEditor.Core
         /// <summary>
         /// Initialise the timer
         /// </summary>
-        private void InitializeTimer() => _timer = new Timer(BlinkCaret, null, 0, BlinkPeriod);
+        private void InitializeTimer()
+        {
+            _timer?.Dispose();
+            _timer = IsLoaded && !_isStopped ? new Timer(BlinkCaret, null, 0, BlinkPeriod) : null;
+        }
+
+        /// <summary>
+        /// Blink only while loaded: a running timer keeps the caret, and with it the whole window, in memory
+        /// </summary>
+        private void FollowLoading()
+        {
+            Loaded += (_, _) => InitializeTimer();
+            Unloaded += (_, _) =>
+            {
+                _timer?.Dispose();
+                _timer = null;
+            };
+        }
 
         /// <summary>
         /// Move the caret over the position defined by point parameter
@@ -241,6 +259,7 @@ namespace WpfHexaEditor.Core
         /// </summary>
         public void Start()
         {
+            _isStopped = false;
             InitializeTimer();
 
             _hide = false;
@@ -254,6 +273,8 @@ namespace WpfHexaEditor.Core
         public void Stop()
         {
             Hide();
+            _isStopped = true;
+            _timer?.Dispose();
             _timer = null;
 
             OnPropertyChanged(nameof(IsEnable));

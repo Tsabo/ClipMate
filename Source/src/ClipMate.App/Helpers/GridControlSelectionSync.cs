@@ -12,8 +12,6 @@ namespace ClipMate.App.Helpers;
 /// </summary>
 public static class GridControlSelectionSync
 {
-    private static readonly Dictionary<GridControl, bool> _isUpdating = new();
-
     public static readonly DependencyProperty SelectedItemsProperty =
         DependencyProperty.RegisterAttached(
             "SelectedItems",
@@ -25,84 +23,80 @@ public static class GridControlSelectionSync
 
     public static void SetSelectedItems(DependencyObject obj, IList? value) => obj.SetValue(SelectedItemsProperty, value);
 
+    // The grid keeps its own subscription alive. The collection, which outlives the window, only refers to it weakly.
+    private static readonly DependencyProperty _subscriptionProperty =
+        DependencyProperty.RegisterAttached("Subscription", typeof(Subscription), typeof(GridControlSelectionSync));
+
     private static void OnSelectedItemsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not GridControl grid)
             return;
 
-        // Unsubscribe from old collection
-        if (e.OldValue is INotifyCollectionChanged oldCollection)
-            oldCollection.CollectionChanged -= (s, args) => OnViewModelCollectionChanged(grid, args);
+        (grid.GetValue(_subscriptionProperty) as Subscription)?.Stop();
+        grid.SetValue(_subscriptionProperty, e.NewValue is IList and INotifyCollectionChanged
+            ? new Subscription(grid, (IList)e.NewValue)
+            : null);
+    }
 
-        // Subscribe to new collection
-        if (e.NewValue is INotifyCollectionChanged newCollection)
+    private sealed class Subscription
+    {
+        private readonly GridControl _grid;
+        private readonly IList _items;
+        private bool _isUpdating;
+
+        public Subscription(GridControl grid, IList items)
         {
-            newCollection.CollectionChanged += (s, args) => OnViewModelCollectionChanged(grid, args);
-
-            // Subscribe to grid selection changes
-            grid.SelectionChanged -= OnGridSelectionChanged;
+            _grid = grid;
+            _items = items;
+            CollectionChangedEventManager.AddHandler((INotifyCollectionChanged)items, OnItemsChanged);
             grid.SelectionChanged += OnGridSelectionChanged;
 
-            // Initial sync from ViewModel to Grid
-            SyncViewModelToGrid(grid, (IList)e.NewValue);
+            SyncToGrid();
         }
-    }
 
-    private static void OnViewModelCollectionChanged(GridControl grid, NotifyCollectionChangedEventArgs e)
-    {
-        if (_isUpdating.TryGetValue(grid, out var updating) && updating)
-            return;
-
-        var viewModelCollection = GetSelectedItems(grid);
-        if (viewModelCollection == null)
-            return;
-
-        grid.Dispatcher.BeginInvoke(() =>
+        public void Stop()
         {
-            _isUpdating[grid] = true;
-            try
-            {
-                SyncViewModelToGrid(grid, viewModelCollection);
-            }
-            finally
-            {
-                _isUpdating[grid] = false;
-            }
-        }, DispatcherPriority.DataBind);
-    }
+            CollectionChangedEventManager.RemoveHandler((INotifyCollectionChanged)_items, OnItemsChanged);
+            _grid.SelectionChanged -= OnGridSelectionChanged;
+        }
 
-    private static void OnGridSelectionChanged(object? sender, GridSelectionChangedEventArgs e)
-    {
-        if (sender is not GridControl grid)
-            return;
+        private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e) => QueueUpdate(SyncToGrid);
 
-        if (_isUpdating.TryGetValue(grid, out var updating) && updating)
-            return;
-
-        var viewModelCollection = GetSelectedItems(grid);
-        if (viewModelCollection == null)
-            return;
-
-        grid.Dispatcher.BeginInvoke(() =>
+        private void OnGridSelectionChanged(object? sender, GridSelectionChangedEventArgs e) => QueueUpdate(() =>
         {
-            _isUpdating[grid] = true;
-            try
-            {
-                viewModelCollection.Clear();
-                foreach (var item in grid.SelectedItems)
-                    viewModelCollection.Add(item);
-            }
-            finally
-            {
-                _isUpdating[grid] = false;
-            }
-        }, DispatcherPriority.DataBind);
-    }
+            _items.Clear();
+            foreach (var item in _grid.SelectedItems)
+                _items.Add(item);
+        });
 
-    private static void SyncViewModelToGrid(GridControl grid, IList viewModelCollection)
-    {
-        grid.SelectedItems.Clear();
-        foreach (var item in viewModelCollection)
-            grid.SelectedItems.Add(item);
+        private void QueueUpdate(Action update)
+        {
+            if (_isUpdating)
+                return;
+
+            _grid.Dispatcher.BeginInvoke(() =>
+            {
+                // The grid has moved on to another collection
+                if (_grid.GetValue(_subscriptionProperty) != this)
+                    return;
+
+                _isUpdating = true;
+                try
+                {
+                    update();
+                }
+                finally
+                {
+                    _isUpdating = false;
+                }
+            }, DispatcherPriority.DataBind);
+        }
+
+        private void SyncToGrid()
+        {
+            _grid.SelectedItems.Clear();
+            foreach (var item in _items)
+                _grid.SelectedItems.Add(item);
+        }
     }
 }

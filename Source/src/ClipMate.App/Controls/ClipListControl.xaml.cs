@@ -185,10 +185,10 @@ public partial class ClipListControl
         var options = app.ServiceProvider.GetService<IOptions<ClipMateConfiguration>>();
         _preferences = options?.Value.Preferences ?? new PreferencesConfiguration();
 
-        // Register for clip updated messages
-        _messenger.Register<ClipUpdatedMessage>(this, OnClipUpdated);
-        _messenger.Register<DisplayedClipsQuery>(this, OnDisplayedClipsQuery);
-        _messenger.Register<ClipCacheExpiredMessage>(this, OnClipLocked);
+        // The messenger keeps its recipients in memory, so a list that is no longer in a window must not be one
+        ListenForMessages();
+        Loaded += (_, _) => ListenForMessages();
+        Unloaded += (_, _) => _messenger.UnregisterAll(this);
 
         // Attach keyboard event handlers to the UserControl itself to capture events
         // before DevExpress GridControl can handle them
@@ -199,6 +199,16 @@ public partial class ClipListControl
         InitializeInUse(app.ServiceProvider);
 
         Loaded += (_, _) => AppFonts.ApplyClipList(this);
+    }
+
+    private void ListenForMessages()
+    {
+        if (_messenger.IsRegistered<ClipUpdatedMessage>(this))
+            return;
+
+        _messenger.Register<ClipUpdatedMessage>(this, OnClipUpdated);
+        _messenger.Register<DisplayedClipsQuery>(this, OnDisplayedClipsQuery);
+        _messenger.Register<ClipCacheExpiredMessage>(this, OnClipLocked);
     }
 
     /// <summary>
@@ -378,14 +388,14 @@ public partial class ClipListControl
 
         // Unsubscribe from old collection
         if (e.OldValue is ObservableCollection<Clip> oldCollection)
-            oldCollection.CollectionChanged -= control.SelectedItems_CollectionChanged;
+            CollectionChangedEventManager.RemoveHandler(oldCollection, control.SelectedItems_CollectionChanged);
 
 
         if (e.NewValue is not ObservableCollection<Clip> newCollection)
             return;
 
-        // Subscribe to new collection
-        newCollection.CollectionChanged += control.SelectedItems_CollectionChanged;
+        // Weakly, because the collections outlive the windows that show them
+        CollectionChangedEventManager.AddHandler(newCollection, control.SelectedItems_CollectionChanged);
         control.UpdateEncryptionMenuState();
     }
 
@@ -412,11 +422,11 @@ public partial class ClipListControl
             return;
 
         if (e.OldValue is ObservableCollection<Clip> oldCollection)
-            oldCollection.CollectionChanged -= control.OnItemsCollectionChanged;
+            CollectionChangedEventManager.RemoveHandler(oldCollection, control.OnItemsCollectionChanged);
 
         var newCollection = e.NewValue as ObservableCollection<Clip>;
         if (newCollection != null)
-            newCollection.CollectionChanged += control.OnItemsCollectionChanged;
+            CollectionChangedEventManager.AddHandler(newCollection, control.OnItemsCollectionChanged);
 
         control.EndQuickPick();
         control._logger.LogDebug("ClipListView.Items changed: Count={Count}", newCollection?.Count ?? 0);
