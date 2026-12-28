@@ -10,14 +10,21 @@ namespace ClipMate.Platform.Services;
 /// </summary>
 public class StartupManager : IStartupManager
 {
-    private const string _runKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string _defaultRunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string _appName = "ClipMate";
 
     private readonly ILogger<StartupManager> _logger;
+    private readonly string _runKeyPath;
 
-    public StartupManager(ILogger<StartupManager> logger)
+    /// <summary>
+    /// Creates the service.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="runKeyPath">The key under HKEY_CURRENT_USER that holds the startup entries: Windows' own unless given.</param>
+    public StartupManager(ILogger<StartupManager> logger, string runKeyPath = _defaultRunKeyPath)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _runKeyPath = runKeyPath;
     }
 
     /// <inheritdoc />

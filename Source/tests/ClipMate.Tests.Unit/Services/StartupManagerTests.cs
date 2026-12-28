@@ -1,77 +1,93 @@
 using ClipMate.Platform.Services;
-using Microsoft.Extensions.Logging;
 using FakeItEasy;
+using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 
 namespace ClipMate.Tests.Unit.Services;
 
 /// <summary>
-/// Tests for <see cref="StartupManager" />.
-/// Note: These tests focus on constructor validation and basic method signatures.
-/// Actual registry operations are integration-test level and not suitable for unit tests.
+/// Tests for <see cref="StartupManager" />. Each uses a registry key of its own, never the one Windows starts programs from,
+/// so running them can't change whether the developer's ClipMate starts with Windows.
 /// </summary>
 public class StartupManagerTests
 {
+    private const string _valueName = "ClipMate";
+
+    private readonly string _keyPath = $@"Software\ClipMate.Tests.Unit.{Guid.NewGuid():N}";
+
+    [Before(Test)]
+    public void CreateKey() => Registry.CurrentUser.CreateSubKey(_keyPath).Dispose();
+
+    [After(Test)]
+    public void DeleteKey() => Registry.CurrentUser.DeleteSubKeyTree(_keyPath, false);
+
     [Test]
     public async Task Constructor_WithNullLogger_ThrowsArgumentNullException()
     {
-        // Act & Assert
-        await Assert.That(() => new StartupManager(null!))
+        await Assert.That(() => new StartupManager(null!, _keyPath))
             .Throws<ArgumentNullException>();
     }
 
     [Test]
-    public async Task Constructor_WithValidLogger_CreatesInstance()
+    public async Task IsEnabledAsync_WithoutEntry_ReturnsFalse()
     {
-        // Arrange
-        var logger = A.Fake<ILogger<StartupManager>>();
+        var result = await CreateManager().IsEnabledAsync();
 
-        // Act
-        var service = new StartupManager(logger);
-
-        // Assert
-        await Assert.That(service).IsNotNull();
+        await Assert.That(result).IsEqualTo((true, false, (string?)null));
     }
 
     [Test]
-    public async Task IsEnabledAsync_ReturnsTaskWithTuple()
+    public async Task EnableAsync_WritesQuotedPathOfThisProgram()
     {
-        // Arrange
-        var logger = A.Fake<ILogger<StartupManager>>();
-        var service = new StartupManager(logger);
+        var manager = CreateManager();
 
-        // Act
-        var result = await service.IsEnabledAsync();
+        var result = await manager.EnableAsync();
 
-        // Assert - Should return a tuple (actual values depend on registry state)
-        await Assert.That(result.success).IsTypeOf<bool>();
-        await Assert.That(result.isEnabled).IsTypeOf<bool>();
+        await Assert.That(result).IsEqualTo((true, (string?)null));
+        await Assert.That(ReadEntry()).IsEqualTo($"\"{Environment.ProcessPath}\"");
+        await Assert.That((await manager.IsEnabledAsync()).isEnabled).IsTrue();
     }
 
     [Test]
-    public async Task EnableAsync_ReturnsTaskWithTuple()
+    public async Task DisableAsync_RemovesOnlyClipMatesEntry()
     {
-        // Arrange
-        var logger = A.Fake<ILogger<StartupManager>>();
-        var service = new StartupManager(logger);
+        var manager = CreateManager();
+        await manager.EnableAsync();
+        using (var key = Registry.CurrentUser.OpenSubKey(_keyPath, true)!)
+            key.SetValue("Another program", "other.exe");
 
-        // Act
-        var result = await service.EnableAsync();
+        var result = await manager.DisableAsync();
 
-        // Assert - Should return a tuple (actual success depends on permissions/registry state)
-        await Assert.That(result.success).IsTypeOf<bool>();
+        await Assert.That(result).IsEqualTo((true, (string?)null));
+        await Assert.That(ReadEntry()).IsNull();
+        await Assert.That(ReadEntry("Another program")).IsEqualTo("other.exe");
+        await Assert.That((await manager.IsEnabledAsync()).isEnabled).IsFalse();
     }
 
     [Test]
-    public async Task DisableAsync_ReturnsTaskWithTuple()
+    public async Task DisableAsync_WithoutEntry_Succeeds()
     {
-        // Arrange
-        var logger = A.Fake<ILogger<StartupManager>>();
-        var service = new StartupManager(logger);
+        var result = await CreateManager().DisableAsync();
 
-        // Act
-        var result = await service.DisableAsync();
+        await Assert.That(result).IsEqualTo((true, (string?)null));
+    }
 
-        // Assert - Should return a tuple (actual success depends on registry state)
-        await Assert.That(result.success).IsTypeOf<bool>();
+    [Test]
+    public async Task MissingKey_ReportsFailure()
+    {
+        DeleteKey();
+        var manager = CreateManager();
+
+        await Assert.That((await manager.IsEnabledAsync()).success).IsFalse();
+        await Assert.That((await manager.EnableAsync()).success).IsFalse();
+        await Assert.That((await manager.DisableAsync()).success).IsFalse();
+    }
+
+    private StartupManager CreateManager() => new(A.Fake<ILogger<StartupManager>>(), _keyPath);
+
+    private string? ReadEntry(string name = _valueName)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(_keyPath);
+        return key?.GetValue(name) as string;
     }
 }

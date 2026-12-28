@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ctrl+F in the Clip List** - Pressing Ctrl+F in a clip list opens only the Search window. A second search bar no longer appears above the list in Classic and Explorer.
 - **Importing Non-Western Text From ClipMate 7** - Text and titles in Cyrillic, Greek, Japanese and other non-Western alphabets now come across correctly with ClipMate 7 Import, and so do the names of collections and shortcuts. They came across garbled. Clips you have already imported stay as they are: to correct them, import your ClipMate 7 database again into a new database.
 
+### Tests
+- **Start With Windows** - Running the unit tests no longer changes whether ClipMate starts with Windows on the computer they run on.
+
 ## [1.7.0-beta] - 2026-12-26
 
 We hope this release brings ClipMate up to parity with the original ClipMate 7, and that it is the last beta before the full release. Some ClipMate 7 features were left out on purpose. [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) lists them.
