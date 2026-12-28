@@ -15,7 +15,7 @@ A modern recreation of the classic ClipMate clipboard manager built with .NET 10
 
 ![ClipMate Explorer Window](Resources/Images/explorer-window.png)
 
-> 🧪 **Beta Software** - We hope this release brings ClipMate up to parity with the original ClipMate 7, and that it is the last beta before the full release. You may still find bugs (see [Status](#status)). Please [report any issues](https://github.com/Tsabo/ClipMate/issues) you find!
+> 🧪 **Release Candidate** - If no serious problems turn up in this version, the full release comes next. You may still find bugs (see [Status](#status)). Please [report any issues](https://github.com/Tsabo/ClipMate/issues) you find!
 
 ## Install via WinGet
 
@@ -40,7 +40,7 @@ Get the installer from [Releases](https://github.com/Tsabo/ClipMate/releases), o
 
 ## Status
 
-ClipMate is in **beta testing**. With v1.7.0-beta we hope to have reached parity with ClipMate 7, apart from the features left out on purpose. Everyday capturing, organizing, searching, pasting, editing, printing and screen capture all work as they did in ClipMate 7.
+v1.7.0-rc.1 is a **release candidate** for the full 1.7.0 release. Until then, only bug fixes will be added. We hope to have reached parity with ClipMate 7, apart from the features left out on purpose. Everyday capturing, organizing, searching, pasting, editing, printing and screen capture all work as they did in ClipMate 7.
 
 Some ClipMate 7 features are gone on purpose, such as the ClipBar embedded in the taskbar, skins, metafile (WMF and EMF) pictures and databases shared over a network. Paired [Devices](https://jeremy.browns.info/ClipMate/devices/) replace network sharing. See [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) for the list.
 
@@ -63,9 +63,14 @@ Some ClipMate 7 features are gone on purpose, such as the ClipBar embedded in th
 
 For complete feature documentation, see the [documentation site](https://jeremy.browns.info/ClipMate/).
 
-### 🧪 Beta Testing Focus
+### 🧪 What to Test
 
 If you used ClipMate 7, the most useful thing you can do is work the way you used to and [tell us](https://github.com/Tsabo/ClipMate/issues) about anything that is missing or behaves differently and isn't on the [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) page.
+
+Fixed since v1.7.0-beta:
+- Starting ClipMate in the notification area, then opening Explorer with the hotkey or the icon
+- Switching between Classic and Explorer, and leaving ClipMate running for a long time
+- Importing ClipMate 7 databases with text in Cyrillic, Greek, Japanese and other non-Western alphabets
 
 New or changed in the last two betas:
 - ClipMate Classic: the drop-down bar, the tack, and the second clip list, including dragging clips between the lists
@@ -122,4 +127,4 @@ Development in any way. All trademarks and copyrights for the original ClipMate�
 **Built with .NET 10, WPF, and DevExpress**  
 *A modern recreation of the classic ClipMate clipboard manager*
 
-Status: **Beta** | Version: v1.7.0-beta | Last Updated: December 26, 2026
+Status: **Release Candidate** | Version: v1.7.0-rc.1 | Last Updated: December 28, 2026
