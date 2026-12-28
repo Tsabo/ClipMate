@@ -55,6 +55,8 @@ You can choose between two Explorer layouts in the Options dialog (General tab):
 
 - **Hide with Esc**: Press **Esc** to put Explorer away, as closing it does. ClipMate keeps running in the system tray. Esc first cancels whatever it's in the middle of, such as a shortcut search or a find box in the editor.
 
+- **Exit with Shift**: Hold **Shift** while you close Explorer to exit ClipMate instead of leaving it in the system tray.
+
 ## Accessing ClipMate Explorer
 
 If you're in Classic:

@@ -45,6 +45,12 @@ public class StartupOrchestrationService
     /// </param>
     public async Task RunAsync(bool forceBackupPrompt = false)
     {
+        // Listens for Explorer being asked for, from before the hotkeys are registered
+        _ = _serviceProvider.GetRequiredService<ExplorerWindowCoordinator>();
+
+        // Options, Text Tools and Exit, whichever window or menu asks for them
+        _ = _serviceProvider.GetRequiredService<ApplicationCommandCoordinator>();
+
         // Run initialization pipeline (database schema, configuration, default data)
         var pipeline = _serviceProvider.GetRequiredService<StartupInitializationPipeline>();
         await pipeline.RunAsync();

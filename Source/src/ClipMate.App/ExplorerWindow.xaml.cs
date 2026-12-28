@@ -1,12 +1,10 @@
 using System.ComponentModel;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using ClipMate.App.Helpers;
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
-using ClipMate.App.Views.Dialogs;
 using ClipMate.Core.Events;
 using ClipMate.Core.Models.Configuration;
 using ClipMate.Core.Services.Abstractions;
@@ -17,7 +15,6 @@ using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using ModifierKeys = System.Windows.Input.ModifierKeys;
@@ -30,7 +27,7 @@ namespace ClipMate.App;
 /// All business logic is in ExplorerWindowViewModel.
 /// </summary>
 public partial class ExplorerWindow : IWindow,
-    IRecipient<ShowExplorerWindowEvent>,
+    IExplorerWindow,
     IRecipient<ShowTaskbarIconChangedEvent>,
     IRecipient<PreferencesChangedEvent>
 {
@@ -40,7 +37,6 @@ public partial class ExplorerWindow : IWindow,
     private readonly ILogger<ExplorerWindow>? _logger;
     private readonly IMessenger _messenger;
     private readonly IServiceProvider _serviceProvider;
-    private readonly ISessionMonitorService _sessionMonitorService;
     private readonly ITemplateService _templateService;
     private readonly ToolbarLayout _toolbarLayout;
     private readonly ExplorerWindowViewModel _viewModel;
@@ -56,7 +52,6 @@ public partial class ExplorerWindow : IWindow,
         IDatabaseManager databaseManager,
         ITemplateService templateService,
         IActiveWindowService activeWindowService,
-        ISessionMonitorService sessionMonitorService,
         WindowVisibilityControllerFactory visibilityFactory,
         IScreenGrabber screens,
         ILogger<ExplorerWindow>? logger = null)
@@ -70,7 +65,6 @@ public partial class ExplorerWindow : IWindow,
         _databaseManager = databaseManager ?? throw new ArgumentNullException(nameof(databaseManager));
         _templateService = templateService ?? throw new ArgumentNullException(nameof(templateService));
         _activeWindowService = activeWindowService ?? throw new ArgumentNullException(nameof(activeWindowService));
-        _sessionMonitorService = sessionMonitorService ?? throw new ArgumentNullException(nameof(sessionMonitorService));
         _logger = logger;
 
         DataContext = _viewModel;
@@ -90,8 +84,7 @@ public partial class ExplorerWindow : IWindow,
 
         ApplyLayout();
 
-        // Register for hotkey events and configuration changes
-        _messenger.Register<ShowExplorerWindowEvent>(this);
+        // Register for configuration changes
         _messenger.Register<ShowTaskbarIconChangedEvent>(this);
         _messenger.Register<PreferencesChangedEvent>(this);
 
@@ -102,23 +95,8 @@ public partial class ExplorerWindow : IWindow,
         KeyDown += ExplorerWindow_KeyDown;
         Activated += ExplorerWindow_Activated;
 
-        // Subscribe to events
-        _messenger.Register<OpenOptionsDialogEvent>(this, (_, message) => ShowOptions(message.TabName));
-        _messenger.Register<OpenTextToolsDialogEvent>(this, (_, _) => ShowTextTools());
-        _messenger.Register<ExitApplicationEvent>(this, (_, _) => ExitApplication());
-    }
-
-    /// <summary>
-    /// Handles ShowExplorerWindowEvent from hotkey.
-    /// </summary>
-    public void Receive(ShowExplorerWindowEvent message)
-    {
-        // Ensure we're on the UI thread
-        Dispatcher.InvokeAsync(() =>
-        {
-            ShowAsBefore();
-            _logger?.LogDebug("ExplorerWindow shown from hotkey");
-        });
+        // Closing goes to the tray, except on the way out
+        _messenger.Register<ExitApplicationEvent>(this, (_, _) => _isExiting = true);
     }
 
     /// <summary>
@@ -171,10 +149,22 @@ public partial class ExplorerWindow : IWindow,
         }
     }
 
-    /// <summary>
-    /// Shows Explorer as it was before it went to the tray, maximized if it was.
-    /// </summary>
-    private void ShowAsBefore()
+    /// <inheritdoc />
+    public void Prepare()
+    {
+        if (IsLoaded || Content is not FrameworkElement content)
+            return;
+
+        // Creating the controls from their templates and laying them out takes most of the time. It needs no window on
+        // screen, so there is nothing to see, activate or list in the taskbar.
+        var size = new System.Windows.Size(Width, Height);
+        content.Measure(size);
+        content.Arrange(new Rect(size));
+        content.UpdateLayout();
+    }
+
+    /// <inheritdoc />
+    public void ShowAsBefore()
     {
         Show();
         if (WindowState == WindowState.Minimized)
@@ -215,7 +205,7 @@ public partial class ExplorerWindow : IWindow,
         if (e.Key != Key.T || (Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
             return;
 
-        ShowTextTools();
+        _messenger.Send(new OpenTextToolsDialogEvent());
         e.Handled = true;
     }
 
@@ -249,51 +239,6 @@ public partial class ExplorerWindow : IWindow,
         }
     }
 
-    private void TextTools_Click(object sender, RoutedEventArgs e) => ShowTextTools();
-
-    private void ShowTextTools()
-    {
-        try
-        {
-            if (_serviceProvider.GetService(typeof(TextToolsDialog)) is not TextToolsDialog textToolsDialog)
-                return;
-
-            textToolsDialog.CenterOnOwnerOrScreen(_activeWindowService.DialogOwner);
-            textToolsDialog.ShowDialog();
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to show Text Tools dialog");
-            MessageBox.Show($"Failed to open Text Tools: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private void Options_Click(object sender, RoutedEventArgs e) => ShowOptions();
-
-    private void ShowOptions(string? selectedTab = null)
-    {
-        try
-        {
-            if (_serviceProvider.GetService(typeof(OptionsDialog)) is not OptionsDialog optionsDialog)
-                return;
-
-            // Set the selected tab if specified
-            if (!string.IsNullOrEmpty(selectedTab) && optionsDialog.DataContext is OptionsViewModel viewModel)
-                viewModel.SelectTab(selectedTab);
-
-            optionsDialog.CenterOnOwnerOrScreen(_activeWindowService.DialogOwner);
-            var result = optionsDialog.ShowDialog();
-
-            if (result == true)
-                _logger?.LogInformation("Options saved successfully");
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to show Options dialog");
-            MessageBox.Show($"Failed to open Options: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
     private async void ExplorerWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _toolbarLayout.Start(_configurationService.Configuration.Preferences.ExplorerToolbar);
@@ -306,8 +251,7 @@ public partial class ExplorerWindow : IWindow,
             // Notify ViewModels to refresh their service-derived state now that everything is loaded
             _messenger.Send(new StateRefreshRequestedEvent());
 
-            // Start session monitoring for lock screen detection
-            InitializeSessionMonitoring();
+            ShowSelectedClip();
         }
         catch (Exception ex)
         {
@@ -315,51 +259,14 @@ public partial class ExplorerWindow : IWindow,
         }
     }
 
-    private void InitializeSessionMonitoring()
+    /// <summary>
+    /// The clips are loaded, and the first one selected, before Explorer exists, so its editor never heard of it.
+    /// </summary>
+    private void ShowSelectedClip()
     {
-        try
-        {
-            // Get window handle
-            var windowHelper = new WindowInteropHelper(this);
-            var hwnd = windowHelper.Handle;
-
-            if (hwnd == IntPtr.Zero)
-            {
-                _logger?.LogWarning("Window handle not available for session monitoring");
-                return;
-            }
-
-            // Start monitoring
-            _sessionMonitorService.Start(hwnd);
-
-            // Add WndProc hook to process session change messages
-            var hwndSource = HwndSource.FromHwnd(hwnd);
-            if (hwndSource != null)
-                hwndSource.AddHook(WndProc);
-            else
-                _logger?.LogWarning("Failed to get HwndSource for session monitoring");
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to initialize session monitoring");
-        }
-    }
-
-    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        // Let the SessionMonitorService process the message
-        if (_sessionMonitorService.ProcessMessage(msg, wParam, lParam))
-            handled = true;
-
-        return IntPtr.Zero;
-    }
-
-    private void OnSessionLocked(object? sender, EventArgs e)
-    {
-        // OBSOLETE: This event handler is no longer needed since SessionMonitorService
-        // now sends LockClipsRequestedEvent directly via messenger.
-        // Keeping the method stub for now in case there are manual subscriptions,
-        // but it should be removed in a future cleanup.
+        var clips = _viewModel.PrimaryClipList;
+        if (DockedClipViewer.ClipId == null && clips.SelectedClip is { } clip)
+            DockedClipViewer.Receive(new ClipSelectedEvent(clip, clips.CurrentDatabaseKey, false));
     }
 
     private void CustomizeToolbar_ItemClick(object sender, ItemClickEventArgs e) => _toolbarLayout.Customize();
@@ -860,27 +767,8 @@ public partial class ExplorerWindow : IWindow,
     }
 
     /// <summary>
-    /// Handles File → Exit menu click
-    /// </summary>
-    private void Exit_Click(object sender, RoutedEventArgs e) => ExitApplication();
-
-    /// <summary>
-    /// Exits the application (called from menu or event).
-    /// </summary>
-    private void ExitApplication()
-    {
-        _logger?.LogInformation("Exit - shutting down application");
-        if (IsVisible)
-            SavePlacement();
-
-        ClipEditsAtExit.Save(_messenger);
-        _isExiting = true;
-        Application.Current.Shutdown();
-    }
-
-    /// <summary>
     /// Handles the Closing event to minimize to tray instead of exiting.
-    /// Hold Shift while closing to force exit.
+    /// Hold Shift while closing to exit ClipMate.
     /// </summary>
     private void ExplorerWindow_Closing(object? sender, CancelEventArgs e)
     {
@@ -888,55 +776,25 @@ public partial class ExplorerWindow : IWindow,
         if (IsVisible)
             SavePlacement();
 
-        // If already exiting (from File→Exit or tray menu), allow it
         if (_isExiting)
         {
-            // Clean up session monitoring
-            try
-            {
-                _sessionMonitorService.Stop();
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogError(ex, "Failed to stop session monitoring");
-            }
-
-            // Dispose ViewModels to unregister from messenger
             _viewModel.Dispose();
-
-            // Unregister this window from messenger
             _messenger.UnregisterAll(this);
-
             _logger?.LogInformation("ExplorerWindow closing - application is exiting");
             return;
         }
 
-        // Check if Shift key is held - if so, allow actual exit
+        e.Cancel = true;
         if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
         {
-            // Clean up session monitoring
-            try
-            {
-                _sessionMonitorService.Stop();
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogError(ex, "Failed to stop session monitoring");
-            }
+            _logger?.LogInformation("ExplorerWindow closed with Shift held - exiting");
 
-            // Dispose ViewModels to unregister from messenger
-            _viewModel.Dispose();
-
-            // Unregister this window from messenger
-            _messenger.UnregisterAll(this);
-
-            _logger?.LogInformation("ExplorerWindow closing with Shift key - allowing exit");
-            _isExiting = true;
+            // Once this window is done closing, since exiting closes it too
+            UiThread.Queue(() => _messenger.Send(new ExitApplicationEvent()));
             return;
         }
 
-        // Cancel the close and hide the window instead
-        e.Cancel = true;
+        // Hide the window instead
         Hide();
         _logger?.LogInformation("ExplorerWindow minimized to system tray");
     }

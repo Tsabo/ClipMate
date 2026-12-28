@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Load Explorer at Startup** - With this option on, ClipMate now gets Explorer ready in the background, so it opens at once. Turn it off to use less memory. **Reset to Defaults** on the General tab now turns it on, as in a new installation.
+
+### Fixed
+- **Show ClipMate Window Hotkey** - The hotkey (Ctrl+Alt+C) now works right after ClipMate starts. If ClipMate started in the notification area with **Load Explorer at startup** off, the hotkey did nothing until you had opened Explorer another way. Clicking the pop-up of the Scroll hotkeys had the same problem.
+- **Slow First Opening** - Explorer opens much faster the first time you click ClipMate's icon in the notification area or press the hotkey. It could take several seconds.
+- **Options and Exit Without Explorer** - With **Load Explorer at Startup** off, **Options** in the notification area menu, and **Options** and **Exit Program** in Classic, did nothing until you had opened Explorer.
+- **Locking Clips With the Screen** - **Lock when screen is locked** now works from the moment ClipMate starts. Until you had opened Explorer, locking Windows left your encrypted clips unlocked.
+- **Closing Explorer With Shift** - Holding **Shift** while closing Explorer now exits ClipMate. ClipMate kept running instead, and Explorer couldn't be opened again until you restarted it.
+- **Empty Editor in Explorer** - If ClipMate starts in the notification area, the editor now shows the selected clip when you first open Explorer. It stayed empty until you selected another clip.
+- **Focus at Startup** - ClipMate no longer takes the keyboard from the program you're working in when its icon appears in the notification area.
+- **Switching From Classic to Explorer** - Classic now closes when you switch from it to Explorer. After you had switched the other way, it could stay open.
+- **Repeated Search Windows** - Search now opens one search window. If you had opened Classic, another one appeared each time you closed it or ran a search, and there were more the more often Classic had been opened.
+- **Memory Use of Classic** - Closing Classic now frees the memory it used, including its text editor's. Each time you opened and closed Classic, ClipMate kept more memory until you exited it.
+- **Ctrl+F in the Clip List** - Pressing Ctrl+F in a clip list opens only the Search window. A second search bar no longer appears above the list in Classic and Explorer.
+
 ## [1.7.0-beta] - 2026-12-26
 
 We hope this release brings ClipMate up to parity with the original ClipMate 7, and that it is the last beta before the full release. Some ClipMate 7 features were left out on purpose. [What's different or gone](https://jeremy.browns.info/ClipMate/coming-from-clipmate-7/whats-different) lists them.

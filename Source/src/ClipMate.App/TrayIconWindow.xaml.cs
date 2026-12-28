@@ -9,9 +9,6 @@ using ClipMate.Platform.Helpers;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using DevExpress.Xpf.Bars;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Application = System.Windows.Application;
 
 namespace ClipMate.App;
 
@@ -21,21 +18,15 @@ namespace ClipMate.App;
 public partial class TrayIconWindow : IRecipient<ShowTrayIconChangedEvent>, IRecipient<IconClickBehaviorChangedEvent>, IRecipient<StateRefreshRequestedEvent>
 {
     private readonly IConfigurationService _configurationService;
-    private readonly ILogger<TrayIconWindow> _logger;
     private readonly IMessenger _messenger;
-    private readonly IServiceProvider _serviceProvider;
 
-    public TrayIconWindow(IServiceProvider serviceProvider,
-        ILogger<TrayIconWindow> logger,
-        IConfigurationService configurationService,
+    public TrayIconWindow(IConfigurationService configurationService,
         IMessenger messenger,
         MainMenuViewModel mainMenu,
         TrayTooltipViewModel tooltip)
     {
         InitializeComponent();
 
-        _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
         MainMenu = mainMenu ?? throw new ArgumentNullException(nameof(mainMenu));
@@ -130,31 +121,15 @@ public partial class TrayIconWindow : IRecipient<ShowTrayIconChangedEvent>, IRec
 
         if (action == IconLeftClickAction.ShowClassWindow)
         {
-            if (!Application.Current.Windows.OfType<ClassicWindow>().Any())
-            {
-                _ = _serviceProvider.GetRequiredService<ClassicWindow>();
-                _logger.LogDebug("Created Classic window");
-            }
-
             // Send event to show ClipBar popup
             _messenger.Send(new ShowClipBarRequestedEvent());
         }
         else
         {
-            if (!Application.Current.Windows.OfType<ExplorerWindow>().Any())
-            {
-                _ = _serviceProvider.GetRequiredService<ExplorerWindow>();
-                _logger.LogDebug("Created Explorer window");
-            }
-
             // Send event to show main window (default behavior)
             _messenger.Send(new ShowExplorerWindowEvent());
         }
     }
 
-    private void ExitApplicationExecute()
-    {
-        ClipEditsAtExit.Save(_messenger);
-        Application.Current.Shutdown();
-    }
+    private void ExitApplicationExecute() => _messenger.Send(new ExitApplicationEvent());
 }

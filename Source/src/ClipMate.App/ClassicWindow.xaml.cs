@@ -6,7 +6,6 @@ using ClipMate.App.Helpers;
 using ClipMate.App.Models.TreeNodes;
 using ClipMate.App.Services;
 using ClipMate.App.ViewModels;
-using ClipMate.App.Views.Dialogs;
 using ClipMate.Core.Events;
 using ClipMate.Core.Services.Abstractions;
 using ClipMate.Data.Services;
@@ -23,7 +22,7 @@ namespace ClipMate.App;
 /// ClipMate Classic window with complete menu, toolbar, and clip list.
 /// Features View > Visibility (Always On Top, Normal, Auto-Hide) and TOML configuration persistence for window state.
 /// </summary>
-public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
+public partial class ClassicWindow : IWindow
 {
     private readonly IActiveWindowService _activeWindowService;
     private readonly ICollectionService _collectionService;
@@ -33,8 +32,6 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     private readonly ILogger<ClassicWindow>? _logger;
     private readonly IMessenger _messenger;
     private readonly IQuickPasteService _quickPasteService;
-    private readonly ISearchService _searchService;
-    private readonly SearchViewModel _searchViewModel;
     private readonly IServiceProvider _serviceProvider;
     private readonly ITemplateService _templateService;
     private readonly ToolbarLayout _toolbarLayout;
@@ -42,15 +39,13 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
     private ClassicDropDown? _dropDown;
     private ClipViewerControl? _preview;
 
-    public ClassicWindow(ClassicViewModel viewModel, SearchViewModel searchViewModel, IConfigurationService configurationService, ISearchService searchService, ICollectionService collectionService,
+    public ClassicWindow(ClassicViewModel viewModel, IConfigurationService configurationService, ICollectionService collectionService,
         IServiceProvider serviceProvider, IMessenger messenger, IActiveWindowService activeWindowService, IDatabaseManager databaseManager, ITemplateService templateService,
         WindowVisibilityControllerFactory visibilityFactory, IQuickPasteService quickPasteService, bool isHotkeyTriggered = false, ILogger<ClassicWindow>? logger = null)
     {
         InitializeComponent();
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        _searchViewModel = searchViewModel ?? throw new ArgumentNullException(nameof(searchViewModel));
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
-        _searchService = searchService ?? throw new ArgumentNullException(nameof(searchService));
         _collectionService = collectionService ?? throw new ArgumentNullException(nameof(collectionService));
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         _messenger = messenger ?? throw new ArgumentNullException(nameof(messenger));
@@ -62,9 +57,6 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
         _logger = logger;
         DataContext = _viewModel;
         _toolbarLayout = new ToolbarLayout(BarManager, SaveToolbar, _logger);
-
-        // Register for events
-        _messenger.Register(this);
 
         // Subscribe to close window flag
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
@@ -94,24 +86,6 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
         // Notify ViewModels to refresh their service-derived state now that window is loaded
         _messenger.Send(new StateRefreshRequestedEvent());
-    }
-
-    /// <summary>
-    /// Handles ShowSearchWindowEvent to display the search dialog.
-    /// </summary>
-    public void Receive(ShowSearchWindowEvent message)
-    {
-        try
-        {
-            var logger = _serviceProvider.GetRequiredService<ILogger<SearchDialog>>();
-            var dialog = new SearchDialog(_searchViewModel, _searchService, logger);
-            dialog.CenterOnOwnerOrScreen(this.CanOwnDialogs() ? this : _activeWindowService.DialogOwner);
-            dialog.ShowDialog();
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to show search window");
-        }
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -494,6 +468,8 @@ public partial class ClassicWindow : IWindow, IRecipient<ShowSearchWindowEvent>
 
         _ = _configurationService.SaveAsync();
     }
+
+    private void Window_Closed(object? sender, EventArgs e) => _ = _preview?.CloseEditorsAsync();
 
     /// <summary>
     /// Fills Edit > QuickPaste > Select Formatting String with the formatting strings as they are now.

@@ -34,7 +34,8 @@ public class QuickPasteIntegrationTests : IntegrationTestBase
 
         _mockWin32 = A.Fake<IWin32InputInterop>();
         _mockCurrentClipWriter = A.Fake<ICurrentClipWriter>();
-        _messenger = WeakReferenceMessenger.Default;
+        // Its own, because the tests run at the same time and one's settings change would reset another's selection
+        _messenger = new WeakReferenceMessenger();
 
         // Create test configuration with realistic QuickPaste settings
         _testConfig = new ClipMateConfiguration

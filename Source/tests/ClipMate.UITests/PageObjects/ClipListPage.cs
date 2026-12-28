@@ -17,7 +17,9 @@ namespace ClipMate.UITests.PageObjects;
 /// in the meantime.
 /// </para>
 /// </summary>
-public class ClipListPage(Process app)
+/// <param name="app">ClipMate's process.</param>
+/// <param name="windowTitle">What the window's caption starts with: Explorer's unless given.</param>
+public class ClipListPage(Process app, string windowTitle = ClipListPage.ExplorerTitle)
 {
     /// <summary>Icon shown on clips that carry a file list.</summary>
     public const string FilesIcon = "📁";
@@ -28,7 +30,11 @@ public class ClipListPage(Process app)
     /// <summary>Icon shown on clips that carry an image.</summary>
     public const string ImageIcon = "🖼";
 
-    private const string _mainWindowTitle = "ClipMate - Clipboard Manager";
+    /// <summary>What Explorer's caption starts with.</summary>
+    public const string ExplorerTitle = "ClipMate - Clipboard Manager";
+
+    /// <summary>What Classic's caption starts with. Explorer's does too, so it must not be open.</summary>
+    public const string ClassicTitle = "ClipMate";
 
     /// <summary>
     /// The first row whose automation name contains <paramref name="text" />, or null if none does (yet).
@@ -63,9 +69,19 @@ public class ClipListPage(Process app)
         FindRow(text) is { } row && ((SelectionItemPattern)row.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
 
     /// <summary>
+    /// Closes the main window, as its close button does.
+    /// </summary>
+    public void Close() => ((WindowPattern)MainWindow()!.GetCurrentPattern(WindowPattern.Pattern)).Close();
+
+    /// <summary>
     /// The main window's caption, or null when it isn't open.
     /// </summary>
     public string? Title => MainWindow()?.Current.Name;
+
+    /// <summary>
+    /// How many open windows' captions start with this page's title.
+    /// </summary>
+    public int WindowCount => MainWindows().Count();
 
     /// <summary>
     /// True when the main window shows a text element reading exactly <paramref name="text" />, such as a status bar
@@ -168,10 +184,12 @@ public class ClipListPage(Process app)
     }
 
     // The caption gains " [Fragment [...]]" while Power Paste has a Fragment waiting
-    private AutomationElement? MainWindow() =>
+    private AutomationElement? MainWindow() => MainWindows().FirstOrDefault();
+
+    private IEnumerable<AutomationElement> MainWindows() =>
         AutomationElement.RootElement.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ProcessIdProperty, app.Id))
             .Cast<AutomationElement>()
-            .FirstOrDefault(p => p.Current.Name.StartsWith(_mainWindowTitle, StringComparison.Ordinal));
+            .Where(p => p.Current.Name.StartsWith(windowTitle, StringComparison.Ordinal));
 
     /// <summary>
     /// Selects the row containing <paramref name="text" />, which copies that clip to the clipboard.

@@ -1843,11 +1843,8 @@ public class ClipOperationsCoordinator :
         {
             var searchViewModel = _serviceProvider.GetRequiredService<SearchViewModel>();
             var logger = _serviceProvider.GetRequiredService<ILogger<SearchDialog>>();
-            var dialog = new SearchDialog(searchViewModel, _searchService, logger)
-            {
-                Owner = _activeWindowService.DialogOwner,
-            };
-
+            var dialog = new SearchDialog(searchViewModel, _searchService, logger);
+            dialog.CenterOnOwnerOrScreen(_activeWindowService.DialogOwner);
             dialog.ShowDialog();
         }
         catch (Exception ex)

@@ -330,7 +330,7 @@ public class PreferencesConfiguration
     public bool LoadClassicAtStartup { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets whether to load the Explorer view at startup.
+    /// Gets or sets whether to prepare Explorer in the background at startup, so it opens at once from the tray. Off saves memory.
     /// </summary>
     public bool LoadExplorerAtStartup { get; set; } = true;
 

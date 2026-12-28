@@ -1297,6 +1297,33 @@ public partial class ClipViewerControl : IRecipient<ClipSelectedEvent>, IRecipie
     }
 
     /// <summary>
+    /// Saves the edits not saved yet and closes the editors for good. For a window that closes; one that only hides keeps them.
+    /// </summary>
+    public async Task CloseEditorsAsync()
+    {
+        var text = TextEditor.Text;
+        try
+        {
+            await TextEditor.ReceiveMessagesAsync().WaitAsync(_editorTimeout);
+            await SavePendingEditsAsync(false);
+
+            // Typed just as the window closed, when this control had already stopped following the editor
+            if (TextEditor.Text != text && CreateEdit()?.PreviousText != TextEditor.Text)
+            {
+                OnTextEditorTextChanged(this, EventArgs.Empty);
+                await _pendingEdits.SaveAsync(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[ClipViewer] Failed to save the last edits before the editors closed");
+        }
+
+        TextEditor.Dispose();
+        MarkdownViewer.CloseEditor();
+    }
+
+    /// <summary>
     /// Makes the text shown read-only after its edit was refused, unless the editor shows another clip by now.
     /// </summary>
     private void StopEditing(ClipEdit edit)

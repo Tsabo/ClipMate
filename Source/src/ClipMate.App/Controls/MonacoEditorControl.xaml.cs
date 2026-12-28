@@ -19,7 +19,7 @@ namespace ClipMate.App.Controls;
 /// <summary>
 /// Monaco Editor control wrapper for WebView2
 /// </summary>
-public partial class MonacoEditorControl
+public partial class MonacoEditorControl : IDisposable
 {
     private const int _maxTextLength = 10_000_000; // 10MB limit. Windows clipboard ~2GB max but Monaco performs well to 10MB
 
@@ -38,6 +38,7 @@ public partial class MonacoEditorControl
 
     private readonly ILogger<MonacoEditorControl> _logger;
     private TaskCompletionSource<bool>? _initializationTcs;
+    private bool _isDisposed;
     private TaskCompletionSource<bool>? _monacoReadyTcs;
     private bool _webViewConfigured;
 #pragma warning disable CS0649 // Field is assigned via conditional access in message handlers
@@ -64,6 +65,21 @@ public partial class MonacoEditorControl
         // Start WebView2 initialization immediately (don't wait for Loaded event)
         // This allows Monaco to initialize in parallel with window layout
         _ = InitializeWebView2Async();
+    }
+
+    /// <summary>
+    /// Closes the web page the editor runs in, which has a process of its own. The editor can't be used again.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_isDisposed)
+            return;
+
+        _isDisposed = true;
+        IsInitialized = false;
+        EditorWebView.NavigationCompleted -= OnNavigationCompleted;
+        EditorWebView.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>
@@ -114,6 +130,10 @@ public partial class MonacoEditorControl
             EditorWebView.Source = new Uri($"https://{_monacoHostName}/index.html");
             _logger.LogDebug("Monaco source set, waiting for NavigationCompleted");
         }
+        catch (Exception ex) when (_isDisposed)
+        {
+            _logger.LogDebug(ex, "The editor was closed before it had started");
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to initialize Monaco Editor WebView2");
@@ -142,7 +162,7 @@ public partial class MonacoEditorControl
     {
         // Initialization is now done in constructor via InitializeWebView2Async()
         // OnLoaded is kept for backward compatibility but does nothing if already initialized
-        if (IsInitialized || EditorWebView.CoreWebView2 != null)
+        if (_isDisposed || IsInitialized || EditorWebView.CoreWebView2 != null)
         {
             _logger.LogDebug("Monaco already initialized or initializing, skipping OnLoaded initialization");
             return;
@@ -254,6 +274,9 @@ public partial class MonacoEditorControl
                     AvailableLanguages.Add(item);
             }
 
+            if (_isDisposed)
+                return;
+
             IsInitialized = true;
             _logger.LogInformation("[{ControlName}] Monaco editor initialization complete", Name ?? "Monaco");
 
@@ -263,6 +286,10 @@ public partial class MonacoEditorControl
 
             _logger.LogDebug("[{ControlName}] Loading pre-set text ({TextLength} chars)", Name ?? "Monaco", Text.Length);
             await SetTextAsync(Text);
+        }
+        catch (Exception ex) when (_isDisposed)
+        {
+            _logger.LogDebug(ex, "[{ControlName}] The editor was closed before it was ready", Name ?? "Monaco");
         }
         catch (Exception ex)
         {
@@ -357,6 +384,15 @@ public partial class MonacoEditorControl
     /// Completes once <see cref="Text" /> has everything the editor reported as typed so far.
     /// </summary>
     public Task PendingTextRead { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Waits for the messages the editor has sent so far, such as that text was typed. It answers after sending them.
+    /// </summary>
+    public async Task ReceiveMessagesAsync()
+    {
+        if (IsInitialized)
+            await EditorWebView.ExecuteScriptAsync("null");
+    }
 
     private async Task ReadChangedTextAsync()
     {

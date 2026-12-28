@@ -176,7 +176,7 @@ public partial class GeneralOptionsViewModel : ObservableObject
     private void ResetToDefaults()
     {
         LoadClassicAtStartup = false;
-        LoadExplorerAtStartup = false;
+        LoadExplorerAtStartup = true;
         InitialShowMode = InitialShowMode.Nothing;
         StartWithWindows = false;
         ConfirmDeletionFromSafeCollections = true;

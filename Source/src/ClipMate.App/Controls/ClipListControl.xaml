@@ -22,6 +22,7 @@
                       AllowEditing="False"
                       NavigationStyle="Row"
                       ShowGroupPanel="False"
+                      ShowSearchPanelMode="Never"
                       ShowCardExpandButton="False"
                       AllowCardResizing="False"
                       SeparatorThickness="0"
@@ -265,6 +266,7 @@
                         <dxg:GridControl.View>
                             <dxg:TableView AllowEditing="False"
                                            ShowGroupPanel="False"
+                                           ShowSearchPanelMode="Never"
                                            AutoWidth="False"
                                            NavigationStyle="Row"
                                            ShowIndicator="False"
@@ -520,6 +522,7 @@
                         <dxg:TableView x:Name="ClipTableView"
                                        AllowEditing="False"
                                        ShowGroupPanel="False"
+                                       ShowSearchPanelMode="Never"
                                        AutoWidth="False"
                                        NavigationStyle="Row"
                                        ShowIndicator="False"
