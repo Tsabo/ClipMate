@@ -5,7 +5,9 @@ All notable changes to ClipMate will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.7.0-rc.1] - 2026-12-28
+
+This is the release candidate for 1.7.0. If no serious problems turn up, the full release will follow with only bug fixes added.
 
 ### Changed
 - **Load Explorer at Startup** - With this option on, ClipMate now gets Explorer ready in the background, so it opens at once. Turn it off to use less memory. **Reset to Defaults** on the General tab now turns it on, as in a new installation.
