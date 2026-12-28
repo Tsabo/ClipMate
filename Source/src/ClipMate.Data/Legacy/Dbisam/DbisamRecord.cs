@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace ClipMate.Data.Legacy.Dbisam;
 
@@ -27,7 +28,12 @@ public sealed class DbisamRecord
         TryGetValue(fieldName, DbisamFieldType.Boolean, out var value) &&
         BinaryPrimitives.ReadUInt16LittleEndian(value) != 0;
 
-    public string? GetString(string fieldName)
+    public string? GetString(string fieldName) => GetString(fieldName, DbisamTable.Ansi);
+
+    /// <summary>
+    /// Reads a string stored in the given ANSI encoding.
+    /// </summary>
+    public string? GetString(string fieldName, Encoding ansi)
     {
         if (!TryGetValue(fieldName, DbisamFieldType.String, out var value))
             return null;
@@ -36,7 +42,19 @@ public sealed class DbisamRecord
         if (end >= 0)
             value = value[..end];
 
-        return DbisamTable.Ansi.GetString(value);
+        return DecodeString(value, ansi);
+    }
+
+    /// <summary>
+    /// Decodes a string that may have been cut at a field's width. In a double-byte code page that can leave half a
+    /// character at the end, which is dropped.
+    /// </summary>
+    internal static string DecodeString(ReadOnlySpan<byte> value, Encoding ansi)
+    {
+        // Without a flush, the decoder holds back an incomplete last character instead of replacing it
+        var characters = new char[ansi.GetMaxCharCount(value.Length)];
+        var length = ansi.GetDecoder().GetChars(value, characters, false);
+        return new string(characters, 0, length);
     }
 
     public Guid? GetGuid(string fieldName) =>

@@ -33,8 +33,11 @@ internal static class ClipMate7FormatConverter
     /// Applies the formats to the clip, then sets <see cref="Clip.Type" />, <see cref="Clip.ContentHash" />
     /// and <see cref="Clip.Checksum" /> the same way clipboard capture does.
     /// </summary>
+    /// <param name="clip">The clip to fill.</param>
+    /// <param name="formats">The clip's stored formats.</param>
+    /// <param name="ansi">The encoding of the clip's plain ANSI text (see <see cref="ClipMate7CodePage.ForLocale" />).</param>
     /// <returns>Number of formats that could not be converted and were dropped.</returns>
-    public static int Apply(Clip clip, IEnumerable<ClipMate7Format> formats)
+    public static int Apply(Clip clip, IEnumerable<ClipMate7Format> formats, Encoding ansi)
     {
         var unsupported = 0;
         string? ansiText = null;
@@ -51,7 +54,7 @@ internal static class ClipMate7FormatConverter
             else if (item.FormatCode == Formats.UnicodeText.Code)
                 clip.TextContent ??= TrimNul(Encoding.Unicode.GetString(item.Data));
             else if (item.FormatCode == Formats.Text.Code || item.FormatCode == Formats.OemText.Code)
-                ansiText ??= TrimNul(DbisamTable.Ansi.GetString(item.Data));
+                ansiText ??= TrimNul(ansi.GetString(item.Data));
             else if (IsImage(item))
                 clip.ImageData ??= item.Data;
             else if (item.FormatCode == Formats.HDrop.Code && TryParseDropFiles(item.Data, out var filePaths))

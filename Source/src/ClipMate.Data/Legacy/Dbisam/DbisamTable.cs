@@ -16,8 +16,8 @@ namespace ClipMate.Data.Legacy.Dbisam;
 /// 768 bytes each: name length at 0x02, name at 0x03, type at 0xA4, size (uint16) at 0xA9, offset (uint16) at 0xAC.</item>
 /// <item>Records follow the descriptors. Byte 0 of a record is 0 for an active row (non-zero = deleted).
 /// Each value is preceded by a null-flag byte (1 = has value).</item>
-/// <item>Strings are NUL-padded Windows-1252, integers int32, booleans 16-bit, timestamps a double holding
-/// milliseconds since 0001-01-01 plus one day. A BLOB value is the int32 number of its first block.</item>
+/// <item>Strings are NUL-padded ANSI text (the table doesn't say in which code page), integers int32, booleans 16-bit,
+/// timestamps a double holding milliseconds since 0001-01-01 plus one day. A BLOB value is the int32 number of its first block.</item>
 /// <item>.blb: logical block n starts at 512 + (n - 1) * blockSize. Block header: previous (int32), next (int32),
 /// bytes used (uint16), row number (int32), total BLOB size (int32, first block only); data follows at 18.
 /// Chains may carry stale trailing blocks, so reading stops once the total size has been collected.</item>
@@ -87,7 +87,7 @@ public sealed class DbisamTable : IDisposable
     }
 
     /// <summary>
-    /// Windows-1252, the code page ClipMate 7 used for string and memo fields.
+    /// Windows-1252, for strings whose code page is not known.
     /// </summary>
     internal static Encoding Ansi { get; } = CreateAnsiEncoding();
 

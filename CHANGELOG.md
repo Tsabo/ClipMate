@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Load Explorer at Startup** - With this option on, ClipMate now gets Explorer ready in the background, so it opens at once. Turn it off to use less memory. **Reset to Defaults** on the General tab now turns it on, as in a new installation.
 
 ### Fixed
-- **Show ClipMate Window Hotkey** - The hotkey (Ctrl+Alt+C) now works right after ClipMate starts. If ClipMate started in the notification area with **Load Explorer at startup** off, the hotkey did nothing until you had opened Explorer another way. Clicking the pop-up of the Scroll hotkeys had the same problem.
-- **Slow First Opening** - Explorer opens much faster the first time you click ClipMate's icon in the notification area or press the hotkey. It could take several seconds.
+- **Show ClipMate Window Hotkey** - The hotkey (Ctrl+Alt+C) now works right after ClipMate starts. If ClipMate started in the notification area with **Load Explorer at startup** off, the hotkey did nothing until you had opened Explorer another way. Clicking the pop-up of the Scroll hotkeys had the same problem. ([#110](https://github.com/Tsabo/ClipMate/issues/110)) Thanks @roaminghawk
+- **Slow First Opening** - Explorer opens much faster the first time you click ClipMate's icon in the notification area or press the hotkey. It could take several seconds. ([#110](https://github.com/Tsabo/ClipMate/issues/110)) Thanks @roaminghawk
 - **Options and Exit Without Explorer** - With **Load Explorer at Startup** off, **Options** in the notification area menu, and **Options** and **Exit Program** in Classic, did nothing until you had opened Explorer.
 - **Locking Clips With the Screen** - **Lock when screen is locked** now works from the moment ClipMate starts. Until you had opened Explorer, locking Windows left your encrypted clips unlocked.
 - **Closing Explorer With Shift** - Holding **Shift** while closing Explorer now exits ClipMate. ClipMate kept running instead, and Explorer couldn't be opened again until you restarted it.
@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Repeated Search Windows** - Search now opens one search window. If you had opened Classic, another one appeared each time you closed it or ran a search, and there were more the more often Classic had been opened.
 - **Memory Use of Classic** - Closing Classic now frees the memory it used, including its text editor's. Each time you opened and closed Classic, ClipMate kept more memory until you exited it.
 - **Ctrl+F in the Clip List** - Pressing Ctrl+F in a clip list opens only the Search window. A second search bar no longer appears above the list in Classic and Explorer.
+- **Importing Non-Western Text From ClipMate 7** - Text and titles in Cyrillic, Greek, Japanese and other non-Western alphabets now come across correctly with ClipMate 7 Import, and so do the names of collections and shortcuts. They came across garbled. Clips you have already imported stay as they are: to correct them, import your ClipMate 7 database again into a new database. ([#112](https://github.com/Tsabo/ClipMate/issues/112)) Thanks @snowbord
+
+### Tests
+- **Start With Windows** - Running the unit tests no longer changes whether ClipMate starts with Windows on the computer they run on.
 
 ## [1.7.0-beta] - 2026-12-26
 

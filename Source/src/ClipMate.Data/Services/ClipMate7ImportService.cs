@@ -1,3 +1,4 @@
+using System.Text;
 using ClipMate.Core.Constants;
 using ClipMate.Core.Models;
 using ClipMate.Core.Models.Export;
@@ -36,16 +37,24 @@ public class ClipMate7ImportService : IClipMate7ImportService
     private const string _shortcutTable = "shortcut";
     private static readonly string[] _blobTables = ["blobtxt", "blobpng", "blobjpg", "blobblob"];
 
+    private readonly ClipMate7CodePage _codePage;
     private readonly IConfigurationService _configurationService;
     private readonly IEncryptionService _encryptionService;
     private readonly ILogger<ClipMate7ImportService> _logger;
     private readonly SetupService _setupService;
 
+    /// <param name="setupService">Creates the target database.</param>
+    /// <param name="encryptionService">Encrypts clips that were encrypted in ClipMate 7.</param>
+    /// <param name="configurationService">Holds the databases and the date of the last import.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="computerEncoding">The PC's ANSI encoding; null asks Windows.</param>
     public ClipMate7ImportService(SetupService setupService,
         IEncryptionService encryptionService,
         IConfigurationService configurationService,
-        ILogger<ClipMate7ImportService> logger)
+        ILogger<ClipMate7ImportService> logger,
+        Encoding? computerEncoding = null)
     {
+        _codePage = new ClipMate7CodePage(computerEncoding);
         _configurationService = configurationService ?? throw new ArgumentNullException(nameof(configurationService));
         _setupService = setupService ?? throw new ArgumentNullException(nameof(setupService));
         _encryptionService = encryptionService ?? throw new ArgumentNullException(nameof(encryptionService));
@@ -312,7 +321,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
             using var shortcutTable = DbisamTable.Open(sourceFolder, _shortcutTable);
             foreach (var item in shortcutTable.ReadRecords())
             {
-                var nickname = item.GetString("NICKNAME");
+                var nickname = item.GetString("NICKNAME", _codePage.Computer);
                 var clipGuid = item.GetGuid("CLIP_GUID")
                                ?? (item.GetInt32("CLIP_ID") is { } clipId && importedClipIds.TryGetValue(clipId, out var mapped)
                                    ? mapped
@@ -346,7 +355,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
     /// in DBISAM SQL. The Trashcan is not a collection here: its clips are imported as deleted ones.
     /// </summary>
     /// <param name="existing">Collections already in the target; imported collections are appended.</param>
-    private static CollectionMap ImportCollections(string sourceFolder,
+    private CollectionMap ImportCollections(string sourceFolder,
         ClipMateDbContext context,
         List<ExistingCollection> existing,
         ClipMate7ImportResult result)
@@ -428,7 +437,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
                     ? Resolve(parent)
                     : null;
 
-                var title = record.GetString("TITLE") is { Length: > 0 } t ? t : "Imported";
+                var title = record.GetString("TITLE", _codePage.Computer) is { Length: > 0 } t ? t : "Imported";
                 var match = existing.FirstOrDefault(p =>
                     p.IsClipTarget && p.ParentId == parentId && string.Equals(p.Title, title, StringComparison.OrdinalIgnoreCase));
 
@@ -556,10 +565,13 @@ public class ClipMate7ImportService : IClipMate7ImportService
             return null;
         }
 
+        // A custom title was typed in ClipMate 7; an automatic one is the start of the clip's text
+        var locale = record.GetInt32("LOCALE");
+        var ansi = _codePage.ForLocale(locale);
         var customTitle = record.GetBoolean("CUSTOMTITLE");
-        var title = record.GetString("TITLE");
+        var title = record.GetString("TITLE", customTitle ? _codePage.Computer : ansi);
         if (encrypted && !customTitle && title is not null)
-            title = key!.Decryptor.TryDecryptTitle(title, salt!);
+            title = key!.Decryptor.TryDecryptTitle(title, salt!, ansi);
 
         var timestamp = record.GetDateTime("TIMESTAMP");
         var collectionGuid = record.GetGuid("COLL_GUID");
@@ -583,7 +595,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
             SortKey = record.GetInt32("SORTKEY") ?? 0,
             SourceUrl = record.GetString("SOURCEURL"),
             CustomTitle = customTitle,
-            Locale = record.GetInt32("LOCALE") ?? 0,
+            Locale = locale ?? 0,
             WrapCheck = record.GetBoolean("WRAPCHECK"),
             Icons = record.GetInt32("ICONS") ?? 0,
             Del = deleted,
@@ -600,7 +612,7 @@ public class ClipMate7ImportService : IClipMate7ImportService
                 : null,
         };
 
-        result.UnsupportedFormatsSkipped += ClipMate7FormatConverter.Apply(clip, formats);
+        result.UnsupportedFormatsSkipped += ClipMate7FormatConverter.Apply(clip, formats, ansi);
 
         if (!ClipMate7FormatConverter.HasContent(clip))
         {
